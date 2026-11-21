@@ -8,10 +8,9 @@ namespace BuyableBuffs;
 internal static class Icons
 {
     /// <summary>Sprite id of the icon a tower shows for this buff.</summary>
-    public static string Guid(BuffLine line)
+    public static string Guid(BuffItem item, string fallbackSprite = "BuffIconVillage2xx")
     {
-        var levels = Buffs.Levels(line);
-        var buffId = levels.Select(l => l.BuffId).FirstOrDefault(id => id != "") ?? "";
+        var buffId = item.BuffId;
         if (buffId != "")
         {
             var gameData = R.Get(R.FindType("Assets.Scripts.Data.GameData")?.GetProperty("Instance")?.GetValue(null),
@@ -23,12 +22,15 @@ internal static class Icons
                 if (guid != "") return guid;
             }
         }
-        return typeof(VanillaSprites).GetField(line.FallbackIcon, BindingFlags.Public | BindingFlags.Static)
+        if (buffId != "" && typeof(VanillaSprites).GetField(buffId, BindingFlags.Public | BindingFlags.Static)
+                ?.GetValue(null) is string named)
+            return named;
+        return typeof(VanillaSprites).GetField(fallbackSprite, BindingFlags.Public | BindingFlags.Static)
             ?.GetValue(null) as string ?? "";
     }
 
     /// <summary>The buff indicator (icon on the buffed tower) the game uses for this buff level.</summary>
-    public static object? Indicator(BuffLevel level, BuffLine line)
+    public static object? Indicator(BuffItem level)
     {
         if (level.BuffId == "") return null;
         foreach (var indicator in R.Items(R.Get(Buffs.GameModel, "buffIndicatorModels")))
@@ -36,7 +38,7 @@ internal static class Icons
                 return indicator;
         return R.New("Assets.Scripts.Models.GenericBehaviors.BuffIndicatorModel", new()
         {
-            ["name"] = "BuffIndicatorModel_BuyableBuffs_" + line.Id,
+            ["name"] = "BuffIndicatorModel_BuyableBuffs_" + level.Key,
             ["buffName"] = level.BuffLocs,
             ["iconName"] = level.BuffId,
         });

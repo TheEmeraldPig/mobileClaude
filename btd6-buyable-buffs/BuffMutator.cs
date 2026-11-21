@@ -1,70 +1,56 @@
+using System;
 using System.Collections.Generic;
-using BTD_Mod_Helper.Api;
+using System.Linq;
 using BTD_Mod_Helper.Api.Towers;
 using Il2CppAssets.Scripts.Models;
 using Il2CppAssets.Scripts.Simulation.Objects;
+using Il2CppAssets.Scripts.Simulation.Towers;
 using Newtonsoft.Json.Linq;
 
 namespace BuyableBuffs;
 
 /// <summary>
-/// The buff itself: a mutator put straight on the tower, the same way Geraldo's items, brews and Village auras
-/// buff a tower. It never runs out, it's re-applied whenever the tower's model is rebuilt (upgrades), it's saved
-/// with the game, and it shows the buff's own icon on the tower. Its data is the buff level.
+/// A bought buff on a tower. Like Geraldo's items, brews and Village auras, it's a mutator on the tower itself:
+/// it shows the buff's icon, is re-applied whenever the tower's model is rebuilt (upgrades), never runs out and is
+/// saved with the game. A tower can have several of them, one per chain; the data says which item and how many
+/// stacks.
 /// </summary>
 public class BuffMutator : ModMutator
 {
-    private readonly BuffLine? line;
-
-    public BuffMutator()
-    {
-    }
-
-    public BuffMutator(BuffLine line) => this.line = line;
-
-    public override IEnumerable<ModContent> Load()
-    {
-        foreach (var l in Buffs.Lines) yield return new BuffMutator(l);
-    }
-
-    public override string Name => "Mutator_" + (line?.Id ?? "");
-
-    internal BuffLine? Line => line;
-
-    public override bool IsUnique => true;
+    public override bool IsUnique => false;
 
     public override bool Saved => true;
 
-    public static int LevelOf(JToken? data)
+    public static JObject Data(BuffItem item, int stacks) => new() { ["k"] = item.Key, ["s"] = stacks };
+
+    public static (BuffItem? item, int stacks) Read(JToken? data)
     {
         try
         {
-            return data == null ? 0 : data.Value<int>();
+            if (data is not JObject o) return (null, 0);
+            return (Buffs.Get(o.Value<string>("k") ?? ""), Math.Max(1, o.Value<int?>("s") ?? 1));
         }
         catch
         {
-            return 0;
+            return (null, 0);
         }
     }
 
     public override BehaviorMutator Create(JToken? data = null)
     {
         var mutator = base.Create(data);
-        if (line == null) return mutator;
-        var levels = Buffs.Levels(line);
-        var level = LevelOf(data);
-        if (level >= 1 && level <= levels.Count && Icons.Indicator(levels[level - 1], line) is { } indicator)
-            R.Set(mutator, "buffIndicator", indicator);
+        var (item, _) = Read(data);
+        if (item != null && Icons.Indicator(item) is { } indicator) R.Set(mutator, "buffIndicator", indicator);
         return mutator;
     }
 
     public override bool Mutate(Model baseModel, Model model, JToken data)
     {
-        if (line == null || R.TypeName(model) != "TowerModel") return false;
-        var levels = Buffs.Levels(line);
-        var level = LevelOf(data);
-        if (level < 1 || level > levels.Count) return false;
-        foreach (var fx in levels[level - 1].Effects)
+        if (R.TypeName(model) != "TowerModel") return false;
+        var (item, stacks) = Read(data);
+        if (item == null) return false;
+        for (var i = 0; i < stacks; i++)
+        foreach (var fx in item.Effects)
         {
             try
             {
@@ -76,5 +62,50 @@ public class BuffMutator : ModMutator
             }
         }
         return true;
+    }
+
+    // ------------------------------------------------------------------ reading/writing a tower's buffs
+
+    /// <summary>Every bought buff on a tower: item -> stacks.</summary>
+    public static Dictionary<BuffItem, int> On(Tower tower)
+    {
+        var result = new Dictionary<BuffItem, int>();
+        var id = BTD_Mod_Helper.Api.ModContent.GetInstance<BuffMutator>().MutatorId;
+        foreach (var timed in R.Items(R.Get(tower, "mutators")))
+        {
+            var mutator = R.Get(timed, "mutator");
+            if (R.Str(mutator, "id") != id) continue;
+            JToken? data = null;
+            try
+            {
+                data = JToken.Parse(R.Str(mutator, "bloonTag"));
+            }
+            catch
+            {
+                // not ours
+            }
+            var (item, stacks) = Read(data);
+            if (item != null) result[item] = stacks;
+        }
+        return result;
+    }
+
+    /// <summary>Replaces all of a tower's bought buffs with these.</summary>
+    public static void Set(Tower tower, Dictionary<BuffItem, int> buffs)
+    {
+        var instance = BTD_Mod_Helper.Api.ModContent.GetInstance<BuffMutator>();
+        R.Call(tower, "RemoveMutatorsById", instance.MutatorId);
+        foreach (var (item, stacks) in buffs)
+        {
+            R2.CallNamed(tower, "AddMutator", instance.Create(Data(item, stacks)), new Dictionary<string, object?>
+            {
+                ["time"] = -1,
+                ["roundsRemaining"] = -1,
+                ["updateDuration"] = true,
+                ["applyMutation"] = true,
+                ["useRoundTime"] = true,
+                ["includeSubTowers"] = true,
+            });
+        }
     }
 }

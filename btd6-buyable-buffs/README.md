@@ -1,45 +1,36 @@
 # Buyable Buffs (BTD6 mod)
 
-A [BTD6 Mod Helper](https://github.com/gurrenm3/BTD-Mod-Helper) mod that puts the game's tower buffs in the
-tower shop (Support section). Buy one like a tower and drop it on one of your towers, and that tower keeps the
-buff for the rest of the game.
+A [BTD6 Mod Helper](https://github.com/gurrenm3/BTD-Mod-Helper) mod that adds the **Buff Merchant**, a
+monkey in the Support section of the tower shop that sells every tower buff in the game. It works like
+Geraldo's shop:
 
-## Buffs and levels
+1. Place a Buff Merchant and select it.
+2. Press **Shop** in its menu and pick a buff.
+3. Tap the tower that should get it, the same way you pick a tower for Overclock. While you're picking, the
+   message at the top shows exactly what the buff does.
 
-Each buff follows an upgrade path. Dropping the same buff on the same tower again raises it one level:
+The tower keeps the buff for the rest of the game.
 
-| Buff | Levels |
-| --- | --- |
-| Village Drums | Jungle Drums, Primary Training, Primary Mentoring, Primary Expertise |
-| Village Intelligence | Radar Scanner, Monkey Intelligence Bureau, Call to Arms, Homeland Defense |
-| Alchemist Brew | Acidic Mixture Dip, Berserker Brew, Stronger Stimulant, Permanent Brew |
-| Overclock | Overclock, Ultraboost |
-| Shinobi Tactics | 1 to 5 stacks |
-| Energizer | Energizer |
-| Trade Empire | Favored Trades, Trade Empire |
-| Elite Sniper | Elite Sniper |
-| Banana Central | Banana Central |
-| Rallying Roar (Pat Fusty) | Rallying Roar, Rawr+ |
-| Heat It Up (Gwendolin) | Heat It Up, +range, +damage |
-| Nature's Ward (Obyn) | levels 4, 8 and 15 |
-| Bomb Expert (Striker Jones) | Bomb Expert, Artillery Command, Artillery Command 2 |
-| Sharpening Stone (Geraldo) | 1 level |
-| Jar of Pickles (Geraldo) | 1 level |
+## The buffs
 
-Every level costs the same: level 1 is $1,000, level 2 is $2,000, and so on. The shop price covers level 1, and
-dropping it again charges the rest.
+The merchant finds the buffs itself when the game starts, so it also picks up buffs added in game updates.
+It sells every upgrade, hero level and Geraldo item that buffs *other* towers: Monkey Village, Alchemist brews,
+Overclock and Ultraboost, Shinobi Tactics, Energizer, Sub Commander, Trade Empire, Elite Sniper, Banana Central,
+Mermonkey, every hero's buffs, Sharpening Stone, Jar of Pickles and more. Each upgrade that adds a buff or
+makes one stronger is its own item.
 
-The numbers come from the game itself. The tower's info screen lists each level with its exact percentages,
-for example "+15% attack speed, +10% range". To change the buffs or prices, edit the list at the top of
-`Buffs.cs`.
+- **Chains:** buffs from the same upgrade path form a chain. For example, Acidic Mixture Dip leads to Berserker
+  Brew, then Stronger Stimulant, then Permanent Brew. A later item is locked until you've bought the one
+  before it. On a tower, it replaces the earlier one.
+- **Stacking:** buffs that stack in the game (Shinobi Tactics, Ultraboost) can be given to the same tower
+  again, up to the game's limit. Each stack costs a bit more.
+- **Price:** the first item of every chain costs $1,000, the second $2,000, and so on.
+- **Description:** the merchant's info screen lists every buff with its exact numbers, taken from the game,
+  for example "+15% attack speed, +10% range".
+- **How it's applied:** like Geraldo's items and brews, the buff is a mutator on the tower. It shows the
+  buff's icon on the tower, stays on through upgrades and is saved with the game.
 
-## How the buff is given
-
-The buff is a mutator put directly on the tower, the same way Geraldo's items, brews and Village auras buff a
-tower. It shows the buff's icon on the tower, is re-applied after every upgrade, never runs out, and is saved
-with the game. The item you dropped disappears.
-
-When the game starts, the MelonLoader console lists every buff and level it found, with their effects.
+When the game starts, the MelonLoader console lists every buff it found, with its chain, price and effects.
 
 ## Installing
 
@@ -57,10 +48,10 @@ dotnet build -p:BloonsTD6="C:\Program Files (x86)\Steam\steamapps\common\BloonsT
 
 ## Files
 
-- `Buffs.cs`: the list of buffs and their levels, and how the game's numbers become stat changes.
-- `BuffTower.cs`: the shop item.
+- `Buffs.cs`: finds every buff in the game and turns the game's numbers into stat changes.
+- `Merchant.cs`: the Buff Merchant, its shop menu, and the "pick a tower" input.
 - `BuffMutator.cs`: the buff on the tower.
-- `Placement.cs`: what happens when you drop a buff on a tower.
+- `Icons.cs`: the game's buff icons.
 - `Reflect.cs`: reads game fields by name, so a renamed field in a game update is skipped instead of crashing.
 
 Only use this in single-player. Using mods in co-op, races, odysseys or other leaderboard modes can get your

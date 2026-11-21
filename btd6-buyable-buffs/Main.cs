@@ -9,9 +9,7 @@ namespace BuyableBuffs;
 
 public class BuyableBuffsMod : BloonsTD6Mod
 {
-    public override void OnUpdate() => Placement.Update();
+    public override void OnRestart() => Shop.Reset();
 
-    public override void OnRestart() => Placement.Reset();
-
-    public override void OnMainMenu() => Placement.Reset();
+    public override void OnMainMenu() => Shop.Reset();
 }

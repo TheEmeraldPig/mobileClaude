@@ -11,38 +11,30 @@ using MelonLoader;
 namespace BuyableBuffs;
 
 /// <summary>
-/// One buyable buff. Its levels follow an upgrade path in the game, so dropping it on the same tower again moves
-/// it up: Alchemist Brew level 1 is Acidic Mixture Dip, level 4 is Permanent Brew.
+/// One item in the Buff Merchant's shop: the buff one upgrade (or hero level, or Geraldo item) gives to other
+/// towers. Items in the same chain follow an upgrade path (Acidic Mixture Dip, Berserker Brew, Stronger Stimulant,
+/// Permanent Brew); a later item replaces the earlier one on a tower and is locked until the earlier one has been
+/// bought.
 /// </summary>
-public sealed class BuffLine
+public sealed class BuffItem
 {
-    public string Id = "";
-    public string Name = "";
-
-    /// <summary>The upgrades (or hero levels) whose buff each level gives, in order.</summary>
-    public string[] Upgrades = Array.Empty<string>();
-
-    /// <summary>A Geraldo item instead of an upgrade (the item's behavior class name).</summary>
-    public string GeraldoItem = "";
-
-    /// <summary>For one-upgrade buffs that stack in the game (Shinobi Tactics): how many times it stacks.</summary>
-    public int Repeat;
-
-    /// <summary>Icon to use if the game's buff icon can't be found.</summary>
-    public string FallbackIcon = "";
-
-    internal List<BuffLevel>? levels;
-}
-
-public sealed class BuffLevel
-{
+    /// <summary>Stable id used in saves: the source tower model's name (or the Geraldo item's).</summary>
+    public string Key = "";
+    public string Chain = "";
+    public string ChainName = "";
+    public int Index; // position in its chain, 0 = first
+    public BuffItem? Previous;
     public string Name = "";
     public string BuffId = "";
     public string BuffLocs = "";
     public List<Fx> Effects = new();
 
-    /// <summary>Description text, if it isn't just the list of effects.</summary>
-    public string Text = "";
+    /// <summary>For buffs that stack in the game (Shinobi Tactics, Ultraboost): how many times.</summary>
+    public int MaxStacks = 1;
+
+    public string EffectText => string.Join(", ", Effects.Select(e => e.Text).Where(t => t != ""));
+
+    public int Price(int stack = 1) => Buffs.PricePerLevel * (Index + stack);
 }
 
 /// <summary>One stat change, with the text the description shows for it.</summary>
@@ -54,116 +46,173 @@ public sealed class Fx
 
 public static class Buffs
 {
-    /// <summary>Every level of every buff costs this much.</summary>
+    /// <summary>Every item costs this much per level in its chain: the first $1,000, the second $2,000...</summary>
     public const int PricePerLevel = 1000;
-
-    public static int Price(int level) => PricePerLevel * level;
-
-    public static readonly List<BuffLine> Lines = new()
-    {
-        new() { Id = "VillageDrums", Name = "Village Drums", FallbackIcon = "BuffIconVillage2xx",
-            Upgrades = new[] { "Jungle Drums", "Primary Training", "Primary Mentoring", "Primary Expertise" } },
-        new() { Id = "VillageIntel", Name = "Village Intelligence", FallbackIcon = "BuffIconVillagex2x",
-            Upgrades = new[] { "Radar Scanner", "Monkey Intelligence Bureau", "Call to Arms", "Homeland Defense" } },
-        new() { Id = "AlchemistBrew", Name = "Alchemist Brew", FallbackIcon = "BuffIconAlchemist3xx",
-            Upgrades = new[] { "Acidic Mixture Dip", "Berserker Brew", "Stronger Stimulant", "Permanent Brew" } },
-        new() { Id = "Overclock", Name = "Overclock", FallbackIcon = "BuffIconEngineerx4x",
-            Upgrades = new[] { "Overclock", "Ultraboost" } },
-        new() { Id = "Shinobi", Name = "Shinobi Tactics", FallbackIcon = "BuffIconNinjax3x",
-            Upgrades = new[] { "Shinobi Tactics" }, Repeat = 5 },
-        new() { Id = "Energizer", Name = "Energizer", FallbackIcon = "BuffIconSub5xx",
-            Upgrades = new[] { "Energizer" } },
-        new() { Id = "TradeEmpire", Name = "Trade Empire", FallbackIcon = "BuffIconBuccaneerxx4",
-            Upgrades = new[] { "Buccaneer-Favored Trades", "Buccaneer-Trade Empire" } },
-        new() { Id = "EliteSniper", Name = "Elite Sniper", FallbackIcon = "BuffIconSniperx5x",
-            Upgrades = new[] { "Elite Sniper" } },
-        new() { Id = "BananaCentral", Name = "Banana Central", FallbackIcon = "BuffIconBananaFarm5xx",
-            Upgrades = new[] { "Banana Central" } },
-        new() { Id = "RallyingRoar", Name = "Rallying Roar", FallbackIcon = "BuffIconPatFusty",
-            Upgrades = new[] { "3 PatFusty roar", "14 PatFusty rawr+" } },
-        new() { Id = "HeatItUp", Name = "Heat It Up", FallbackIcon = "BuffIconGwendolin",
-            Upgrades = new[] { "gwendolin heat it up", "gwendolin heat it up range", "gwendolin heat it up damage" } },
-        new() { Id = "NaturesWard", Name = "Nature's Ward", FallbackIcon = "BuffIconObyn",
-            Upgrades = new[]
-            {
-                "ObynGreenfoot-4-NaturesWard+", "ObynGreenfoot-8-NaturesWard++", "ObynGreenfoot-15-NaturesWard++"
-            } },
-        new() { Id = "BombExpert", Name = "Bomb Expert", FallbackIcon = "BuffIconStrikerJones",
-            Upgrades = new[] { "Bomb Expert", "Artillery Command", "Artillery Command 2" } },
-        new() { Id = "SharpeningStone", Name = "Sharpening Stone", FallbackIcon = "BuffIconSharpeningStone",
-            GeraldoItem = "SharpeningStoneBehaviorModel" },
-        new() { Id = "JarOfPickles", Name = "Jar of Pickles", FallbackIcon = "BuffIconJarOfPickles",
-            GeraldoItem = "JarOfPicklesBehaviorModel" },
-    };
 
     public static object? GameModel => R.Get(Game.instance, "model");
 
-    /// <summary>The levels of a buff, read from the game the first time they're needed.</summary>
-    public static List<BuffLevel> Levels(BuffLine line)
-    {
-        if (line.levels != null) return line.levels;
-        if (GameModel == null) return new List<BuffLevel>();
-        var levels = new List<BuffLevel>();
-        try
-        {
-            if (line.GeraldoItem != "") levels.AddRange(GeraldoLevels(line));
-            else
-            {
-                foreach (var upgrade in line.Upgrades)
-                {
-                    var tower = SourceTower(upgrade);
-                    if (tower == null)
-                    {
-                        MelonLogger.Warning($"[Buyable Buffs] {line.Name}: no tower has the upgrade \"{upgrade}\"");
-                        break;
-                    }
-                    var level = new BuffLevel { Name = Loc(upgrade, upgrade) };
-                    foreach (var buff in BuffModels(tower)) AddEffects(level, buff);
-                    if (level.Effects.Count == 0) continue;
-                    levels.Add(level);
-                }
-                if (line.Repeat > 1 && levels.Count == 1)
-                {
-                    var one = levels[0];
-                    for (var n = 2; n <= line.Repeat; n++)
-                        levels.Add(new BuffLevel
-                        {
-                            Name = $"{one.Name} x{n}", BuffId = one.BuffId, BuffLocs = one.BuffLocs,
-                            Effects = Enumerable.Repeat(one.Effects, n).SelectMany(e => e).ToList(),
-                            Text = $"{string.Join(", ", one.Effects.Select(e => e.Text))}, {n} times over"
-                        });
-                }
-            }
-        }
-        catch (Exception e)
-        {
-            MelonLogger.Warning($"[Buyable Buffs] couldn't read {line.Name} from the game: {e}");
-        }
+    private static List<BuffItem>? items;
+    private static Dictionary<string, BuffItem>? byKey;
 
-        line.levels = levels;
-        MelonLogger.Msg($"[Buyable Buffs] {line.Name}: {levels.Count} levels");
-        foreach (var l in levels)
-            MelonLogger.Msg($"    {l.Name}: {string.Join(", ", l.Effects.Select(e => e.Text))}");
-        return levels;
+    public static List<BuffItem> Items
+    {
+        get
+        {
+            if (items != null || GameModel == null) return items ?? new List<BuffItem>();
+            try
+            {
+                items = Discover();
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Warning($"[Buyable Buffs] couldn't read the buffs from the game: {e}");
+                items = new List<BuffItem>();
+            }
+            byKey = items.GroupBy(i => i.Key).ToDictionary(g => g.Key, g => g.First());
+            MelonLogger.Msg($"[Buyable Buffs] {items.Count} buffs found:");
+            foreach (var item in items)
+                MelonLogger.Msg(
+                    $"    [{item.ChainName} {item.Index + 1}] {item.Name} (${item.Price():N0}{(item.MaxStacks > 1 ? $", stacks {item.MaxStacks}x" : "")}): {item.EffectText}");
+            return items;
+        }
     }
 
-    /// <summary>The cheapest tower that has this upgrade.</summary>
-    private static object? SourceTower(string upgrade)
+    public static BuffItem? Get(string key)
     {
-        object? best = null;
-        var bestRank = int.MaxValue;
+        _ = Items;
+        return byKey != null && byKey.TryGetValue(key, out var item) ? item : null;
+    }
+
+    // ------------------------------------------------------------------ finding every buff
+
+    private sealed class Source
+    {
+        public object Model = null!;
+        public string BaseId = "";
+        public int[] Tiers = Array.Empty<int>();
+        public int Tier;
+        public bool Hero;
+    }
+
+    private static List<BuffItem> Discover()
+    {
+        var sources = new List<Source>();
         foreach (var tower in R.Items(R.Get(GameModel, "towers")))
         {
-            if (R.Str(tower, "name").StartsWith("BuyableBuffs-")) continue;
-            if (!R.Items(R.Get(tower, "appliedUpgrades")).Any(u => u.ToString() == upgrade)) continue;
-            var rank = R.Get(tower, "tier", 0) * 100 + R.Items(R.Get(tower, "tiers")).Sum(Convert.ToInt32);
-            if (R.Get(tower, "isParagon", false)) rank += 100_000;
-            if (R.Get(tower, "isSubTower", false)) rank += 10_000;
-            if (rank >= bestRank) continue;
-            bestRank = rank;
-            best = tower;
+            var name = R.Str(tower, "name");
+            if (name.StartsWith("BuyableBuffs-") || R.Get(tower, "isSubTower", false) ||
+                R.Get(tower, "isParagon", false)) continue;
+            sources.Add(new Source
+            {
+                Model = tower,
+                BaseId = R.Str(tower, "baseId"),
+                Tiers = R.Items(R.Get(tower, "tiers")).Select(Convert.ToInt32).ToArray(),
+                Tier = R.Get(tower, "tier", 0),
+                Hero = R.Items(R.Get(tower, "behaviors")).Any(b => R.TypeName(b) == "HeroModel")
+            });
         }
-        return best;
+
+        var result = new List<BuffItem>();
+        foreach (var group in sources.GroupBy(s => s.BaseId))
+        {
+            if (group.Any(s => s.Hero))
+            {
+                // a hero: one chain over its levels
+                var levels = group.Where(s => s.Hero).OrderBy(s => s.Tier).ToList();
+                AddChain(result, group.Key + "_Hero", Loc(group.Key, group.Key), levels, new HashSet<string>());
+                continue;
+            }
+
+            // a tower: its base buff (e.g. Monkey Village's range), then one chain per upgrade path
+            var basic = group.FirstOrDefault(s => s.Tiers.Length == 3 && s.Tiers.All(t => t == 0));
+            var baseIcons = new HashSet<string>();
+            if (basic != null)
+            {
+                AddChain(result, group.Key + "_Base", Loc(group.Key, group.Key), new List<Source> { basic }, baseIcons);
+                foreach (var m in BuffModels(basic.Model)) baseIcons.Add(R.Str(m, "buffIconName"));
+            }
+            for (var path = 0; path < 3; path++)
+            {
+                var p = path;
+                var chain = group
+                    .Where(s => s.Tiers.Length == 3 && s.Tiers[p] > 0 && s.Tiers.Where((t, i) => i != p).All(t => t == 0))
+                    .OrderBy(s => s.Tiers[p])
+                    .ToList();
+                AddChain(result, $"{group.Key}_Path{p + 1}", $"{Loc(group.Key, group.Key)} path {p + 1}", chain,
+                    baseIcons);
+            }
+        }
+
+        foreach (var item in R.Items(R.Get(GameModel, "geraldoItemModels")))
+        foreach (var bm in R.Items(R.Get(item, "behaviorModels")))
+        {
+            var buff = new BuffItem
+            {
+                Key = "Geraldo_" + R.Str(item, "name"),
+                Chain = "Geraldo_" + R.Str(item, "name"),
+                ChainName = "Geraldo",
+                Name = Loc(R.Str(item, "locsId"), R.Str(item, "name")),
+            };
+            AddEffects(buff, bm);
+            if (buff.Effects.Count > 0) result.Add(buff);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Adds the items of one upgrade path / hero: every step that brings in a buff icon the step before didn't have.
+    /// Each item gives everything its step buffs other towers with (minus the tower's base buff, a separate item).
+    /// </summary>
+    private static void AddChain(List<BuffItem> result, string chainId, string chainName, List<Source> steps,
+        HashSet<string> exclude)
+    {
+        BuffItem? previous = null;
+        var seenIcons = new HashSet<string>(exclude);
+        var index = 0;
+        foreach (var step in steps)
+        {
+            var models = BuffModels(step.Model).Where(m => !exclude.Contains(R.Str(m, "buffIconName"))).ToList();
+            if (models.Count == 0) continue;
+            var newBuff = models.FirstOrDefault(m => !seenIcons.Contains(R.Str(m, "buffIconName")));
+            foreach (var m in models) seenIcons.Add(R.Str(m, "buffIconName"));
+
+            var item = new BuffItem
+            {
+                Key = R.Str(step.Model, "name"),
+                Chain = chainId,
+                ChainName = chainName,
+                Index = index,
+                Previous = previous,
+            };
+            // the newest buff's icon and name go first
+            if (newBuff != null) AddEffects(item, newBuff);
+            foreach (var m in models.Where(m => !ReferenceEquals(m, newBuff))) AddEffects(item, m);
+
+            // a step counts if it adds a buff or makes one stronger
+            if (item.Effects.Count == 0 || item.EffectText == previous?.EffectText) continue;
+            item.Name = StepName(step, newBuff ?? models[0]);
+            result.Add(item);
+            previous = item;
+            index++;
+        }
+    }
+
+    private static string StepName(Source step, object? newBuff)
+    {
+        var buffName = newBuff == null ? "" : Loc(R.Str(newBuff, "buffLocsName"), "");
+        object? upgrade = null;
+        foreach (var name in R.Items(R.Get(step.Model, "appliedUpgrades")))
+        {
+            var u = R.Call(GameModel, "GetUpgrade", name.ToString());
+            if (u != null && (upgrade == null || R.Get(u, "tier", 0) > R.Get(upgrade, "tier", 0))) upgrade = u;
+        }
+        if (step.Hero)
+        {
+            var hero = Loc(step.BaseId, step.BaseId);
+            return buffName != "" ? $"{buffName} ({hero} lvl {step.Tier})" : $"{hero} level {step.Tier}";
+        }
+        if (upgrade != null) return Loc(R.Str(upgrade, "name"), R.Str(upgrade, "name"));
+        return buffName != "" ? buffName : Loc(step.BaseId, step.BaseId);
     }
 
     /// <summary>Every behavior on a tower that buffs other towers.</summary>
@@ -197,19 +246,6 @@ public static class Buffs
         return false;
     }
 
-    private static IEnumerable<BuffLevel> GeraldoLevels(BuffLine line)
-    {
-        foreach (var item in R.Items(R.Get(GameModel, "geraldoItemModels")))
-        foreach (var bm in R.Items(R.Get(item, "behaviorModels")))
-        {
-            if (R.TypeName(bm) != line.GeraldoItem) continue;
-            var level = new BuffLevel { Name = Loc(R.Str(item, "locsId"), line.Name) };
-            AddEffects(level, bm);
-            if (level.Effects.Count > 0) yield return level;
-            yield break;
-        }
-    }
-
     // ------------------------------------------------------------------ turning game models into stat changes
 
     private static float F(object m, string field, float fallback = float.NaN) => R.Get(m, field, fallback);
@@ -219,7 +255,7 @@ public static class Buffs
 
     private static string Num(float v) => v.ToString(Math.Abs(v % 1) < 0.001 ? "0" : "0.##", CultureInfo.InvariantCulture);
 
-    private static void AddEffects(BuffLevel level, object buff)
+    private static void AddEffects(BuffItem level, object buff)
     {
         if (level.BuffId == "" && R.Str(buff, "buffIconName") is { Length: > 0 } icon)
         {
@@ -238,7 +274,10 @@ public static class Buffs
                 break;
             case "ActivateRateSupportZoneModel":
             case "OverclockModel":
+                fx.AddRange(RateFactor(F(buff, "rateModifier")));
+                break;
             case "OverclockPermanentModel":
+                level.MaxStacks = Math.Clamp(R.Get(buff, "maxStacks", 1), 1, 10);
                 fx.AddRange(RateFactor(F(buff, "rateModifier")));
                 break;
             case "CallToArmsModel":
@@ -253,6 +292,7 @@ public static class Buffs
             }
             case "SupportShinobiTacticsModel":
             {
+                level.MaxStacks = Math.Clamp(R.Get(buff, "maxStacks", 5), 1, 10);
                 var m = F(buff, "multiplier");
                 if (!float.IsNaN(m))
                 {
@@ -605,22 +645,5 @@ public static class Buffs
             // fall through
         }
         return fallback;
-    }
-
-    public static string Describe(BuffLine line)
-    {
-        var levels = Levels(line);
-        if (levels.Count == 0) return "";
-        var lines = new List<string>
-        {
-            "Drop it on a tower. Dropping it on the same tower again raises it a level."
-        };
-        for (var i = 0; i < levels.Count; i++)
-        {
-            var l = levels[i];
-            var text = l.Text != "" ? l.Text : string.Join(", ", l.Effects.Select(e => e.Text));
-            lines.Add($"Lv {i + 1}: {l.Name} (${Price(i + 1):N0}): {text}");
-        }
-        return string.Join("\n", lines);
     }
 }
