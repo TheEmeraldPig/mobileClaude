@@ -28,11 +28,14 @@ const (
 	stShop
 	stPlay
 	stOver
+	stLaunch
 )
 
 type Meta struct {
 	Shards, Runs, Best, Wins int
 	Up                       [5]int
+	Pin                      int  // launcher: build to play, 0 = newest
+	NoAutoUpdate, Fullscreen bool // launcher settings
 }
 
 var upgrades = []struct {
@@ -97,6 +100,7 @@ type Game struct {
 	sky, lightImg               *ebiten.Image
 	lightPx                     []byte
 	script                      []string
+	la                          launcher
 }
 
 func NewGame() *Game {
@@ -113,6 +117,11 @@ func NewGame() *Game {
 	g.lv = genLevel(g.seed, 0) // title screen backdrop
 	g.buildSprites()
 	g.camX, g.camY = 10, 24
+	if useLauncher() {
+		g.startLauncher()
+	} else if !g.touch {
+		ebiten.SetFullscreen(g.meta.Fullscreen)
+	}
 	return g
 }
 
@@ -325,7 +334,10 @@ func (g *Game) Update() error {
 	dt := 1.0 / 60
 	g.time += dt
 	switch g.st {
-	case stTitle:
+	case stTitle, stLaunch:
+		if g.st == stLaunch {
+			g.updateLauncher()
+		}
 		g.camX += dt * 3
 		if g.camX > float64(g.lv.W)-60 {
 			g.camX = 10
@@ -496,6 +508,8 @@ func (g *Game) Draw(dst *ebiten.Image) {
 		if g.button(dst, "Back", W/2-u*70, H*.92-u*46, u*140, u*36, true) {
 			g.st = stTitle
 		}
+	case stLaunch:
+		g.drawLauncher(dst)
 	case stPlay:
 		g.drawHUD(dst)
 	case stOver:

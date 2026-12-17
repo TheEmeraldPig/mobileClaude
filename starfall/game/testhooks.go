@@ -50,6 +50,10 @@ func (g *Game) runScript() {
 			g.force = nil
 		case "state":
 			println("state hp", int(g.hp), "x", int(g.pl.X), "y", int(g.pl.Y), "level", g.lv.idx, "ents", len(g.ents), "xp", g.xp, "shards", g.shards, "wood", g.count(itWood), "dirt", g.count(itDirt), "stone", g.count(itStone))
+		case "pin":
+			g.meta.Pin = int(num(arg))
+		case "play":
+			g.play()
 		case "fps":
 			println("fps", int(ebiten.ActualFPS()), "tps", int(ebiten.ActualTPS()))
 		case "quit":

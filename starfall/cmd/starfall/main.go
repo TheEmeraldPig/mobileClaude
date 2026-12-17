@@ -5,12 +5,15 @@ package main
 
 import (
 	"log"
+	"os"
+	"slices"
 
 	"github.com/TheEmeraldPig/mobileClaude/starfall/game"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
 func main() {
+	game.SkipLauncher = slices.Contains(os.Args[1:], "--play")
 	g := game.NewGame()
 	ebiten.SetWindowTitle("Starfall")
 	ebiten.SetWindowSize(game.WindowSize())

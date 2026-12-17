@@ -26,7 +26,7 @@ jobs:
           go-version: '1.24'
           cache-dependency-path: starfall/go.sum
       - name: Build Starfall.exe
-        run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o Starfall.exe ./cmd/starfall
+        run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui -X github.com/TheEmeraldPig/mobileClaude/starfall/game.Version=${{ github.run_number }}" -o Starfall.exe ./cmd/starfall
       - uses: actions/upload-artifact@v4
         with:
           name: starfall-windows
@@ -82,4 +82,4 @@ jobs:
           gh release create "starfall-build-${{ github.run_number }}" Starfall.exe Starfall.apk \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
             --title "Starfall build ${{ github.run_number }}" \
-            --notes "Windows: download Starfall.exe and run it. Android: download Starfall.apk on your phone and open it to install."
+            --notes "Windows: download Starfall.exe and run it. It opens a launcher that keeps it updated and can switch to any build. Android: download Starfall.apk on your phone and open it to install."

@@ -13,6 +13,19 @@ Every push that changes `starfall/` runs `.github/workflows/starfall.yml`, which
 release named `starfall-build-<number>` with `Starfall.exe` (Windows) and `Starfall.apk`
 (Android). These releases are never marked "latest", so Mote's updaters ignore them.
 
+## Launcher (Windows)
+
+`Starfall.exe` opens a launcher first. It lists every `starfall-build-N` release:
+- **Auto-update** (on by default): when a newer build exists, it downloads it, replaces
+  `Starfall.exe` and restarts.
+- **Versions**: **Use** pins any build, older or newer. **Play** then downloads it (once) to
+  `%AppData%\Starfall\versions\<N>\Starfall.exe` and runs it with `--play`, which skips its launcher.
+  Pick **Latest** to follow new builds again.
+- **Start full screen**: on or off (F11 toggles in game).
+
+All builds share one save. Code: `game/launcher.go`; the build number comes from
+`-X .../game.Version=N` in the workflow.
+
 ## Controls
 
 | | PC | Phone |
@@ -46,4 +59,5 @@ DISPLAY=:99 STARFALL_SCRIPT="10:start,120:shot=/tmp/a.png,130:quit" /tmp/sf
 ```
 
 Script commands: `start`, `level=N`, `x=TILE`, `give=ITEM*N`, `sel=N`, `bag`, `levelup`, `shop`,
-`input=moveX;aimX;aimY;use;jump`, `noinput`, `state`, `fps`, `shot=PATH`, `quit`.
+`input=moveX;aimX;aimY;use;jump`, `noinput`, `state`, `fps`, `pin=N`, `play`, `shot=PATH`, `quit`. Set `STARFALL_LAUNCHER=1` to
+show the launcher on Linux.
