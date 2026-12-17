@@ -740,6 +740,15 @@ func (g *Game) drawIcon(dst *ebiten.Image, id int, x, y, s, a float64) {
 		case itWood:
 			rrect(dst, x-s*.4, y-s*.18, s*.8, s*.36, s*.18, c)
 			circ(dst, x+s*.32, y, s*.17, shade(c, 1.3))
+		case itBerry:
+			for _, b := range [][2]float64{{-.15, .1}, {.15, .1}, {0, -.12}} {
+				circ(dst, x+b[0]*s, y+b[1]*s, s*.17, c)
+			}
+			L(0, -.25, .1, -.42, .06, rgb(0x5a9040))
+		case itMeat, itRoast:
+			L(.1, -.1, .38, -.38, .1, rgb(0xf0e8d8))
+			ellipse(dst, x-s*.08, y+s*.08, s*.3, s*.24, c)
+			circ(dst, x-s*.16, y, s*.08, shade(c, 1.25))
 		case itFiber:
 			for i := -1.0; i <= 1; i++ {
 				L(i*.12, .4, i*.2, -.4, .07, c)

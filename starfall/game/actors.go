@@ -35,6 +35,9 @@ const (
 	itArmor0
 	itArmor1
 	itArmor2
+	itBerry
+	itMeat
+	itRoast
 	nItems
 )
 
@@ -46,12 +49,13 @@ const (
 	kBomb
 	kHeal
 	kArmor
+	kFood
 )
 
 type Item struct {
 	Name string
 	Kind int
-	Pow  float64 // pick tier, sword damage, wand damage, heal, armor
+	Pow  float64 // pick tier, sword damage, wand damage, heal, armor, food
 	Col  color.RGBA
 }
 
@@ -75,6 +79,8 @@ var items = [nItems]Item{
 	{"Crystal Wand", kWand, 11, rgb(0x6ff0ff)}, {"Ember Staff", kWand, 20, rgb(0xff7a2a)},
 	{"Copper Armor", kArmor, 3, tierCol[2]}, {"Iron Armor", kArmor, 6, tierCol[3]},
 	{"Crystal Armor", kArmor, 10, tierCol[4]},
+	{"Berries", kFood, 15, rgb(0xd04a8a)}, {"Raw Meat", kFood, 20, rgb(0xe07070)},
+	{"Roast", kFood, 50, rgb(0xb0602a)},
 }
 
 type Stack struct{ ID, N int }
@@ -84,20 +90,22 @@ type Recipe struct {
 	Cost []Stack
 }
 
+// Recipes are found by combining ingredients, so each needs its own set of them.
 var recipes = []Recipe{
 	{Stack{itSalve, 1}, []Stack{{itFiber, 3}, {itGel, 2}}},
 	{Stack{itBomb, 3}, []Stack{{itGel, 2}, {itStone, 3}}},
+	{Stack{itRoast, 1}, []Stack{{itMeat, 1}, {itWood, 1}}},
 	{Stack{itPick1, 1}, []Stack{{itWood, 3}, {itStone, 5}}},
-	{Stack{itSword1, 1}, []Stack{{itWood, 2}, {itStone, 6}}},
+	{Stack{itSword1, 1}, []Stack{{itWood, 2}, {itStone, 6}, {itFiber, 1}}},
 	{Stack{itPick2, 1}, []Stack{{itWood, 3}, {itCopper, 6}}},
-	{Stack{itSword2, 1}, []Stack{{itWood, 2}, {itCopper, 7}}},
+	{Stack{itSword2, 1}, []Stack{{itWood, 2}, {itCopper, 7}, {itFiber, 1}}},
 	{Stack{itArmor0, 1}, []Stack{{itCopper, 10}, {itFiber, 3}}},
 	{Stack{itPick3, 1}, []Stack{{itWood, 3}, {itIron, 7}}},
-	{Stack{itSword3, 1}, []Stack{{itWood, 2}, {itIron, 8}}},
+	{Stack{itSword3, 1}, []Stack{{itWood, 2}, {itIron, 8}, {itFiber, 1}}},
 	{Stack{itArmor1, 1}, []Stack{{itIron, 12}, {itFiber, 3}}},
 	{Stack{itWand0, 1}, []Stack{{itWood, 3}, {itCrystal, 6}}},
-	{Stack{itPick4, 1}, []Stack{{itIron, 4}, {itCrystal, 8}}},
-	{Stack{itSword4, 1}, []Stack{{itIron, 3}, {itCrystal, 10}}},
+	{Stack{itPick4, 1}, []Stack{{itWood, 3}, {itIron, 4}, {itCrystal, 8}}},
+	{Stack{itSword4, 1}, []Stack{{itIron, 3}, {itCrystal, 10}, {itFiber, 1}}},
 	{Stack{itArmor2, 1}, []Stack{{itCrystal, 14}, {itIron, 4}}},
 	{Stack{itWand1, 1}, []Stack{{itCrystal, 4}, {itEmber, 8}}},
 }
@@ -125,7 +133,7 @@ func (g *Game) take(id, n int) {
 }
 
 func (g *Game) give(id, n int) bool {
-	stackable := items[id].Kind == kMat || items[id].Kind == kBomb || items[id].Kind == kHeal
+	stackable := items[id].Kind == kMat || items[id].Kind == kBomb || items[id].Kind == kHeal || items[id].Kind == kFood
 	for i := range g.inv {
 		if stackable && g.inv[i].ID == id {
 			g.inv[i].N += n
@@ -148,6 +156,50 @@ func (g *Game) canCraft(r Recipe) bool {
 		}
 	}
 	return true
+}
+
+// combine crafts the recipe whose ingredients are exactly the ones in the slots.
+func (g *Game) combine() {
+	g.msg = "Nothing happens..."
+	for _, r := range recipes {
+		same := false
+		set := map[int]bool{}
+		for _, id := range g.mix {
+			if id != 0 {
+				set[id] = true
+			}
+		}
+		if len(set) == len(r.Cost) {
+			same = true
+			for _, c := range r.Cost {
+				same = same && set[c.ID]
+			}
+		}
+		if !same {
+			continue
+		}
+		name := items[r.Out.ID].Name
+		if !g.meta.Known[r.Out.ID] {
+			g.meta.Known[r.Out.ID] = true
+			g.Save()
+		}
+		if !g.canCraft(r) {
+			g.msg = name + " needs"
+			for _, c := range r.Cost {
+				g.msg += fmt.Sprintf(" %d %s", c.N, items[c.ID].Name)
+			}
+			return
+		}
+		if !g.give(r.Out.ID, r.Out.N) {
+			g.msg = "Your bag is full"
+			return
+		}
+		for _, c := range r.Cost {
+			g.take(c.ID, c.N)
+		}
+		g.msg = fmt.Sprintf("Made %s!", name)
+		return
+	}
 }
 
 // Creatures
@@ -305,6 +357,9 @@ func (g *Game) killEnt(e *Ent) {
 	g.dropItem(cx, cy, -1, sh)
 	if kd.Drop != 0 {
 		g.dropItem(cx, cy, kd.Drop, 1+rand.Intn(2))
+	}
+	if kd.AI < aiBoar && rand.Float64() < .4 {
+		g.dropItem(cx, cy, itMeat, 1)
 	}
 	if kd.AI >= aiBoar {
 		g.lv.portal = true
@@ -539,7 +594,11 @@ func (g *Game) updatePlayer(dt float64) {
 	g.useCd -= dt
 	g.swing -= dt
 	g.mana = math.Min(g.maxMana, g.mana+6*dt)
-	g.hp = math.Min(g.maxHP, g.hp+g.regen*dt)
+	if g.food = math.Max(0, g.food-dt*.5); g.food > 0 {
+		g.hp = math.Min(g.maxHP, g.hp+g.regen*dt)
+	} else if g.hp > 0 { // starving
+		g.hp -= 2 * dt
+	}
 	cx, cy := center(p)
 	for i := 0; i < len(l.nodes); i++ { // chests open on touch
 		if nd := l.nodes[i]; nd.K == nChest && math.Abs(nd.X-cx) < .9 && math.Abs(nd.Y-.5-cy) < 1.2 {
@@ -587,6 +646,9 @@ func (g *Game) updatePlayer(dt float64) {
 				case nTree:
 					g.dropItem(nd.X, nd.Y-2, itWood, 4+rand.Intn(3))
 					g.dropItem(nd.X, nd.Y-3, itFiber, 1+rand.Intn(3))
+					if rand.Intn(2) == 0 {
+						g.dropItem(nd.X, nd.Y-4, itBerry, 1+rand.Intn(3))
+					}
 				case nRock:
 					g.dropItem(nd.X, nd.Y-1, itStone, 3+rand.Intn(3))
 				case nOre:
@@ -641,6 +703,17 @@ func (g *Game) updatePlayer(dt float64) {
 		g.take(sel.ID, 1)
 		g.hp = math.Min(g.maxHP, g.hp+it.Pow)
 		g.popText(cx, cy-1, fmt.Sprintf("+%d", int(it.Pow)), rgb(0x60ff90))
+	case kFood:
+		if g.useCd > 0 || g.food >= 99 {
+			return
+		}
+		g.useCd = .6
+		g.take(sel.ID, 1)
+		g.food = math.Min(100, g.food+it.Pow)
+		if sel.ID == itRoast {
+			g.hp = math.Min(g.maxHP, g.hp+15)
+		}
+		g.popText(cx, cy-1, "Yum", rgb(0xffc070))
 	case kArmor:
 		if g.useCd > 0 {
 			return

@@ -36,8 +36,27 @@ const (
 type Meta struct {
 	Shards, Runs, Best, Wins int
 	Up                       [5]int
-	Pin                      int  // launcher: build to play, 0 = newest
-	NoAutoUpdate, Fullscreen bool // launcher settings
+	Pin                      int          // launcher: build to play, 0 = newest
+	NoAutoUpdate, Fullscreen bool         // launcher settings
+	Known                    map[int]bool // recipes discovered, by item made
+}
+
+// Classes picked at the start of a run: name, description, starting weapon.
+var classes = []struct {
+	Name, Desc string
+	Weapon     int
+}{
+	{"Knight", "+40 health, stone sword", itSword1},
+	{"Ranger", "Faster, extra air jump, bombs", itSword0},
+	{"Mystic", "+40 mana, crystal wand, -20 health", itWand0},
+}
+
+// Stats raised by one point per level.
+var stats = []struct{ Name, Desc string }{
+	{"Strength", "+12% damage"},
+	{"Vitality", "+20 max health"},
+	{"Agility", "+8% speed, +20% gathering"},
+	{"Wisdom", "+20 mana, faster healing"},
 }
 
 var upgrades = []struct {
@@ -46,7 +65,7 @@ var upgrades = []struct {
 }{
 	{"Vitality", "+15 max health", 5, 20},
 	{"Might", "+10% damage", 5, 25},
-	{"Toolkit", "Start with better tools", 2, 60},
+	{"Toolkit", "Start with a better pick", 2, 60},
 	{"Rocket Boots", "+1 air jump", 1, 80},
 	{"Fortune", "+25% star shards", 4, 30},
 }
@@ -92,7 +111,11 @@ type Game struct {
 	banner                      string
 	bannerT, endT, deadT        float64
 	won                         bool
-	choice                      []int
+	stat                        [4]int
+	mix                         [3]int // ingredients in the crafting slots
+	food                        float64
+	picking                     bool
+	msg                         string
 	craftSel, swapSel           int
 	hills                       [3]*ebiten.Image
 	sky, soil, pix, ui          *ebiten.Image
@@ -102,11 +125,14 @@ type Game struct {
 }
 
 func NewGame() *Game {
-	g := &Game{sticks: map[ebiten.TouchID]int{}, craftSel: -1, swapSel: -1}
+	g := &Game{sticks: map[ebiten.TouchID]int{}, swapSel: -1}
 	g.touch = os.Getenv("STARFALL_TOUCH") == "1"
 	g.font, _ = text.NewGoTextFaceSource(bytes.NewReader(pixelFont))
 	if b, err := os.ReadFile(savePath()); err == nil {
 		json.Unmarshal(b, &g.meta)
+	}
+	if g.meta.Known == nil {
+		g.meta.Known = map[int]bool{}
 	}
 	if s := os.Getenv("STARFALL_SCRIPT"); s != "" {
 		g.script = strings.Split(s, ",")
@@ -141,7 +167,7 @@ func (g *Game) Save() {
 	os.WriteFile(savePath(), b, 0o644)
 }
 
-func (g *Game) newRun() {
+func (g *Game) newRun(class int) {
 	m := g.meta.Up
 	g.seed = rand.Intn(1 << 30)
 	g.maxHP = 100 + 15*float64(m[0])
@@ -149,11 +175,22 @@ func (g *Game) newRun() {
 	g.dmgMul, g.spdMul, g.mineMul, g.regen = 1+.1*float64(m[1]), 1, 1, .4
 	g.xp, g.plv, g.xpNext, g.levelUps = 0, 1, 18, 0
 	g.maxJumps, g.armor, g.sel, g.shards = m[3], 0, 0, 0
-	g.inv = [16]Stack{}
-	tools := [][2]int{{itSword0, itPick0}, {itSword1, itPick1}, {itSword2, itPick2}}[m[2]]
-	g.give(tools[0], 1)
-	g.give(tools[1], 1)
+	g.inv, g.stat, g.mix, g.food, g.msg = [16]Stack{}, [4]int{}, [3]int{}, 100, ""
+	g.give(classes[class].Weapon, 1)
+	g.give(itPick0+m[2], 1)
 	g.give(itSalve, 2)
+	g.give(itBerry, 3)
+	switch class {
+	case 0:
+		g.maxHP += 40
+	case 1:
+		g.spdMul, g.maxJumps = 1.15, g.maxJumps+1
+		g.give(itBomb, 4)
+	case 2:
+		g.maxHP -= 20
+		g.maxMana += 40
+	}
+	g.hp, g.mana = g.maxHP, g.maxMana
 	g.won, g.endT, g.deadT = false, 0, 0
 	g.loadLevel(0)
 	g.st = stPlay
@@ -505,8 +542,24 @@ func (g *Game) drawUI(dst *ebiten.Image) {
 		g.text(dst, "STARFALL", W/2, H*.26, u*64, rgb(0xfff2c0), 1)
 		g.text(dst, "a frontier roguelite", W/2, H*.26+u*46, u*18, rgb(0xc8d8ff), 1)
 		bw, bh := u*200, u*44
+		if g.picking {
+			g.panel(dst, W/2-u*270, H*.42, u*540, u*150)
+			g.text(dst, "Choose your class", W/2, H*.42+u*20, u*18, gold, 1)
+			for i, c := range classes {
+				x := W/2 - u*255 + float64(i)*u*172
+				if g.button(dst, c.Name, x, H*.42+u*40, u*164, u*44, true) {
+					g.picking = false
+					g.newRun(i)
+				}
+				g.text(dst, c.Desc, x+u*82, H*.42+u*104, u*10, rgb(0xa8b8d8), 1)
+			}
+			if g.button(dst, "Back", W/2-u*50, H*.42+u*122, u*100, u*24, true) {
+				g.picking = false
+			}
+			break
+		}
 		if g.button(dst, "Start run", W/2-bw/2, H*.52, bw, bh, true) {
-			g.newRun()
+			g.picking = true
 		}
 		if g.button(dst, "Upgrades", W/2-bw/2, H*.52+bh*1.3, bw, bh, true) {
 			g.st = stShop
@@ -568,9 +621,14 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 	}
 	bar(u*12, u*180, math.Max(0, g.hp), g.maxHP, rgb(0xff5a6a), fmt.Sprintf("%d/%d", int(math.Max(0, g.hp)), int(g.maxHP)))
 	bar(u*30, u*120, g.mana, g.maxMana, rgb(0x5aa8ff), "")
-	rrect(dst, u*12, u*48, u*120, u*5, u*2.5, color.RGBA{10, 12, 26, 190})
-	rrect(dst, u*12, u*48, u*120*float64(g.xp)/float64(g.xpNext), u*5, u*2.5, gold)
-	g.text(dst, fmt.Sprintf("Lv %d", g.plv), u*140, u*51, u*12, gold, 0)
+	foodCol := rgb(0xe8a040)
+	if g.food < 20 && int(g.time*3)%2 == 0 {
+		foodCol = rgb(0xff4040)
+	}
+	bar(u*48, u*120, g.food, 100, foodCol, "Food")
+	rrect(dst, u*12, u*66, u*120, u*5, u*2.5, color.RGBA{10, 12, 26, 190})
+	rrect(dst, u*12, u*66, u*120*float64(g.xp)/float64(g.xpNext), u*5, u*2.5, gold)
+	g.text(dst, fmt.Sprintf("Lv %d", g.plv), u*140, u*69, u*12, gold, 0)
 	g.text(dst, strconv.Itoa(g.shards), W-u*130, u*22, u*16, gold, 2)
 	g.drawIcon(dst, -1, W-u*142-float64(len(strconv.Itoa(g.shards)))*u*9, u*22, u*20, 0)
 	if g.button(dst, "Bag", W-u*120, u*8, u*52, u*30, true) {
@@ -600,7 +658,7 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 		}
 	}
 	if g.armor != 0 {
-		g.drawIcon(dst, g.armor, u*24, u*72, u*22, 0)
+		g.drawIcon(dst, g.armor, u*24, u*90, u*22, 0)
 	}
 	// boss health
 	for _, e := range g.ents {
@@ -657,33 +715,30 @@ func (g *Game) findRole(r int) (ebiten.TouchID, bool) {
 	return 0, false
 }
 
-var perks = []struct {
-	Name string
-	Do   func(g *Game)
-}{
-	{"+25 max health", func(g *Game) { g.maxHP += 25; g.hp += 25 }},
-	{"+15% damage", func(g *Game) { g.dmgMul += .15 }},
-	{"+10% move speed", func(g *Game) { g.spdMul += .1 }},
-	{"+20 max mana", func(g *Game) { g.maxMana += 20 }},
-	{"+1 health per second", func(g *Game) { g.regen += 1 }},
-	{"+30% mining speed", func(g *Game) { g.mineMul += .3 }},
-	{"Heal fully", func(g *Game) { g.hp = g.maxHP }},
-}
-
 func (g *Game) drawLevelUp(dst *ebiten.Image) {
 	W, H, u := float64(g.W), float64(g.H), g.u()
-	if len(g.choice) == 0 {
-		g.choice = rand.Perm(len(perks))[:3]
-	}
-	g.panel(dst, W/2-u*190, H*.25, u*380, u*200)
-	g.text(dst, fmt.Sprintf("Level %d! Choose one", g.plv), W/2, H*.25+u*26, u*22, gold, 1)
-	for i, p := range g.choice {
-		if g.button(dst, perks[p].Name, W/2-u*150, H*.25+u*52+float64(i)*u*48, u*300, u*40, true) {
-			perks[p].Do(g)
+	g.panel(dst, W/2-u*190, H*.2, u*380, u*250)
+	g.text(dst, fmt.Sprintf("Level %d! Raise a stat", g.plv), W/2, H*.2+u*26, u*22, gold, 1)
+	for i, st := range stats {
+		y := H*.2 + u*52 + float64(i)*u*48
+		if g.button(dst, fmt.Sprintf("%s %d", st.Name, g.stat[i]), W/2-u*170, y, u*160, u*40, true) {
+			g.stat[i]++
 			g.levelUps--
-			g.choice = nil
-			break
+			switch i {
+			case 0:
+				g.dmgMul += .12
+			case 1:
+				g.maxHP += 20
+				g.hp += 20
+			case 2:
+				g.spdMul += .08
+				g.mineMul += .2
+			case 3:
+				g.maxMana += 20
+				g.regen += .6
+			}
 		}
+		g.text(dst, st.Desc, W/2, y+u*20, u*12, rgb(0xa8b8d8), 0)
 	}
 }
 
@@ -717,51 +772,58 @@ func (g *Game) drawBag(dst *ebiten.Image) {
 			}
 		}
 	}
-	g.text(dst, "Tap two slots to swap. The top two rows are your hotbar.", px+u*16, py+u*34+4*s+u*10, u*11, rgb(0x8898c0), 0)
+	g.text(dst, "Tap two slots to swap, or a slot then a + to combine.", px+u*16, py+u*34+4*s+u*10, u*11, rgb(0x8898c0), 0)
 	if g.armor != 0 {
 		g.text(dst, "Armor: "+items[g.armor].Name, px+u*16, py+u*34+4*s+u*28, u*12, color.White, 0)
 	}
-	// crafting
-	cx := px + u*16 + 4*s + u*20
-	g.text(dst, "Crafting", cx, py+u*18, u*14, rgb(0xc8d8ff), 0)
-	cs := u * 40
-	for i, r := range recipes {
-		x, y := cx+float64(i%7)*cs, py+u*34+float64(i/7)*cs
-		ok := g.canCraft(r)
-		c := color.RGBA{30, 34, 64, 230}
-		if i == g.craftSel {
-			c = shade(edgeCol, .6)
+	// crafting: put ingredients in the slots and combine them to discover recipes
+	cx, cs := px+u*16+4*s+u*20, u*44
+	g.text(dst, "Combine", cx, py+u*18, u*14, rgb(0xc8d8ff), 0)
+	for j := range g.mix {
+		x := cx + float64(j)*cs
+		rrect(dst, x+u*2, py+u*36, cs-u*4, cs-u*4, u*8, color.RGBA{50, 44, 30, 230})
+		if g.mix[j] != 0 {
+			g.drawIcon(dst, g.mix[j], x+cs/2, py+u*34+cs/2, cs*.6, 0)
+		} else {
+			g.text(dst, "+", x+cs/2, py+u*34+cs/2, u*16, rgb(0x6a6450), 1)
 		}
-		rrect(dst, x+u*2, y+u*2, cs-u*4, cs-u*4, u*8, c)
-		g.drawIcon(dst, r.Out.ID, x+cs/2, y+cs/2, cs*.6, 0)
-		if !ok {
-			rrect(dst, x+u*2, y+u*2, cs-u*4, cs-u*4, u*8, color.RGBA{0, 0, 0, 140})
-		}
-		if g.tapped(x, y, cs, cs) {
-			g.craftSel = i
+		if g.tapped(x, py+u*34, cs, cs) {
+			if g.mix[j] = 0; g.swapSel >= 0 {
+				g.mix[j] = g.inv[g.swapSel].ID
+				g.swapSel = -1
+			}
 		}
 	}
-	if g.craftSel >= 0 {
-		r := recipes[g.craftSel]
-		y := py + u*34 + 3*cs + u*8
-		g.text(dst, items[r.Out.ID].Name+fmt.Sprintf(" x%d", r.Out.N), cx, y, u*16, color.White, 0)
-		for j, c := range r.Cost {
-			col := color.Color(rgb(0x90f0a0))
-			if g.count(c.ID) < c.N {
-				col = rgb(0xff8080)
-			}
-			g.drawIcon(dst, c.ID, cx+u*10, y+u*26+float64(j)*u*22, u*18, 0)
-			g.text(dst, fmt.Sprintf("%s  %d/%d", items[c.ID].Name, g.count(c.ID), c.N), cx+u*24, y+u*26+float64(j)*u*22, u*12, col, 0)
+	if g.button(dst, "Combine", cx+3*cs+u*8, py+u*38, u*96, cs-u*6, g.mix != [3]int{}) {
+		g.combine()
+	}
+	g.text(dst, g.msg, cx, py+u*34+cs+u*12, u*12, rgb(0xffe0a0), 0)
+	n := 0
+	for _, r := range recipes {
+		if g.meta.Known[r.Out.ID] {
+			n++
 		}
-		if g.button(dst, "Craft", cx+u*170, y+u*16, u*90, u*38, g.canCraft(r)) {
-			for _, c := range r.Cost {
-				g.take(c.ID, c.N)
+	}
+	ry := py + u*34 + cs + u*34
+	g.text(dst, fmt.Sprintf("Recipes found %d/%d", n, len(recipes)), cx, ry, u*14, rgb(0xc8d8ff), 0)
+	rs, i := u*34, 0
+	for _, r := range recipes {
+		if !g.meta.Known[r.Out.ID] {
+			continue
+		}
+		x, y := cx+float64(i%8)*rs, ry+u*14+float64(i/8)*rs
+		i++
+		rrect(dst, x+u*2, y+u*2, rs-u*4, rs-u*4, u*7, color.RGBA{30, 34, 64, 230})
+		g.drawIcon(dst, r.Out.ID, x+rs/2, y+rs/2, rs*.6, 0)
+		if !g.canCraft(r) {
+			rrect(dst, x+u*2, y+u*2, rs-u*4, rs-u*4, u*7, color.RGBA{0, 0, 0, 140})
+		}
+		if g.tapped(x, y, rs, rs) { // put a known recipe in the slots
+			g.mix = [3]int{}
+			for j, c := range r.Cost {
+				g.mix[j] = c.ID
 			}
-			if !g.give(r.Out.ID, r.Out.N) {
-				for _, c := range r.Cost {
-					g.give(c.ID, c.N)
-				}
-			}
+			g.combine()
 		}
 	}
 	if g.button(dst, "Close", W/2-u*60, py+ph-u*48, u*120, u*38, true) {

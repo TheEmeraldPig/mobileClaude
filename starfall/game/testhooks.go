@@ -24,7 +24,13 @@ func (g *Game) runScript() {
 		num := func(s string) float64 { v, _ := strconv.ParseFloat(s, 64); return v }
 		switch cmd {
 		case "start":
-			g.newRun()
+			g.newRun(int(num(arg)))
+		case "mix": // mix=ID;ID;ID then combine
+			for j, v := range strings.Split(arg, ";") {
+				g.mix[j] = int(num(v))
+			}
+			g.combine()
+			println("combine:", g.msg)
 		case "level":
 			g.loadLevel(int(num(arg)))
 		case "x":
@@ -39,6 +45,8 @@ func (g *Game) runScript() {
 			g.bag = !g.bag
 		case "levelup":
 			g.levelUps++
+		case "pick":
+			g.picking = true
 		case "shop":
 			g.st = stShop
 		case "shot":
