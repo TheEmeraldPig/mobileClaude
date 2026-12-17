@@ -73,7 +73,7 @@ var upgrades = []struct {
 type Input struct {
 	moveX, ax, ay       float64
 	jump, jumpHeld, use bool
-	taps                [][2]float64 // UI presses this frame, in screen pixels
+	taps, rtaps         [][2]float64 // UI presses (left and right button) this frame, in screen pixels
 }
 
 type Game struct {
@@ -116,7 +116,7 @@ type Game struct {
 	food                        float64
 	picking                     bool
 	msg                         string
-	craftSel, swapSel           int
+	swapSel                     int
 	hills, trees, clouds        [3]*ebiten.Image
 	rocks                       [2]*ebiten.Image
 	ores                        [nItems]*ebiten.Image
@@ -238,6 +238,9 @@ func (g *Game) readInput() {
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			in.taps = append(in.taps, [2]float64{float64(mx), float64(my)})
 		}
+		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
+			in.rtaps = append(in.rtaps, [2]float64{float64(mx), float64(my)})
+		}
 		key := func(ks ...ebiten.Key) bool {
 			for _, k := range ks {
 				if ebiten.IsKeyPressed(k) {
@@ -334,10 +337,14 @@ func (g *Game) jumpBtn() [3]float64 {
 
 func (g *Game) u() float64 { return math.Min(float64(g.W), float64(g.H)*1.6) / 600 }
 
-func (g *Game) tapped(x, y, w, h float64) bool {
-	for _, t := range g.in.taps {
+func (g *Game) tapped(x, y, w, h float64) bool { return hit(&g.in.taps, x, y, w, h) }
+
+func (g *Game) rtapped(x, y, w, h float64) bool { return hit(&g.in.rtaps, x, y, w, h) }
+
+func hit(taps *[][2]float64, x, y, w, h float64) bool {
+	for _, t := range *taps {
 		if t[0] >= x && t[0] < x+w && t[1] >= y && t[1] < y+h {
-			g.in.taps = nil
+			*taps = nil
 			return true
 		}
 	}
@@ -380,6 +387,9 @@ func (g *Game) Update() error {
 			g.camX = 10
 		}
 	case stPlay:
+		if !g.bag && g.mix != [3]int{} {
+			g.clearMix()
+		}
 		if g.bag || g.paused || g.levelUps > 0 || g.endT > 0 && g.endT < .1 {
 			break
 		}
@@ -525,9 +535,11 @@ func (g *Game) Draw(dst *ebiten.Image) {
 		}
 	}
 	g.camX, g.camY = cam[0], cam[1]
-	for i := range g.in.taps {
-		g.in.taps[i][0] /= g.uiK
-		g.in.taps[i][1] /= g.uiK
+	for _, t := range [][][2]float64{g.in.taps, g.in.rtaps} {
+		for i := range t {
+			t[i][0] /= g.uiK
+			t[i][1] /= g.uiK
+		}
 	}
 	g.W, g.H, pixelArt = uw, uh, true
 	g.drawUI(g.ui)
@@ -751,6 +763,15 @@ func (g *Game) drawBag(dst *ebiten.Image) {
 	px, py, pw, ph := W/2-u*290, H*.06, u*580, H*.78-u*20
 	g.panel(dst, px, py, pw, ph)
 	s := u * 44
+	slot := func(x, y, s float64, c color.RGBA, id, n int) {
+		rrect(dst, x+u*2, y+u*2, s-u*4, s-u*4, u*8, c)
+		if id != 0 {
+			g.drawIcon(dst, id, x+s/2, y+s/2, s*.6, 0)
+		}
+		if n > 1 {
+			g.text(dst, strconv.Itoa(n), x+s-u*7, y+s-u*9, u*11, color.White, 2)
+		}
+	}
 	g.text(dst, "Bag", px+u*16, py+u*18, u*14, rgb(0xc8d8ff), 0)
 	for i := range g.inv {
 		x, y := px+u*16+float64(i%4)*s, py+u*34+float64(i/4)*s
@@ -760,78 +781,91 @@ func (g *Game) drawBag(dst *ebiten.Image) {
 		} else if i < 8 {
 			c = color.RGBA{40, 46, 86, 230}
 		}
-		rrect(dst, x+u*2, y+u*2, s-u*4, s-u*4, u*8, c)
-		if st := g.inv[i]; st.ID != 0 {
-			g.drawIcon(dst, st.ID, x+s/2, y+s/2, s*.6, 0)
-			if st.N > 1 {
-				g.text(dst, strconv.Itoa(st.N), x+s-u*7, y+s-u*9, u*11, color.White, 2)
-			}
-		}
-		if g.tapped(x, y, s, s) {
+		slot(x, y, s, c, g.inv[i].ID, g.inv[i].N)
+		switch {
+		case g.rtapped(x, y, s, s) || g.swapSel >= 0 && g.tapped(x, y, s, s):
 			if g.swapSel < 0 {
 				g.swapSel = i
 			} else {
 				g.inv[i], g.inv[g.swapSel] = g.inv[g.swapSel], g.inv[i]
 				g.swapSel = -1
 			}
-		}
-	}
-	g.text(dst, "Tap two slots to swap, or a slot then a + to combine.", px+u*16, py+u*34+4*s+u*10, u*11, rgb(0x8898c0), 0)
-	if g.armor != 0 {
-		g.text(dst, "Armor: "+items[g.armor].Name, px+u*16, py+u*34+4*s+u*28, u*12, color.White, 0)
-	}
-	// crafting: put ingredients in the slots and combine them to discover recipes
-	cx, cs := px+u*16+4*s+u*20, u*44
-	g.text(dst, "Combine", cx, py+u*18, u*14, rgb(0xc8d8ff), 0)
-	for j := range g.mix {
-		x := cx + float64(j)*cs
-		rrect(dst, x+u*2, py+u*36, cs-u*4, cs-u*4, u*8, color.RGBA{50, 44, 30, 230})
-		if g.mix[j] != 0 {
-			g.drawIcon(dst, g.mix[j], x+cs/2, py+u*34+cs/2, cs*.6, 0)
-		} else {
-			g.text(dst, "+", x+cs/2, py+u*34+cs/2, u*16, rgb(0x6a6450), 1)
-		}
-		if g.tapped(x, py+u*34, cs, cs) {
-			if g.mix[j] = 0; g.swapSel >= 0 {
-				g.mix[j] = g.inv[g.swapSel].ID
-				g.swapSel = -1
+		case g.tapped(x, y, s, s) && g.inv[i].ID != 0:
+			if !g.addMix(g.inv[i].ID) {
+				g.msg = "The crafting slots are full"
 			}
 		}
 	}
-	if g.button(dst, "Combine", cx+3*cs+u*8, py+u*38, u*96, cs-u*6, g.mix != [3]int{}) {
-		g.combine()
+	g.text(dst, "Click an item to craft with it.", px+u*16, py+u*34+4*s+u*8, u*11, rgb(0x8898c0), 0)
+	g.text(dst, "Right-click two slots to swap them.", px+u*16, py+u*34+4*s+u*22, u*11, rgb(0x8898c0), 0)
+	if g.armor != 0 {
+		g.text(dst, "Armor: "+items[g.armor].Name, px+u*16, py+u*34+4*s+u*40, u*12, color.White, 0)
 	}
-	g.text(dst, g.msg, cx, py+u*34+cs+u*12, u*12, rgb(0xffe0a0), 0)
-	n := 0
+	// crafting: three slots, then the result if the items make something you know
+	cx := px + u*16 + 4*s + u*20
+	g.text(dst, "Crafting", cx, py+u*18, u*14, rgb(0xc8d8ff), 0)
+	for j := range g.mix {
+		x := cx + float64(j)*s
+		slot(x, py+u*34, s, color.RGBA{60, 52, 34, 230}, g.mix[j], 0)
+		if g.tapped(x, py+u*34, s, s) && g.mix[j] != 0 { // take it back
+			g.give(g.mix[j], 1)
+			g.mix[j] = 0
+		}
+	}
+	ox := cx + 3*s + u*26
+	g.text(dst, "=", ox-u*13, py+u*34+s/2, u*18, color.White, 1)
+	out, n := 0, 0
+	if i := g.match(); i >= 0 && g.meta.Known[recipes[i].Out.ID] {
+		out, n = recipes[i].Out.ID, recipes[i].Out.N
+	}
+	slot(ox, py+u*34, s, color.RGBA{40, 60, 50, 230}, out, n)
+	if out == 0 && g.mix != [3]int{} {
+		g.text(dst, "?", ox+s/2, py+u*34+s/2, u*18, rgb(0xc8d8ff), 1)
+	}
+	if g.button(dst, "Craft", ox+s+u*8, py+u*38, u*80, s-u*6, g.mix != [3]int{}) {
+		g.craft()
+	}
+	g.text(dst, g.msg, cx, py+u*34+s+u*12, u*12, rgb(0xffe0a0), 0)
+	// recipe book: only recipes you have made
+	n = 0
 	for _, r := range recipes {
 		if g.meta.Known[r.Out.ID] {
 			n++
 		}
 	}
-	ry := py + u*34 + cs + u*34
-	g.text(dst, fmt.Sprintf("Recipes found %d/%d", n, len(recipes)), cx, ry, u*14, rgb(0xc8d8ff), 0)
-	rs, i := u*34, 0
+	ry := py + u*34 + s + u*32
+	g.text(dst, fmt.Sprintf("Recipe book %d/%d", n, len(recipes)), cx, ry, u*14, rgb(0xc8d8ff), 0)
+	if n == 0 {
+		g.text(dst, "Try putting things you gather together.", cx, ry+u*22, u*11, rgb(0x8898c0), 0)
+	}
+	rh, rw, i := u*22, u*170, 0
 	for _, r := range recipes {
 		if !g.meta.Known[r.Out.ID] {
 			continue
 		}
-		x, y := cx+float64(i%8)*rs, ry+u*14+float64(i/8)*rs
+		x, y := cx+float64(i%2)*(rw+u*8), ry+u*14+float64(i/2)*rh
 		i++
-		rrect(dst, x+u*2, y+u*2, rs-u*4, rs-u*4, u*7, color.RGBA{30, 34, 64, 230})
-		g.drawIcon(dst, r.Out.ID, x+rs/2, y+rs/2, rs*.6, 0)
-		if !g.canCraft(r) {
-			rrect(dst, x+u*2, y+u*2, rs-u*4, rs-u*4, u*7, color.RGBA{0, 0, 0, 140})
+		rrect(dst, x, y+u*1, rw, rh-u*2, u*4, color.RGBA{30, 34, 64, 230})
+		for j, id := range r.In {
+			g.drawIcon(dst, id, x+u*12+float64(j)*u*22, y+rh/2, u*18, 0)
 		}
-		if g.tapped(x, y, rs, rs) { // put a known recipe in the slots
-			g.mix = [3]int{}
-			for j, c := range r.Cost {
-				g.mix[j] = c.ID
+		g.text(dst, "=", x+u*76, y+rh/2, u*12, color.White, 1)
+		g.drawIcon(dst, r.Out.ID, x+u*96, y+rh/2, u*18, 0)
+		g.text(dst, items[r.Out.ID].Name, x+u*108, y+rh/2, u*9, rgb(0xc8d8ff), 0)
+		if g.tapped(x, y, rw, rh) { // fill the slots from the bag
+			g.clearMix()
+			for _, id := range r.In {
+				if !g.addMix(id) {
+					g.msg = "You need more " + items[id].Name
+				}
 			}
-			g.combine()
 		}
 	}
 	if g.button(dst, "Close", W/2-u*60, py+ph-u*48, u*120, u*38, true) {
 		g.bag = false
+	}
+	if !g.bag {
 		g.swapSel = -1
+		g.clearMix()
 	}
 }

@@ -25,12 +25,14 @@ func (g *Game) runScript() {
 		switch cmd {
 		case "start":
 			g.newRun(int(num(arg)))
-		case "mix": // mix=ID;ID;ID then combine
-			for j, v := range strings.Split(arg, ";") {
-				g.mix[j] = int(num(v))
+		case "mix": // mix=ID;ID;ID puts items in the crafting slots, then crafts
+			for _, v := range strings.Split(arg, ";") {
+				g.addMix(int(num(v)))
 			}
-			g.combine()
-			println("combine:", g.msg)
+			g.craft()
+			println("craft:", g.msg)
+		case "addmix":
+			g.addMix(int(num(arg)))
 		case "level":
 			g.loadLevel(int(num(arg)))
 		case "x":

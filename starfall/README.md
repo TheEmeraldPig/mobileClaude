@@ -6,8 +6,11 @@ crossing three biomes: Verdant Reach, Glowcap Hollow and Ember Dunes. Each has t
 and a boss. The land is smooth, natural and can't be destroyed: rolling hills, steep rocky slopes
 you have to jump up, and floating ledges. Hit trees, rocks and ore deposits with your pick to
 gather materials. Pick a class (Knight, Ranger or Mystic) at the start of each run. Keep your food
-bar up with berries, meat and roasts, or you starve. Crafting is by experiment: put up to three
-ingredients in the bag's Combine slots to discover recipes, which stay known across runs. Each
+bar up with berries, meat and roasts, or you starve. Crafting works by experiment: click items in the
+bag to put them in the three crafting slots (each slot is one item, so two stone is two slots), then
+press Craft. A recipe goes in the recipe book the first time you make it and stays there across
+runs; the result shows beside the slots once you know it, and clicking a recipe in the book fills
+the slots. Right-click two bag slots to swap them. Each
 level-up raises a stat (Strength, Vitality, Agility, Wisdom). Reach the portal at the right edge of
 each level. Dying ends the run; the star shards you collected buy permanent upgrades between runs.
 
@@ -74,6 +77,6 @@ DISPLAY=:99 STARFALL_SCRIPT="10:start=0,120:shot=/tmp/a.png,130:quit" /tmp/sf
 # touch layout: STARFALL_TOUCH=1 STARFALL_SIZE=1200x560
 ```
 
-Script commands: `start=CLASS`, `pick`, `mix=ID;ID;ID`, `level=N`, `x=TILE`, `give=ITEM*N`, `sel=N`, `bag`, `levelup`, `shop`,
+Script commands: `start=CLASS`, `pick`, `mix=ID;ID;ID`, `addmix=ID`, `level=N`, `x=TILE`, `give=ITEM*N`, `sel=N`, `bag`, `levelup`, `shop`,
 `input=moveX;aimX;aimY;use;jump`, `tonode=KIND`, `noinput`, `state`, `fps`, `pin=N`, `play`, `shot=PATH`, `quit`. Set `STARFALL_LAUNCHER=1` to
 show the launcher on Linux.

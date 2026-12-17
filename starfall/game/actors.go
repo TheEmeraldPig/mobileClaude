@@ -86,28 +86,29 @@ var items = [nItems]Item{
 type Stack struct{ ID, N int }
 
 type Recipe struct {
-	Out  Stack
-	Cost []Stack
+	Out Stack
+	In  []int // one item per crafting slot
 }
 
-// Recipes are found by combining ingredients, so each needs its own set of them.
+// Crafting is done by putting up to three items in the crafting slots. Each recipe's set of items
+// is its own, and recipes appear in the book once you have made them.
 var recipes = []Recipe{
-	{Stack{itSalve, 1}, []Stack{{itFiber, 3}, {itGel, 2}}},
-	{Stack{itBomb, 3}, []Stack{{itGel, 2}, {itStone, 3}}},
-	{Stack{itRoast, 1}, []Stack{{itMeat, 1}, {itWood, 1}}},
-	{Stack{itPick1, 1}, []Stack{{itWood, 3}, {itStone, 5}}},
-	{Stack{itSword1, 1}, []Stack{{itWood, 2}, {itStone, 6}, {itFiber, 1}}},
-	{Stack{itPick2, 1}, []Stack{{itWood, 3}, {itCopper, 6}}},
-	{Stack{itSword2, 1}, []Stack{{itWood, 2}, {itCopper, 7}, {itFiber, 1}}},
-	{Stack{itArmor0, 1}, []Stack{{itCopper, 10}, {itFiber, 3}}},
-	{Stack{itPick3, 1}, []Stack{{itWood, 3}, {itIron, 7}}},
-	{Stack{itSword3, 1}, []Stack{{itWood, 2}, {itIron, 8}, {itFiber, 1}}},
-	{Stack{itArmor1, 1}, []Stack{{itIron, 12}, {itFiber, 3}}},
-	{Stack{itWand0, 1}, []Stack{{itWood, 3}, {itCrystal, 6}}},
-	{Stack{itPick4, 1}, []Stack{{itWood, 3}, {itIron, 4}, {itCrystal, 8}}},
-	{Stack{itSword4, 1}, []Stack{{itIron, 3}, {itCrystal, 10}, {itFiber, 1}}},
-	{Stack{itArmor2, 1}, []Stack{{itCrystal, 14}, {itIron, 4}}},
-	{Stack{itWand1, 1}, []Stack{{itCrystal, 4}, {itEmber, 8}}},
+	{Stack{itRoast, 1}, []int{itMeat, itWood}},
+	{Stack{itSalve, 1}, []int{itFiber, itGel, itBerry}},
+	{Stack{itBomb, 3}, []int{itGel, itStone, itStone}},
+	{Stack{itPick1, 1}, []int{itWood, itStone, itStone}},
+	{Stack{itSword1, 1}, []int{itFiber, itStone, itStone}},
+	{Stack{itPick2, 1}, []int{itWood, itCopper, itCopper}},
+	{Stack{itSword2, 1}, []int{itFiber, itCopper, itCopper}},
+	{Stack{itArmor0, 1}, []int{itCopper, itCopper, itCopper}},
+	{Stack{itPick3, 1}, []int{itWood, itIron, itIron}},
+	{Stack{itSword3, 1}, []int{itFiber, itIron, itIron}},
+	{Stack{itArmor1, 1}, []int{itIron, itIron, itIron}},
+	{Stack{itWand0, 1}, []int{itWood, itCrystal, itCrystal}},
+	{Stack{itPick4, 1}, []int{itIron, itCrystal, itCrystal}},
+	{Stack{itSword4, 1}, []int{itFiber, itCrystal, itCrystal}},
+	{Stack{itArmor2, 1}, []int{itCrystal, itCrystal, itCrystal}},
+	{Stack{itWand1, 1}, []int{itCrystal, itEmber, itEmber}},
 }
 
 func (g *Game) count(id int) (n int) {
@@ -149,56 +150,67 @@ func (g *Game) give(id, n int) bool {
 	return false
 }
 
-func (g *Game) canCraft(r Recipe) bool {
-	for _, c := range r.Cost {
-		if g.count(c.ID) < c.N {
-			return false
+// match finds the recipe made of exactly the items in the crafting slots, in any order.
+func (g *Game) match() int {
+	key := func(ids []int) [nItems]int {
+		var k [nItems]int
+		for _, id := range ids {
+			k[id]++
+		}
+		return k
+	}
+	have := key(g.mix[:])
+	if have[0] == 3 {
+		return -1
+	}
+	have[0] = 0
+	for i, r := range recipes {
+		if key(r.In) == have {
+			return i
 		}
 	}
-	return true
+	return -1
 }
 
-// combine crafts the recipe whose ingredients are exactly the ones in the slots.
-func (g *Game) combine() {
-	g.msg = "Nothing happens..."
-	for _, r := range recipes {
-		same := false
-		set := map[int]bool{}
-		for _, id := range g.mix {
-			if id != 0 {
-				set[id] = true
-			}
+// addMix moves one of an item from the bag into the first empty crafting slot.
+func (g *Game) addMix(id int) bool {
+	for j := range g.mix {
+		if g.mix[j] == 0 && g.count(id) > 0 {
+			g.take(id, 1)
+			g.mix[j] = id
+			return true
 		}
-		if len(set) == len(r.Cost) {
-			same = true
-			for _, c := range r.Cost {
-				same = same && set[c.ID]
-			}
+	}
+	return false
+}
+
+// clearMix puts the crafting slots' items back in the bag.
+func (g *Game) clearMix() {
+	for j, id := range g.mix {
+		if id != 0 && !g.give(id, 1) {
+			g.dropItem(g.pl.X, g.pl.Y, id, 1)
 		}
-		if !same {
-			continue
-		}
-		name := items[r.Out.ID].Name
-		if !g.meta.Known[r.Out.ID] {
-			g.meta.Known[r.Out.ID] = true
-			g.Save()
-		}
-		if !g.canCraft(r) {
-			g.msg = name + " needs"
-			for _, c := range r.Cost {
-				g.msg += fmt.Sprintf(" %d %s", c.N, items[c.ID].Name)
-			}
-			return
-		}
-		if !g.give(r.Out.ID, r.Out.N) {
-			g.msg = "Your bag is full"
-			return
-		}
-		for _, c := range r.Cost {
-			g.take(c.ID, c.N)
-		}
-		g.msg = fmt.Sprintf("Made %s!", name)
+		g.mix[j] = 0
+	}
+}
+
+// craft uses up the items in the slots if they make something; a new recipe goes in the book.
+func (g *Game) craft() {
+	i := g.match()
+	if i < 0 {
+		g.msg = "Nothing happens..."
 		return
+	}
+	r := recipes[i]
+	g.mix = [3]int{}
+	if !g.give(r.Out.ID, r.Out.N) {
+		g.dropItem(g.pl.X, g.pl.Y, r.Out.ID, r.Out.N)
+	}
+	g.msg = "Made " + items[r.Out.ID].Name + "!"
+	if !g.meta.Known[r.Out.ID] {
+		g.meta.Known[r.Out.ID] = true
+		g.msg = "New recipe: " + items[r.Out.ID].Name + "!"
+		g.Save()
 	}
 }
 
@@ -644,15 +656,15 @@ func (g *Game) updatePlayer(dt float64) {
 			if nd.HP <= 0 {
 				switch nd.K {
 				case nTree:
-					g.dropItem(nd.X, nd.Y-2, itWood, 4+rand.Intn(3))
-					g.dropItem(nd.X, nd.Y-3, itFiber, 1+rand.Intn(3))
+					g.dropItem(nd.X, nd.Y-2, itWood, 2+rand.Intn(2))
+					g.dropItem(nd.X, nd.Y-3, itFiber, 1)
 					if rand.Intn(2) == 0 {
 						g.dropItem(nd.X, nd.Y-4, itBerry, 1+rand.Intn(3))
 					}
 				case nRock:
-					g.dropItem(nd.X, nd.Y-1, itStone, 3+rand.Intn(3))
+					g.dropItem(nd.X, nd.Y-1, itStone, 1+rand.Intn(2))
 				case nOre:
-					g.dropItem(nd.X, nd.Y-1, nd.Ore, 3+rand.Intn(2))
+					g.dropItem(nd.X, nd.Y-1, nd.Ore, 1+rand.Intn(2))
 					g.dropItem(nd.X, nd.Y-1, itStone, 1)
 				}
 				l.nodes = append(l.nodes[:i], l.nodes[i+1:]...)
