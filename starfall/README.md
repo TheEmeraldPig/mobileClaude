@@ -15,8 +15,9 @@ release named `starfall-build-<number>` with `Starfall.exe` (Windows only). Thes
 ## Launcher (Windows)
 
 `Starfall.exe` opens a launcher first. It lists every `starfall-build-N` release:
-- **Auto-update** (on by default): when a newer build exists, it downloads it, replaces
-  `Starfall.exe` and restarts.
+- **Auto-update** (on by default): when a newer build exists, it downloads it to the versions
+  folder, and **Play** runs it. `Starfall.exe` never rewrites itself, because antivirus programs treat
+  an exe that replaces itself as malware.
 - **Versions**: **Use** pins any build, older or newer. **Play** then downloads it (once) to
   `%AppData%\Starfall\versions\<N>\Starfall.exe` and runs it with `--play`, which skips its launcher.
   Pick **Latest** to follow new builds again.

@@ -18,7 +18,7 @@ import (
 )
 
 // The launcher opens before the game on Windows. It checks this repo's GitHub releases tagged
-// starfall-build-N, updates itself to the newest build (unless turned off), and lets the player
+// starfall-build-N, downloads the newest build (unless turned off), and lets the player
 // pick any build, newer or older, to install and play. Other builds are kept in
 // <data>/versions/<N>/Starfall.exe and run with --play, which skips their launcher.
 
@@ -42,7 +42,7 @@ type launcher struct {
 	got     atomic.Int64
 	size    int64
 	done    chan error
-	after   func()
+	after   func() string
 	page    int
 }
 
@@ -51,8 +51,6 @@ func useLauncher() bool {
 }
 
 func (g *Game) startLauncher() {
-	exe, _ := os.Executable()
-	os.Remove(exe + ".old") // left over from the last self-update
 	ebiten.SetFullscreen(false)
 	g.st = stLaunch
 	g.la.status = "Checking for builds..."
@@ -100,7 +98,7 @@ func versionExe(n int) string {
 	return filepath.Join(filepath.Dir(savePath()), "versions", strconv.Itoa(n), "Starfall.exe")
 }
 
-func (g *Game) download(b build, dst string, then func()) {
+func (g *Game) download(b build, dst string, then func() string) {
 	la := &g.la
 	la.busy, la.size, la.after = true, 0, then
 	la.got.Store(0)
@@ -143,8 +141,8 @@ func run(path string, args ...string) {
 	}
 }
 
-// play starts the chosen build: this one in place, a newer "latest" by replacing this exe,
-// any other from the versions folder.
+// play starts the chosen build: this one in place, any other from the versions folder
+// (downloaded first if needed). Starfall.exe never rewrites itself, which antivirus distrusts.
 func (g *Game) play() {
 	t := g.target()
 	if t == 0 || t == myBuild() {
@@ -152,42 +150,19 @@ func (g *Game) play() {
 		ebiten.SetFullscreen(g.meta.Fullscreen)
 		return
 	}
-	var b build
-	for _, x := range g.la.builds {
-		if x.N == t {
-			b = x
-		}
-	}
-	if g.meta.Pin == 0 && t > myBuild() {
-		g.selfUpdate(b)
-		return
-	}
 	p := versionExe(t)
 	if _, err := os.Stat(p); err == nil {
 		run(p, "--play")
+		g.la.status = "Couldn't start that build."
 		return
 	}
-	if b.URL == "" {
-		g.la.status = "That build isn't available."
-		return
+	for _, b := range g.la.builds {
+		if b.N == t {
+			g.download(b, p, func() string { run(p, "--play"); return "Couldn't start that build." })
+			return
+		}
 	}
-	g.download(b, p, func() { run(p, "--play") })
-}
-
-func (g *Game) selfUpdate(b build) {
-	exe, _ := os.Executable()
-	g.download(b, exe+".new", func() {
-		// Windows lets a running exe be renamed, so the new one takes its place
-		if os.Rename(exe, exe+".old") == nil && os.Rename(exe+".new", exe) == nil {
-			run(exe)
-		}
-		g.la.status = "Couldn't replace Starfall.exe; playing that build from the versions folder."
-		p := versionExe(b.N)
-		os.MkdirAll(filepath.Dir(p), 0o755)
-		if os.Rename(exe+".new", p) == nil {
-			run(p, "--play")
-		}
-	})
+	g.la.status = "That build isn't available."
 }
 
 func (g *Game) updateLauncher() {
@@ -198,7 +173,12 @@ func (g *Game) updateLauncher() {
 		case len(la.builds) == 0:
 			la.status = "Couldn't reach GitHub. You can still play this build."
 		case la.builds[0].N > myBuild() && g.meta.Pin == 0 && !g.meta.NoAutoUpdate:
-			g.selfUpdate(la.builds[0])
+			if _, err := os.Stat(versionExe(la.builds[0].N)); err != nil {
+				n := la.builds[0].N
+				g.download(la.builds[0], versionExe(n), func() string { return fmt.Sprintf("Build %d is ready. Press Play.", n) })
+			} else {
+				la.status = fmt.Sprintf("Build %d is ready. Press Play.", la.builds[0].N)
+			}
 		case la.builds[0].N > myBuild():
 			la.status = fmt.Sprintf("Build %d is available.", la.builds[0].N)
 		default:
@@ -209,8 +189,7 @@ func (g *Game) updateLauncher() {
 		if err != nil {
 			la.status = "Download failed: " + err.Error()
 		} else {
-			la.after()
-			la.status = "Couldn't start that build."
+			la.status = la.after()
 		}
 	default:
 	}
@@ -244,8 +223,8 @@ func (g *Game) drawLauncher(dst *ebiten.Image) {
 		g.meta.Fullscreen = !g.meta.Fullscreen
 		g.Save()
 	}
-	for i, t := range []string{"Auto-update installs the newest build", "when the launcher opens. Use a build on", "the right to stay on it, or to go back."} {
-		g.text(dst, t, x, u*322+float64(i)*u*16, u*11, rgb(0x98a8c8), 0)
+	for i, t := range []string{"Auto-update downloads the newest build", "when the launcher opens. Use a build on", "the right to stay on it, or to go back."} {
+		g.text(dst, t, x, u*312+float64(i)*u*15, u*11, rgb(0x98a8c8), 0)
 	}
 	// build list
 	lx, lw := W*.42+u*44, W*.58-u*64
