@@ -4,6 +4,7 @@ package game
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"image/color"
@@ -17,8 +18,10 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
-	"golang.org/x/image/font/gofont/gobold"
 )
+
+//go:embed assets/PixelifySans.ttf
+var pixelFont []byte // Pixelify Sans, SIL Open Font License (assets/PixelifySans-OFL.txt)
 
 var DataDir string // save folder; empty means the user config folder
 
@@ -92,7 +95,8 @@ type Game struct {
 	choice                      []int
 	craftSel, swapSel           int
 	hills                       [3]*ebiten.Image
-	sky, soil, pix              *ebiten.Image
+	sky, soil, pix, ui          *ebiten.Image
+	uiK                         float64 // screen pixels per UI pixel
 	script                      []string
 	la                          launcher
 }
@@ -100,7 +104,7 @@ type Game struct {
 func NewGame() *Game {
 	g := &Game{sticks: map[ebiten.TouchID]int{}, craftSel: -1, swapSel: -1}
 	g.touch = os.Getenv("STARFALL_TOUCH") == "1"
-	g.font, _ = text.NewGoTextFaceSource(bytes.NewReader(gobold.TTF))
+	g.font, _ = text.NewGoTextFaceSource(bytes.NewReader(pixelFont))
 	if b, err := os.ReadFile(savePath()); err == nil {
 		json.Unmarshal(b, &g.meta)
 	}
@@ -405,12 +409,13 @@ func (g *Game) text(dst *ebiten.Image, s string, x, y, size float64, c color.Col
 	op := &text.DrawOptions{}
 	op.PrimaryAlign = text.Align(align)
 	op.SecondaryAlign = text.AlignCenter
-	op.GeoM.Translate(x+size*.06, y+size*.08)
+	sh := math.Max(1, math.Round(size*.08))
+	op.GeoM.Translate(math.Round(x)+sh, math.Round(y)+sh)
 	op.ColorScale.ScaleWithColor(color.RGBA{0, 0, 0, 255})
 	_, _, _, a := c.RGBA()
 	op.ColorScale.ScaleAlpha(float32(a) / 0xffff * .5)
 	text.Draw(dst, s, f, op)
-	op.GeoM.Translate(-size*.06, -size*.08)
+	op.GeoM.Translate(-sh, -sh)
 	op.ColorScale.Reset()
 	op.ColorScale.ScaleWithColor(c)
 	text.Draw(dst, s, f, op)
@@ -445,7 +450,7 @@ func (g *Game) button(dst *ebiten.Image, label string, x, y, w, h float64, on bo
 }
 
 func (g *Game) Draw(dst *ebiten.Image) {
-	W, H, u := float64(g.W), float64(g.H), g.u()
+	W, H := float64(g.W), float64(g.H)
 	cam := [2]float64{g.camX, g.camY}
 	if g.shake > 0 {
 		g.camX += (rand.Float64() - .5) * g.shake * 1.2
@@ -466,12 +471,34 @@ func (g *Game) Draw(dst *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
 	op.GeoM.Scale(k, k)
 	dst.DrawImage(g.pix, op)
+	// the HUD and menus are pixel art too, a little finer than the world
+	g.uiK = k * .75
+	uw, uh := int(W/g.uiK)+1, int(H/g.uiK)+1
+	if g.ui == nil || g.ui.Bounds().Dx() != uw || g.ui.Bounds().Dy() != uh {
+		g.ui = ebiten.NewImage(uw, uh)
+	}
+	g.ui.Clear()
 	for _, p := range g.parts {
 		if p.Text != "" {
-			g.text(dst, p.Text, g.sx(p.X), g.sy(p.Y), ts*.55, alpha(p.Col, math.Min(1, 2*(1-p.Life/p.Max))), 1)
+			g.text(g.ui, p.Text, g.sx(p.X)/g.uiK, g.sy(p.Y)/g.uiK, ts*.55/g.uiK, alpha(p.Col, math.Min(1, 2*(1-p.Life/p.Max))), 1)
 		}
 	}
 	g.camX, g.camY = cam[0], cam[1]
+	for i := range g.in.taps {
+		g.in.taps[i][0] /= g.uiK
+		g.in.taps[i][1] /= g.uiK
+	}
+	g.W, g.H, pixelArt = uw, uh, true
+	g.drawUI(g.ui)
+	g.W, g.H, pixelArt = sw, sh, false
+	op = &ebiten.DrawImageOptions{}
+	op.GeoM.Scale(g.uiK, g.uiK)
+	dst.DrawImage(g.ui, op)
+	g.saveShot(dst)
+}
+
+func (g *Game) drawUI(dst *ebiten.Image) {
+	W, H, u := float64(g.W), float64(g.H), g.u()
 	switch g.st {
 	case stTitle:
 		rrect(dst, -10, -10, W+20, H+20, 0, alpha(color.RGBA{8, 10, 30, 255}, .35))
@@ -529,7 +556,6 @@ func (g *Game) Draw(dst *ebiten.Image) {
 			g.st = stTitle
 		}
 	}
-	g.saveShot(dst)
 }
 
 func (g *Game) drawHUD(dst *ebiten.Image) {
@@ -590,16 +616,16 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 		g.text(dst, g.banner, W/2, H*.32, u*26, alpha(alpha(rgb(0xffffff), 255.0/255), math.Min(1, g.bannerT)), 1)
 	}
 	if g.lv.portal && !g.lv.boss && g.pl.X < g.lv.exitX-30 {
-		g.text(dst, "Reach the portal →", W-u*12, u*58, u*12, rgb(0xb0c8ff), 2)
+		g.text(dst, "Reach the portal >", W-u*12, u*58, u*12, rgb(0xb0c8ff), 2)
 	}
 	if g.touch { // joystick and jump button
-		o := g.stickO
+		o, sp := [2]float64{g.stickO[0] / g.uiK, g.stickO[1] / g.uiK}, [2]float64{g.stickP[0] / g.uiK, g.stickP[1] / g.uiK}
 		if _, ok := g.findRole(1); !ok {
 			o = [2]float64{u * 90, H - u*80}
-			g.stickP = o
+			sp = o
 		}
 		circ(dst, o[0], o[1], H*.09, alpha(rgb(0xffffff), 30.0/255))
-		circ(dst, g.stickP[0], g.stickP[1], H*.04, alpha(rgb(0xffffff), 70.0/255))
+		circ(dst, sp[0], sp[1], H*.04, alpha(rgb(0xffffff), 70.0/255))
 		j := g.jumpBtn()
 		circ(dst, j[0], j[1], j[2], alpha(rgb(0xffffff), 40.0/255))
 		g.text(dst, "Jump", j[0], j[1], u*12, alpha(rgb(0xffffff), 200.0/255), 1)

@@ -53,7 +53,8 @@ which makes false virus alerts less likely. Code: `game/launcher.go`; the build 
   per world unit and scaled up with nearest filtering, so slopes become clean pixel staircases.
   `pixelArt` switches images to nearest filtering while drawing it. The ground is one strip with a
   tiling pixel-art soil texture and a hard-edged grass band (rock on steep slopes), evenly lit with
-  no depth darkening. Damage numbers and the HUD are drawn sharp on top. Hill layers behind repeat
+  no depth darkening. The HUD, menus and launcher are pixel art too: `drawUI` draws them into a second buffer (`g.ui`,
+  slightly finer than the world) with the Pixelify Sans pixel font (`game/assets`, SIL Open Font License). Hill layers behind repeat
   sideways with parallax, Terraria-style, with additive glows on top. Shapes drawn every frame use
   batched images (`circ`, `rrect`), never anti-aliased paths, which keeps it fast.
 - `game/game.go`: the loop, input (touch and PC), HUD, bag and crafting, the upgrades shop, saves.
