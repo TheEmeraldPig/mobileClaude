@@ -11,7 +11,6 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 
@@ -21,7 +20,7 @@ import (
 	"golang.org/x/image/font/gofont/gobold"
 )
 
-var DataDir string // set by the Android app; desktop uses the user config folder
+var DataDir string // save folder; empty means the user config folder
 
 const (
 	stTitle = iota
@@ -105,7 +104,7 @@ type Game struct {
 
 func NewGame() *Game {
 	g := &Game{sticks: map[ebiten.TouchID]int{}, craftSel: -1, swapSel: -1}
-	g.touch = runtime.GOOS == "android" || runtime.GOOS == "ios" || os.Getenv("STARFALL_TOUCH") == "1"
+	g.touch = os.Getenv("STARFALL_TOUCH") == "1"
 	g.font, _ = text.NewGoTextFaceSource(bytes.NewReader(gobold.TTF))
 	if b, err := os.ReadFile(savePath()); err == nil {
 		json.Unmarshal(b, &g.meta)

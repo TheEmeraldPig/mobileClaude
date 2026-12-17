@@ -10,8 +10,7 @@ shards you collected buy permanent upgrades between runs.
 ## Downloads
 
 Every push that changes `starfall/` runs `.github/workflows/starfall.yml`, which publishes a
-release named `starfall-build-<number>` with `Starfall.exe` (Windows) and `Starfall.apk`
-(Android). These releases are never marked "latest", so Mote's updaters ignore them.
+release named `starfall-build-<number>` with `Starfall.exe` (Windows only). These releases are never marked "latest", so Mote's updaters ignore them.
 
 ## Launcher (Windows)
 
@@ -28,7 +27,7 @@ All builds share one save. Code: `game/launcher.go`; the build number comes from
 
 ## Controls
 
-| | PC | Phone |
+| | PC | Touchscreen |
 |---|---|---|
 | Move | A / D | Left joystick |
 | Jump (and air jump) | W / Space | Jump button, or push the joystick up |
@@ -55,7 +54,7 @@ All builds share one save. Code: `game/launcher.go`; the build number comes from
 Xvfb :99 -screen 0 1400x900x24 &
 go build -o /tmp/sf ./cmd/starfall
 DISPLAY=:99 STARFALL_SCRIPT="10:start,120:shot=/tmp/a.png,130:quit" /tmp/sf
-# phone layout: STARFALL_TOUCH=1 STARFALL_SIZE=1200x560
+# touch layout: STARFALL_TOUCH=1 STARFALL_SIZE=1200x560
 ```
 
 Script commands: `start`, `level=N`, `x=TILE`, `give=ITEM*N`, `sel=N`, `bag`, `levelup`, `shop`,

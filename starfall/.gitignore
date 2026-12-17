@@ -1,6 +1,1 @@
-android/app/libs/
-android/app/build/
-android/.gradle/
-android/build/
 *.exe
-*.apk
