@@ -22,7 +22,11 @@ release named `starfall-build-<number>` with `Starfall.exe` (Windows only). Thes
   Pick **Latest** to follow new builds again.
 - **Start full screen**: on or off (F11 toggles in game).
 
-All builds share one save. Code: `game/launcher.go`; the build number comes from
+All builds share one save.
+
+The exe isn't code-signed (that needs a paid certificate), so Windows may warn about it. CI adds
+version info, an icon and a manifest (`go-winres`, from `cmd/starfall/icon.png`) and keeps symbols,
+which makes false virus alerts less likely. Code: `game/launcher.go`; the build number comes from
 `-X .../game.Version=N` in the workflow.
 
 ## Controls
