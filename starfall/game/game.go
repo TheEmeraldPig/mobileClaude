@@ -92,7 +92,7 @@ type Game struct {
 	choice                      []int
 	craftSel, swapSel           int
 	hills                       [3]*ebiten.Image
-	sky, soil                   *ebiten.Image
+	sky, soil, pix              *ebiten.Image
 	script                      []string
 	la                          launcher
 }
@@ -451,7 +451,26 @@ func (g *Game) Draw(dst *ebiten.Image) {
 		g.camX += (rand.Float64() - .5) * g.shake * 1.2
 		g.camY += (rand.Float64() - .5) * g.shake * 1.2
 	}
-	g.drawWorld(dst)
+	// the world is drawn as pixel art into a small buffer, then scaled up crisply
+	k := g.ts / artPx
+	pw, ph := int(W/k)+2, int(H/k)+2
+	if g.pix == nil || g.pix.Bounds().Dx() != pw || g.pix.Bounds().Dy() != ph {
+		g.pix = ebiten.NewImage(pw, ph)
+	}
+	g.pix.Clear()
+	g.camX, g.camY = math.Floor(g.camX*artPx)/artPx, math.Floor(g.camY*artPx)/artPx
+	sw, sh, ts := g.W, g.H, g.ts
+	g.W, g.H, g.ts, pixelArt = pw, ph, artPx, true
+	g.drawWorld(g.pix)
+	g.W, g.H, g.ts, pixelArt = sw, sh, ts, false
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Scale(k, k)
+	dst.DrawImage(g.pix, op)
+	for _, p := range g.parts {
+		if p.Text != "" {
+			g.text(dst, p.Text, g.sx(p.X), g.sy(p.Y), ts*.55, alpha(p.Col, math.Min(1, 2*(1-p.Life/p.Max))), 1)
+		}
+	}
 	g.camX, g.camY = cam[0], cam[1]
 	switch g.st {
 	case stTitle:

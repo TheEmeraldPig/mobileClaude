@@ -25,6 +25,19 @@ var (
 // use batched images instead, which is much faster on phones.
 var hq bool
 
+// pixelArt is on while the world is drawn into the low-resolution art buffer: images are then
+// scaled with nearest filtering so everything stays crisp pixel art.
+var pixelArt bool
+
+const artPx = 16 // art pixels per world unit
+
+func flt() ebiten.Filter {
+	if pixelArt {
+		return ebiten.FilterNearest
+	}
+	return ebiten.FilterLinear
+}
+
 func fillPath(dst *ebiten.Image, p *vector.Path, c color.Color, b ebiten.Blend) {
 	vs, is := p.AppendVerticesAndIndicesForFilling(nil, nil)
 	r, g, bl, a := c.RGBA()
@@ -60,7 +73,7 @@ var discImg = func() *ebiten.Image {
 
 func img(dst, src *ebiten.Image, x, y, w, h float64, c color.Color) {
 	b := src.Bounds()
-	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+	op := &ebiten.DrawImageOptions{Filter: flt()}
 	op.GeoM.Scale(w/float64(b.Dx()), h/float64(b.Dy()))
 	op.GeoM.Translate(x, y)
 	op.ColorScale.ScaleWithColor(c)
@@ -153,18 +166,27 @@ func nodeCol(nd *Node) color.RGBA {
 func (g *Game) buildSprites() {
 	hq = true
 	defer func() { hq = false }()
-	g.soil = ebiten.NewImage(128, 128)
-	g.soil.Fill(color.White)
-	r := rand.New(rand.NewSource(7))
-	for i := 0; i < 90; i++ {
-		x, y, rad := r.Float64()*128, r.Float64()*128, 3+r.Float64()*9
-		c := alpha(shade(rgb(0xffffff), .8+r.Float64()*.15), .35)
-		for _, dx := range []float64{-128, 0, 128} { // wrap so the texture tiles seamlessly
-			for _, dy := range []float64{-128, 0, 128} {
-				circ(g.soil, x+dx, y+dy, rad, c)
+	// pixel-art soil: clumps in four flat shades, tiling every 64 art pixels
+	const n = 64
+	px := make([]byte, n*n*4)
+	for y := 0; y < n; y++ {
+		for x := 0; x < n; x++ {
+			// smooth noise that wraps around the texture, cut into flat shades
+			sm := func(sc int) float64 {
+				fx, fy := float64(x%sc)/float64(sc), float64(y%sc)/float64(sc)
+				fx, fy = fx*fx*(3-2*fx), fy*fy*(3-2*fy)
+				m := n / sc
+				h := func(i, j int) float64 { return hash((x/sc+i)%m, (y/sc+j)%m, sc) }
+				top := h(0, 0) + (h(1, 0)-h(0, 0))*fx
+				return top + (h(0, 1)+(h(1, 1)-h(0, 1))*fx-top)*fy
 			}
+			v := sm(16)*.55 + sm(8)*.3 + sm(4)*.15 + (hash(x, y, 1)-.5)*.12
+			k := []byte{196, 214, 232, 248}[max(0, min(3, int((v-.25)*8)))]
+			copy(px[(y*n+x)*4:], []byte{k, k, k, 255})
 		}
 	}
+	g.soil = ebiten.NewImage(n, n)
+	g.soil.WritePixels(px)
 	// background hill layers, seamless sideways
 	b := biomes[g.lv.biome]
 	for i := range g.hills {
@@ -236,7 +258,7 @@ var glowImg = func() *ebiten.Image {
 }()
 
 func glow(dst *ebiten.Image, x, y, r float64, c color.RGBA, a float64) {
-	op := &ebiten.DrawImageOptions{Blend: blendAdd, Filter: ebiten.FilterLinear}
+	op := &ebiten.DrawImageOptions{Blend: blendAdd, Filter: flt()}
 	op.GeoM.Translate(-32, -32)
 	op.GeoM.Scale(r/32, r/32)
 	op.GeoM.Translate(x, y)
@@ -253,7 +275,7 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 	l, ts := g.lv, g.ts
 	W, H := float64(g.W), float64(g.H)
 	b := biomes[l.biome]
-	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+	op := &ebiten.DrawImageOptions{Filter: flt()}
 	op.GeoM.Scale(W, H/64)
 	dst.DrawImage(g.sky, op)
 	// sun or moon, stars, clouds
@@ -289,7 +311,7 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 		iw := math.Ceil(1024 * sc)
 		ox := -math.Mod(g.camX*ts*f, iw)
 		for x := ox - iw; x < W; x += iw {
-			op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+			op := &ebiten.DrawImageOptions{Filter: flt()}
 			op.GeoM.Scale(iw/1024, sc)
 			op.GeoM.Translate(math.Floor(x), base)
 			dst.DrawImage(img, op)
@@ -373,11 +395,6 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 			glow(dst, g.sx(fx), g.sy(fy), ts*.6, rgb(0x90ffb0), .5+.4*math.Sin(g.time*2+float64(i)))
 		}
 	}
-	for _, p := range g.parts {
-		if p.Text != "" {
-			g.text(dst, p.Text, g.sx(p.X), g.sy(p.Y), ts*.55, alpha(p.Col, math.Min(1, 2*(1-p.Life/p.Max))), 1)
-		}
-	}
 }
 
 func (g *Game) drawNode(dst *ebiten.Image, nd *Node) {
@@ -418,9 +435,9 @@ func (g *Game) drawGround(dst *ebiten.Image) {
 	bot := g.camY + float64(g.H)/ts + 1
 	var vs []ebiten.Vertex
 	var is []uint16
-	vert := func(x, y float64, c color.RGBA, a, k float64) {
-		vs = append(vs, ebiten.Vertex{DstX: float32(g.sx(x)), DstY: float32(g.sy(y)), SrcX: float32(x * 40), SrcY: float32(y * 40),
-			ColorR: float32(c.R) / 255 * float32(a*k), ColorG: float32(c.G) / 255 * float32(a*k), ColorB: float32(c.B) / 255 * float32(a*k), ColorA: float32(a)})
+	vert := func(x, y float64, c color.RGBA, k float64) {
+		vs = append(vs, ebiten.Vertex{DstX: float32(g.sx(x)), DstY: float32(g.sy(y)), SrcX: float32(x * artPx), SrcY: float32(y * artPx),
+			ColorR: float32(c.R) / 255 * float32(k), ColorG: float32(c.G) / 255 * float32(k), ColorB: float32(c.B) / 255 * float32(k), ColorA: 1})
 	}
 	strip := func(rows int) {
 		for i := 0; i < i1-i0; i++ {
@@ -430,40 +447,36 @@ func (g *Game) drawGround(dst *ebiten.Image) {
 			}
 		}
 	}
-	steep := func(i int) float64 {
-		a, c := l.hs[max(0, i-1)], l.hs[min(len(l.hs)-1, i+1)]
-		return math.Max(0, math.Min(1, (math.Abs(c-a)*res/2-.8)/.7))
-	}
-	mix := func(a, c color.RGBA, k float64) color.RGBA {
-		f := func(x, y uint8) uint8 { return uint8(float64(x)*(1-k) + float64(y)*k) }
-		return color.RGBA{f(a.R, c.R), f(a.G, c.G), f(a.B, c.B), 255}
-	}
+	steep := func(i int) bool { return math.Abs(l.hs[min(len(l.hs)-1, i+1)]-l.hs[max(0, i-1)])*res/2 > 1.1 }
 	for i := i0; i <= i1; i++ {
 		x, h := float64(i)/res, l.hs[i]
-		vert(x, h, mix(b.Soil, b.Stone, steep(i)*.6), 1, 1)
-		vert(x, h+3, b.Soil, 1, .72)
-		vert(x, math.Max(bot, h+4), mix(b.Soil, b.Stone, .5), 1, .35)
+		vert(x, h, b.Soil, 1)
+		vert(x, math.Max(bot, h+1), b.Soil, 1)
 	}
-	strip(3)
-	dst.DrawTriangles(vs, is, g.soil, &ebiten.DrawTrianglesOptions{Address: ebiten.AddressRepeat, Filter: ebiten.FilterLinear})
+	strip(2)
+	dst.DrawTriangles(vs, is, g.soil, &ebiten.DrawTrianglesOptions{Address: ebiten.AddressRepeat})
+	// grass (or bare rock on steep slopes): a bright lip, the band, and a dark underside
 	vs, is = vs[:0], is[:0]
-	f := 1.3 / ts
 	for i := i0; i <= i1; i++ {
-		x, h, k := float64(i)/res, l.hs[i], steep(i)
-		c := mix(b.Grass, shade(b.Stone, 1.15), k)
-		hi := shade(c, 1.25)
-		vert(x, h-f, hi, 0, 1)
-		vert(x, h, hi, 1, 1)
-		vert(x, h+.12, c, 1, 1)
-		vert(x, h+.42-k*.2, c, 1, .9)
-		vert(x, h+.62-k*.3, c, 0, .7)
+		x, h := float64(i)/res, l.hs[i]
+		c, d := b.Grass, .45
+		if steep(i) {
+			c, d = b.Stone, .25
+		}
+		hi, dk := shade(c, 1.25), shade(c, .72)
+		for _, row := range []struct {
+			y float64
+			c color.RGBA
+		}{{0, hi}, {2, hi}, {2, c}, {d * artPx, c}, {d * artPx, dk}, {d*artPx + 2, dk}} {
+			vert(x, h+row.y/artPx, row.c, 1)
+		}
 	}
-	strip(5)
-	dst.DrawTriangles(vs, is, whiteImg, &ebiten.DrawTrianglesOptions{})
+	strip(6)
+	dst.DrawTriangles(vs, is, g.soil, &ebiten.DrawTrianglesOptions{Address: ebiten.AddressRepeat})
 	if l.biome != 2 { // grass blades
 		gc := shade(b.Grass, 1.1)
 		for x := math.Floor(g.camX*2) / 2; x < g.camX+float64(g.W)/ts; x += .5 {
-			if steep(int(x*res)+1) > .3 {
+			if steep(int(x*res) + 1) {
 				continue
 			}
 			bx, by := g.sx(x), g.sy(l.ground(x))+ts*.05
