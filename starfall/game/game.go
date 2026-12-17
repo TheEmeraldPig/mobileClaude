@@ -82,22 +82,17 @@ type Game struct {
 	shots                       []Shot
 	drops                       []Drop
 	parts                       []Part
-	lights                      [][3]float64
 	camX, camY, shake           float64
 	squash, inv0, useCd, swing  float64
 	swingLen, swingDir, face    float64
-	mineX, mineY                int
-	mineP                       float64
 	nextLevel, bag, paused      bool
 	banner                      string
 	bannerT, endT, deadT        float64
 	won                         bool
 	choice                      []int
 	craftSel, swapSel           int
-	spr                         [NTiles + 1][16][3]*ebiten.Image
 	hills                       [3]*ebiten.Image
-	sky, lightImg               *ebiten.Image
-	lightPx                     []byte
+	sky, soil                   *ebiten.Image
 	script                      []string
 	la                          launcher
 }
@@ -154,7 +149,6 @@ func (g *Game) newRun() {
 	tools := [][2]int{{itSword0, itPick0}, {itSword1, itPick1}, {itSword2, itPick2}}[m[2]]
 	g.give(tools[0], 1)
 	g.give(tools[1], 1)
-	g.give(itTorch, 5)
 	g.give(itSalve, 2)
 	g.won, g.endT, g.deadT = false, 0, 0
 	g.loadLevel(0)
@@ -164,7 +158,7 @@ func (g *Game) newRun() {
 func (g *Game) loadLevel(i int) {
 	g.lv = genLevel(g.seed, i)
 	g.ents, g.shots, g.drops, g.parts = nil, nil, nil, nil
-	g.pl = Body{X: 5.6, Y: float64(g.lv.surf[6]) - 1.8, W: .8, H: 1.7}
+	g.pl = Body{X: 5.6, Y: g.lv.ground(6) - 1.8, W: .8, H: 1.7}
 	g.buildSprites()
 	g.populate()
 	g.banner, g.bannerT = fmt.Sprintf("%s  %d-%d", biomeNames[g.lv.biome], g.lv.biome+1, i%3+1), 3
@@ -172,7 +166,6 @@ func (g *Game) loadLevel(i int) {
 		g.banner = biomeNames[g.lv.biome] + "  Boss: " + kinds[7+g.lv.biome].Name
 	}
 	g.camX, g.camY = -1e9, 0
-	g.mineX = -1
 }
 
 func (g *Game) endRun() {
@@ -363,12 +356,6 @@ func (g *Game) Update() error {
 				i--
 			}
 		}
-		g.lights = g.lights[:0]
-		cx, cy := center(&g.pl)
-		g.lights = append(g.lights, [3]float64{cx, cy, 6})
-		for _, s := range g.shots {
-			g.lights = append(g.lights, [3]float64{s.X, s.Y, 4})
-		}
 		g.squash = math.Max(0, g.squash-dt)
 		g.shake = math.Max(0, g.shake-dt)
 		g.bannerT -= dt
@@ -402,7 +389,6 @@ func (g *Game) Update() error {
 		g.camY += (ty - g.camY) * .12
 	}
 	g.camX = math.Max(0, math.Min(float64(g.lv.W)-vw, g.camX))
-	g.camY = math.Min(float64(g.lv.H)-vh, g.camY)
 	return nil
 }
 

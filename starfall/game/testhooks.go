@@ -29,7 +29,7 @@ func (g *Game) runScript() {
 			g.loadLevel(int(num(arg)))
 		case "x":
 			g.pl.X = num(arg)
-			g.pl.Y = float64(g.lv.surf[int(num(arg))]) - 2
+			g.pl.Y = g.lv.ground(num(arg)) - 2
 		case "give":
 			a, b, _ := strings.Cut(arg, "*")
 			g.give(int(num(a)), int(num(b)))
@@ -46,10 +46,21 @@ func (g *Game) runScript() {
 		case "input": // input=moveX;aimX;aimY;use;jump  (aim in world tiles)
 			v := strings.Split(arg, ";")
 			g.force = &Input{moveX: num(v[0]), ax: num(v[1]), ay: num(v[2]), use: v[3] == "1", jump: v[4] == "1", jumpHeld: v[4] == "1"}
+		case "tonode": // stand beside the first node of a kind and keep hitting it
+			for _, nd := range g.lv.nodes {
+				if nd.K == int(num(arg)) {
+					g.pl.X, g.pl.Y = nd.X-2, nd.Y-3
+					g.force = &Input{ax: nd.X, ay: nd.Y - .5, use: true}
+					break
+				}
+			}
 		case "noinput":
 			g.force = nil
 		case "state":
-			println("state hp", int(g.hp), "x", int(g.pl.X), "y", int(g.pl.Y), "level", g.lv.idx, "ents", len(g.ents), "xp", g.xp, "shards", g.shards, "wood", g.count(itWood), "dirt", g.count(itDirt), "stone", g.count(itStone))
+			println("state hp", int(g.hp), "x", int(g.pl.X), "y", int(g.pl.Y), "level", g.lv.idx, "ents", len(g.ents), "xp", g.xp, "shards", g.shards, "wood", g.count(itWood), "stone", g.count(itStone), "nodes", len(g.lv.nodes))
+			for _, nd := range g.lv.nodes[:min(3, len(g.lv.nodes))] {
+				println("node kind", nd.K, "x", int(nd.X*10), "y", int(nd.Y*10))
+			}
 		case "pin":
 			g.meta.Pin = int(num(arg))
 		case "play":

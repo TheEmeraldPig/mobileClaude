@@ -11,16 +11,13 @@ import (
 const (
 	itNone = iota
 	itWood
-	itDirt
 	itStone
-	itSand
 	itCopper
 	itIron
 	itCrystal
 	itEmber
 	itGel
 	itFiber
-	itTorch
 	itBomb
 	itSalve
 	itPick0
@@ -43,7 +40,6 @@ const (
 
 const (
 	kMat = iota
-	kBlock
 	kPick
 	kSword
 	kWand
@@ -56,7 +52,6 @@ type Item struct {
 	Name string
 	Kind int
 	Pow  float64 // pick tier, sword damage, wand damage, heal, armor
-	Tile uint8
 	Col  color.RGBA
 }
 
@@ -65,22 +60,21 @@ func rgb(c uint32) color.RGBA { return color.RGBA{uint8(c >> 16), uint8(c >> 8),
 var tierCol = []color.RGBA{rgb(0xa8784a), rgb(0x9aa0a8), rgb(0xe08a4a), rgb(0xd8dde6), rgb(0x6ff0ff)}
 
 var items = [nItems]Item{
-	{}, {"Wood", kBlock, 0, Plank, rgb(0xb07a48)}, {"Dirt", kBlock, 0, Dirt, rgb(0x8a5a3a)},
-	{"Stone", kBlock, 0, Stone, rgb(0x8d93a0)}, {"Sand", kBlock, 0, Sand, rgb(0xe6c27a)},
-	{"Copper", kMat, 0, 0, rgb(0xe08a4a)}, {"Iron", kMat, 0, 0, rgb(0xd8dde6)},
-	{"Crystal", kMat, 0, 0, rgb(0x6ff0ff)}, {"Ember", kMat, 0, 0, rgb(0xff7a2a)},
-	{"Gel", kMat, 0, 0, rgb(0x7ce07a)}, {"Fiber", kMat, 0, 0, rgb(0xc4e070)},
-	{"Torch", kBlock, 0, Torch, rgb(0xffc060)}, {"Bomb", kBomb, 30, 0, rgb(0x404858)},
-	{"Salve", kHeal, 35, 0, rgb(0xff5a7a)},
-	{"Wood Pick", kPick, 0, 0, tierCol[0]}, {"Stone Pick", kPick, 1, 0, tierCol[1]},
-	{"Copper Pick", kPick, 2, 0, tierCol[2]}, {"Iron Pick", kPick, 3, 0, tierCol[3]},
-	{"Crystal Pick", kPick, 4, 0, tierCol[4]},
-	{"Wood Sword", kSword, 5, 0, tierCol[0]}, {"Stone Sword", kSword, 8, 0, tierCol[1]},
-	{"Copper Sword", kSword, 12, 0, tierCol[2]}, {"Iron Sword", kSword, 17, 0, tierCol[3]},
-	{"Crystal Sword", kSword, 24, 0, tierCol[4]},
-	{"Crystal Wand", kWand, 11, 0, rgb(0x6ff0ff)}, {"Ember Staff", kWand, 20, 0, rgb(0xff7a2a)},
-	{"Copper Armor", kArmor, 3, 0, tierCol[2]}, {"Iron Armor", kArmor, 6, 0, tierCol[3]},
-	{"Crystal Armor", kArmor, 10, 0, tierCol[4]},
+	{}, {"Wood", kMat, 0, rgb(0xb07a48)}, {"Stone", kMat, 0, rgb(0x8d93a0)},
+	{"Copper", kMat, 0, rgb(0xe08a4a)}, {"Iron", kMat, 0, rgb(0xd8dde6)},
+	{"Crystal", kMat, 0, rgb(0x6ff0ff)}, {"Ember", kMat, 0, rgb(0xff7a2a)},
+	{"Gel", kMat, 0, rgb(0x7ce07a)}, {"Fiber", kMat, 0, rgb(0xc4e070)},
+	{"Bomb", kBomb, 30, rgb(0x404858)},
+	{"Salve", kHeal, 35, rgb(0xff5a7a)},
+	{"Wood Pick", kPick, 0, tierCol[0]}, {"Stone Pick", kPick, 1, tierCol[1]},
+	{"Copper Pick", kPick, 2, tierCol[2]}, {"Iron Pick", kPick, 3, tierCol[3]},
+	{"Crystal Pick", kPick, 4, tierCol[4]},
+	{"Wood Sword", kSword, 5, tierCol[0]}, {"Stone Sword", kSword, 8, tierCol[1]},
+	{"Copper Sword", kSword, 12, tierCol[2]}, {"Iron Sword", kSword, 17, tierCol[3]},
+	{"Crystal Sword", kSword, 24, tierCol[4]},
+	{"Crystal Wand", kWand, 11, rgb(0x6ff0ff)}, {"Ember Staff", kWand, 20, rgb(0xff7a2a)},
+	{"Copper Armor", kArmor, 3, tierCol[2]}, {"Iron Armor", kArmor, 6, tierCol[3]},
+	{"Crystal Armor", kArmor, 10, tierCol[4]},
 }
 
 type Stack struct{ ID, N int }
@@ -91,7 +85,6 @@ type Recipe struct {
 }
 
 var recipes = []Recipe{
-	{Stack{itTorch, 3}, []Stack{{itWood, 1}, {itGel, 1}}},
 	{Stack{itSalve, 1}, []Stack{{itFiber, 3}, {itGel, 2}}},
 	{Stack{itBomb, 3}, []Stack{{itGel, 2}, {itStone, 3}}},
 	{Stack{itPick1, 1}, []Stack{{itWood, 3}, {itStone, 5}}},
@@ -132,7 +125,7 @@ func (g *Game) take(id, n int) {
 }
 
 func (g *Game) give(id, n int) bool {
-	stackable := items[id].Kind <= kBlock || items[id].Kind == kBomb || items[id].Kind == kHeal
+	stackable := items[id].Kind == kMat || items[id].Kind == kBomb || items[id].Kind == kHeal
 	for i := range g.inv {
 		if stackable && g.inv[i].ID == id {
 			g.inv[i].N += n
@@ -243,14 +236,8 @@ func (g *Game) populate() {
 		return
 	}
 	foes := biomeFoes[l.biome]
-	for x := 24; x < l.W-6; x += 7 + rand.Intn(6) {
-		g.spawn(foes[rand.Intn(len(foes))], float64(x), float64(l.surf[x])-1)
-	}
-	for n := 0; n < 18; n++ { // a few down in the caves
-		x, y := 20+rand.Intn(l.W-30), 45+rand.Intn(40)
-		if l.at(x, y) == Air && l.at(x, y-1) == Air && l.at(x+1, y) == Air {
-			g.spawn(foes[rand.Intn(len(foes))], float64(x)+.5, float64(y)+1)
-		}
+	for x := 24.0; x < float64(l.W)-6; x += 7 + rand.Float64()*6 {
+		g.spawn(foes[rand.Intn(len(foes))], x, l.ground(x)-.2)
 	}
 }
 
@@ -298,26 +285,10 @@ func (g *Game) hurtEnt(e *Ent, dmg, fromX float64) {
 func (g *Game) explode(x, y, r, dmg float64) {
 	g.shake = .4
 	g.burst(x, y, 40, rgb(0xffa040), 10)
-	for ty := int(y - r); ty <= int(y+r); ty++ {
-		for tx := int(x - r); tx <= int(x+r); tx++ {
-			if t := g.lv.at(tx, ty); math.Hypot(float64(tx)+.5-x, float64(ty)+.5-y) < r && t != Air && t != Bedrock && t != Chest && tileTier[t] <= 2 {
-				g.breakTile(tx, ty, rand.Intn(3) == 0)
-			}
-		}
-	}
 	for i := range g.ents {
 		if cx, cy := center(&g.ents[i].Body); math.Hypot(cx-x, cy-y) < r+1 {
 			g.hurtEnt(&g.ents[i], dmg, x)
 		}
-	}
-}
-
-func (g *Game) breakTile(x, y int, drop bool) {
-	t := g.lv.at(x, y)
-	g.lv.set(x, y, Air)
-	g.burst(float64(x)+.5, float64(y)+.5, 8, g.tileCol(t), 4)
-	if drop && tileDrop[t] != 0 {
-		g.drops = append(g.drops, Drop{Body{X: float64(x) + .3, Y: float64(y) + .3, W: .4, H: .4, VY: -3}, tileDrop[t], 1})
 	}
 }
 
@@ -454,14 +425,12 @@ func (g *Game) updateEnts(dt float64) {
 		if !fly {
 			e.VY = math.Min(e.VY+38*dt, 24)
 		}
-		l.move(&e.Body, dt, false)
+		l.move(&e.Body, dt)
 		if g.pl.X < e.X+e.W && g.pl.X+g.pl.W > e.X && g.pl.Y < e.Y+e.H && g.pl.Y+g.pl.H > e.Y {
 			g.hurtPlayer(kd.Dmg*(1+.08*float64(l.idx)), cx)
 		}
-		if e.HP <= 0 || e.Y > float64(l.H) {
-			if e.HP <= 0 {
-				g.killEnt(e)
-			}
+		if e.HP <= 0 {
+			g.killEnt(e)
 			g.ents = append(g.ents[:i], g.ents[i+1:]...)
 			i--
 		}
@@ -476,7 +445,7 @@ func (g *Game) updateShots(dt float64) {
 		s.X += s.VX * dt
 		s.Y += s.VY * dt
 		s.Life -= dt
-		dead := s.Life <= 0 || (solid(g.lv.at(int(math.Floor(s.X)), int(math.Floor(s.Y)))) && s.Kind != 3)
+		dead := s.Life <= 0 || (s.Y > g.lv.ground(s.X) && s.Kind != 3)
 		if s.Friendly {
 			for j := range g.ents {
 				e := &g.ents[j]
@@ -531,7 +500,7 @@ func (g *Game) updateDrops(dt float64) {
 		}
 		d.VY = math.Min(d.VY+30*dt, 20)
 		d.VX *= .95
-		g.lv.move(&d.Body, dt, false)
+		g.lv.move(&d.Body, dt)
 	}
 }
 
@@ -562,7 +531,7 @@ func (g *Game) updatePlayer(dt float64) {
 	}
 	p.VY = math.Min(p.VY+38*dt, 24)
 	wasAir := !p.Ground
-	l.move(p, dt, true)
+	l.move(p, dt)
 	if wasAir && p.Ground {
 		g.squash = .2
 	}
@@ -571,64 +540,62 @@ func (g *Game) updatePlayer(dt float64) {
 	g.swing -= dt
 	g.mana = math.Min(g.maxMana, g.mana+6*dt)
 	g.hp = math.Min(g.maxHP, g.hp+g.regen*dt)
-	if p.Y > float64(l.H) {
-		g.hp = 0
-	}
 	cx, cy := center(p)
-	// chests open on touch
-	if t := l.at(int(cx), int(cy+.4)); t == Chest {
-		l.set(int(cx), int(cy+.4), Air)
-		for _, id := range []int{itSalve, itBomb, itTorch, []int{itCopper, itIron, itCrystal}[l.biome]} {
-			g.dropItem(cx, cy-1, id, 1+rand.Intn(3))
+	for i := 0; i < len(l.nodes); i++ { // chests open on touch
+		if nd := l.nodes[i]; nd.K == nChest && math.Abs(nd.X-cx) < .9 && math.Abs(nd.Y-.5-cy) < 1.2 {
+			for _, id := range []int{itSalve, itBomb, oreByBiome[l.biome][1]} {
+				g.dropItem(nd.X, nd.Y-1, id, 1+rand.Intn(3))
+			}
+			g.dropItem(nd.X, nd.Y-1, -1, 5+l.idx*2)
+			g.burst(nd.X, nd.Y-.5, 30, rgb(0xffd060), 7)
+			l.nodes = append(l.nodes[:i], l.nodes[i+1:]...)
+			i--
 		}
-		g.dropItem(cx, cy-1, -1, 5+l.idx*2)
-		g.burst(cx, cy, 30, rgb(0xffd060), 7)
 	}
 	if l.portal && math.Abs(cx-l.exitX) < 1 && math.Abs(cy-(l.exitY-1.2)) < 1.6 {
 		g.nextLevel = true
 	}
 	if !in.use {
-		g.mineX = -1
 		return
 	}
 	g.face = math.Copysign(1, in.ax-cx)
 	sel := g.inv[g.sel]
 	it := items[sel.ID]
 	reach := 5.0
-	tx, ty := int(math.Floor(in.ax)), int(math.Floor(in.ay))
-	inReach := math.Hypot(in.ax-cx, in.ay-cy) < reach
 	switch it.Kind {
 	case kPick:
 		g.swingAt(.25)
-		// trees first
-		for i := range l.trees {
-			tr := &l.trees[i]
-			if math.Abs(in.ax-tr.X) < .9 && in.ay > tr.Y-tr.H-1 && in.ay < tr.Y && math.Abs(tr.X-cx) < reach {
-				if g.useCd <= 0 {
-					tr.HP -= 1 + it.Pow*.5
-					g.useCd = .25
-					g.burst(tr.X, in.ay, 6, rgb(0x8a6040), 4)
-					if tr.HP <= 0 {
-						g.dropItem(tr.X, tr.Y-2, itWood, 4+rand.Intn(3))
-						g.dropItem(tr.X, tr.Y-3, itFiber, 1+rand.Intn(3))
-						l.trees = append(l.trees[:i], l.trees[i+1:]...)
-					}
-				}
+		// hit the tree, rock or ore deposit under the aim
+		for i := range l.nodes {
+			nd := &l.nodes[i]
+			top := nd.Y - 1.4
+			if nd.K == nTree {
+				top = nd.Y - 6
+			}
+			if nd.K == nChest || math.Abs(in.ax-nd.X) > 1 || in.ay < top || in.ay > nd.Y+.3 || math.Abs(nd.X-cx) > reach || g.useCd > 0 {
+				continue
+			}
+			g.useCd = .3
+			if nd.K == nOre && nd.Ore-itCopper > int(it.Pow) {
+				g.popText(nd.X, nd.Y-1.5, "Needs a better pick", rgb(0xffa0a0))
 				return
 			}
-		}
-		t := l.at(tx, ty)
-		if !inReach || t == Air || t == Chest || tileTier[t] > int(it.Pow) {
-			g.mineX = -1
+			nd.HP -= (1 + it.Pow*.5) * g.mineMul
+			g.burst(nd.X, in.ay, 7, nodeCol(nd), 4)
+			if nd.HP <= 0 {
+				switch nd.K {
+				case nTree:
+					g.dropItem(nd.X, nd.Y-2, itWood, 4+rand.Intn(3))
+					g.dropItem(nd.X, nd.Y-3, itFiber, 1+rand.Intn(3))
+				case nRock:
+					g.dropItem(nd.X, nd.Y-1, itStone, 3+rand.Intn(3))
+				case nOre:
+					g.dropItem(nd.X, nd.Y-1, nd.Ore, 3+rand.Intn(2))
+					g.dropItem(nd.X, nd.Y-1, itStone, 1)
+				}
+				l.nodes = append(l.nodes[:i], l.nodes[i+1:]...)
+			}
 			return
-		}
-		if g.mineX != tx || g.mineY != ty {
-			g.mineX, g.mineY, g.mineP = tx, ty, 0
-		}
-		g.mineP += dt * (1 + it.Pow*.45) * g.mineMul / tileHard[t]
-		if g.mineP >= 1 {
-			g.breakTile(tx, ty, true)
-			g.mineX = -1
 		}
 	case kSword:
 		if g.useCd > 0 {
@@ -683,16 +650,6 @@ func (g *Game) updatePlayer(dt float64) {
 		if g.inv[g.sel].ID == 0 {
 			g.inv[g.sel].N = 0
 		}
-	case kBlock:
-		if g.useCd > 0 || !inReach || l.at(tx, ty) != Air {
-			return
-		}
-		if p.X < float64(tx+1) && p.X+p.W > float64(tx) && p.Y < float64(ty+1) && p.Y+p.H > float64(ty) && it.Tile != Torch {
-			return
-		}
-		g.useCd = .12
-		l.set(tx, ty, it.Tile)
-		g.take(sel.ID, 1)
 	}
 }
 

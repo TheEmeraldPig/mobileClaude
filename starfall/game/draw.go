@@ -19,11 +19,6 @@ var whiteImg = func() *ebiten.Image {
 var (
 	blendAdd = ebiten.BlendLighter
 	blendCut = ebiten.BlendDestinationOut
-	blendMul = ebiten.Blend{
-		BlendFactorSourceRGB: ebiten.BlendFactorDestinationColor, BlendFactorSourceAlpha: ebiten.BlendFactorZero,
-		BlendFactorDestinationRGB: ebiten.BlendFactorZero, BlendFactorDestinationAlpha: ebiten.BlendFactorOne,
-		BlendOperationRGB: ebiten.BlendOperationAdd, BlendOperationAlpha: ebiten.BlendOperationAdd,
-	}
 )
 
 // hq is on while sprites are made once: shapes are anti-aliased then. Shapes drawn every frame
@@ -144,100 +139,30 @@ var biomes = []Biome{
 		rgb(0xf0cc84), rgb(0xe0b670), rgb(0xb07e5c), rgb(0x4a2a22)},
 }
 
-func (g *Game) tileCol(t uint8) color.RGBA {
-	b := biomes[g.lv.biome]
-	switch t {
-	case Grass:
-		return b.Grass
-	case Dirt:
-		return b.Soil
-	case Sand:
-		return b.Grass
-	case Stone, Copper, Iron, Crystal, Ember:
-		return b.Stone
-	case Plank:
-		return rgb(0xb07a48)
-	case Bedrock:
-		return shade(b.Stone, .45)
+func nodeCol(nd *Node) color.RGBA {
+	switch nd.K {
+	case nTree:
+		return rgb(0x8a6040)
+	case nOre:
+		return items[nd.Ore].Col
 	}
-	return b.Wall
+	return rgb(0x9098a8)
 }
 
-var oreCol = map[uint8]color.RGBA{Copper: rgb(0xf09050), Iron: rgb(0xe8ecf4), Crystal: rgb(0x70f4ff), Ember: rgb(0xff7020)}
-
-const spr = 48 // tile sprite resolution
-
-// One sprite per tile type and per set of open sides (up, right, down, left): open corners are
-// rounded off, open tops get a highlight and open bottoms a shadow, so terrain looks soft.
+// buildSprites makes the level's art once: a soil texture and the background hill layers.
 func (g *Game) buildSprites() {
 	hq = true
 	defer func() { hq = false }()
-	for t := uint8(1); t <= NTiles; t++ {
-		if t < NTiles && !solid(t) {
-			continue
-		}
-		base := g.tileCol(t)
-		if t == NTiles {
-			base = biomes[g.lv.biome].Wall
-		}
-		for mv := 0; mv < 16*3; mv++ {
-			m := mv % 16
-			r := rand.New(rand.NewSource(int64(t)*7 + int64(mv/16)))
-			img := ebiten.NewImage(spr, spr)
-			img.Fill(base)
-			for i := 0; i < 6; i++ { // soft vertical shading
-				vector.DrawFilledRect(img, 0, float32(spr*i/6), spr, spr/6+1, color.RGBA{0, 0, 0, uint8(i * 5)}, false)
+	g.soil = ebiten.NewImage(128, 128)
+	g.soil.Fill(color.White)
+	r := rand.New(rand.NewSource(7))
+	for i := 0; i < 90; i++ {
+		x, y, rad := r.Float64()*128, r.Float64()*128, 3+r.Float64()*9
+		c := alpha(shade(rgb(0xffffff), .8+r.Float64()*.15), .35)
+		for _, dx := range []float64{-128, 0, 128} { // wrap so the texture tiles seamlessly
+			for _, dy := range []float64{-128, 0, 128} {
+				circ(g.soil, x+dx, y+dy, rad, c)
 			}
-			for i := 0; i < 9; i++ { // clumps
-				k := .9 + r.Float64()*.2
-				circ(img, r.Float64()*spr, r.Float64()*spr, 3+r.Float64()*6, alpha(shade(base, k), .5))
-			}
-			if c, ok := oreCol[t]; ok {
-				for i := 0; i < 4; i++ {
-					x, y, s := 8+r.Float64()*32, 8+r.Float64()*32, 4+r.Float64()*4
-					poly(img, shade(c, .7), x-s, y, x, y-s, x+s, y, x, y+s)
-					poly(img, c, x-s*.6, y, x, y-s*.8, x+s*.5, y-.1, x, y+s*.4)
-					circ(img, x-s*.2, y-s*.3, s*.25, alpha(rgb(0xffffff), 200.0/255))
-				}
-			}
-			if t == Plank {
-				for y := 0; y < spr; y += 12 {
-					line(img, 0, float64(y), spr, float64(y), 2, shade(base, .7))
-				}
-			}
-			if m&1 != 0 {
-				if t == Grass || t == Sand {
-					c := biomes[g.lv.biome].Grass
-					vector.DrawFilledRect(img, 0, 0, spr, 14, c, true)
-					for x := 0.0; x <= spr; x += 8 {
-						circ(img, x, 14, 5+r.Float64()*3, c)
-					}
-					vector.DrawFilledRect(img, 0, 0, spr, 4, shade(c, 1.25), true)
-				} else {
-					vector.DrawFilledRect(img, 0, 0, spr, 5, shade(base, 1.18), true)
-				}
-			}
-			if m&4 != 0 {
-				vector.DrawFilledRect(img, 0, spr-6, spr, 6, alpha(color.RGBA{0, 0, 0, 255}, .25), true)
-			}
-			// round off corners whose two sides are both open
-			R := float32(spr) * .42
-			for c := 0; c < 4; c++ {
-				if m&(1<<c) != 0 && m&(1<<((c+3)%4)) != 0 {
-					cx := [4]float32{R, spr - R, spr - R, R}[c]
-					cy := [4]float32{R, R, spr - R, spr - R}[c]
-					ox := [4]float32{0, spr, spr, 0}[c]
-					oy := [4]float32{0, 0, spr, spr}[c]
-					var p vector.Path
-					a0 := float32(math.Pi) * [4]float32{1, 1.5, 0, .5}[c]
-					p.MoveTo(ox, oy)
-					p.LineTo(cx+R*float32(math.Cos(float64(a0))), cy+R*float32(math.Sin(float64(a0))))
-					p.Arc(cx, cy, R, a0, a0+math.Pi/2, vector.Clockwise)
-					p.Close()
-					fillPath(img, &p, color.White, blendCut)
-				}
-			}
-			g.spr[t][m][mv/16] = img
 		}
 	}
 	// background hill layers, seamless sideways
@@ -373,74 +298,29 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 			vector.DrawFilledRect(dst, 0, float32(bot-1), float32(W), float32(H-bot+1), b.Hills[i], false)
 		}
 	}
-	// back walls, trees, tiles
-	x0, y0 := int(math.Floor(g.camX)), int(math.Floor(g.camY))
-	x1, y1 := int(g.camX+W/ts)+1, int(g.camY+H/ts)+1
-	tile := func(img *ebiten.Image, tx, ty int, k float32) {
-		ax, ay := math.Floor(g.sx(float64(tx))), math.Floor(g.sy(float64(ty)))
-		bx, by := math.Floor(g.sx(float64(tx+1))), math.Floor(g.sy(float64(ty+1)))
-		op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
-		op.GeoM.Scale((bx-ax)/spr, (by-ay)/spr)
-		op.GeoM.Translate(ax, ay)
-		op.ColorScale.Scale(k, k, k, 1)
-		dst.DrawImage(img, op)
-	}
-	open := func(tx, ty int, f func(int, int) bool) (m int) {
-		for i, d := range [4][2]int{{0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
-			if !f(tx+d[0], ty+d[1]) {
-				m |= 1 << i
-			}
-		}
-		return
-	}
-	isWall := func(x, y int) bool { return l.wallAt(x, y) || solid(l.at(x, y)) }
-	isSolid := func(x, y int) bool { return solid(l.at(x, y)) }
-	for ty := y0; ty <= y1; ty++ {
-		for tx := x0; tx <= x1; tx++ {
-			if !solid(l.at(tx, ty)) && l.wallAt(tx, ty) {
-				tile(g.spr[NTiles][open(tx, ty, isWall)][int(hash(tx, ty, 4)*2.99)], tx, ty, 1)
-			}
+	for i := range l.nodes {
+		if nd := &l.nodes[i]; nd.K == nTree && math.Abs(g.sx(nd.X)-W/2) < W/2+ts*6 {
+			g.drawTree(dst, nd)
 		}
 	}
-	for _, tr := range l.trees {
-		if g.sx(tr.X) > -ts*8 && g.sx(tr.X) < W+ts*8 {
-			g.drawTree(dst, tr)
+	g.drawGround(dst)
+	for _, le := range l.ledges {
+		x0, x1, y := g.sx(le.X0), g.sx(le.X1), g.sy(le.Y)
+		if x1 < 0 || x0 > W {
+			continue
 		}
-	}
-	for ty := y0; ty <= y1; ty++ {
-		for tx := x0; tx <= x1; tx++ {
-			t := l.at(tx, ty)
-			switch {
-			case solid(t):
-				tile(g.spr[t][open(tx, ty, isSolid)][int(hash(tx, ty, 4)*2.99)], tx, ty, float32(.98+hash(tx, ty, 5)*.04))
-			case t == Torch:
-				x, y := g.sx(float64(tx)+.5), g.sy(float64(ty)+.5)
-				line(dst, x, y+ts*.4, x, y-ts*.1, ts*.12, rgb(0x7a5030))
-				f := 1 + math.Sin(g.time*14+float64(tx))*.12
-				ellipse(dst, x, y-ts*.25, ts*.14*f, ts*.25*f, rgb(0xffa030))
-				ellipse(dst, x, y-ts*.2, ts*.07, ts*.13, rgb(0xfff0a0))
-			case t == Chest:
-				x, y := g.sx(float64(tx)), g.sy(float64(ty))
-				rrect(dst, x+ts*.08, y+ts*.25, ts*.84, ts*.75, ts*.12, rgb(0x9a6030))
-				rrect(dst, x+ts*.08, y+ts*.25, ts*.84, ts*.28, ts*.12, rgb(0xc08040))
-				rrect(dst, x+ts*.42, y+ts*.45, ts*.16, ts*.2, ts*.04, rgb(0xffd060))
-			}
+		pts := []float64{x0, y}
+		for t := 0.0; t <= 1.001; t += .125 {
+			d := math.Pow(math.Sin(math.Pi*t), .6) * ts * (1.6 + .3*math.Sin(le.X0+t*9))
+			pts = append(pts, x0+(x1-x0)*t, y+d)
 		}
+		poly(dst, shade(b.Stone, .8), pts...)
+		rrect(dst, x0-ts*.1, y-ts*.12, x1-x0+ts*.2, ts*.45, ts*.22, b.Grass)
+		rrect(dst, x0, y-ts*.12, x1-x0, ts*.1, ts*.05, shade(b.Grass, 1.25))
 	}
-	if l.surf != nil && l.biome != 2 { // grass tufts
-		for tx := x0; tx <= x1; tx++ {
-			for ty := y0; ty <= y1; ty++ {
-				if l.at(tx, ty) == Grass && l.at(tx, ty-1) == Air {
-					x, y := g.sx(float64(tx)), g.sy(float64(ty))+ts*.12
-					c := shade(b.Grass, 1.1)
-					for k := 0; k < 3; k++ {
-						h := ts * (.25 + hash(tx, k, 2)*.3)
-						bx := x + ts*(.2+.3*float64(k))
-						sw := math.Sin(g.time*2+float64(tx)*.7) * ts * .08
-						poly(dst, c, bx-ts*.06, y, bx+sw, y-h, bx+ts*.06, y)
-					}
-				}
-			}
+	for i := range l.nodes {
+		if nd := &l.nodes[i]; nd.K != nTree && math.Abs(g.sx(nd.X)-W/2) < W/2+ts*2 {
+			g.drawNode(dst, nd)
 		}
 	}
 	// exit portal
@@ -451,10 +331,6 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 			a := g.time*2 + float64(i)*2.1
 			ellipse(dst, px, py, ts*(1-.2*float64(i))*(1+.05*math.Sin(a)), ts*(1.3-.2*float64(i)), alpha([]color.RGBA{rgb(0x8060ff), rgb(0x60c0ff), rgb(0xe0f8ff)}[i], .8))
 		}
-	}
-	if g.mineX >= 0 {
-		x, y := g.sx(float64(g.mineX)), g.sy(float64(g.mineY))
-		rrect(dst, x, y, ts, ts, ts*.2, alpha(color.RGBA{0, 0, 0, 255}, g.mineP*.6))
 	}
 	for _, d := range g.drops {
 		cx, cy := center(&d.Body)
@@ -473,38 +349,9 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 			circ(dst, g.sx(p.X), g.sy(p.Y), p.Size*ts*(1-p.Life/p.Max), alpha(p.Col, 1-p.Life/p.Max))
 		}
 	}
-	// light: one pixel per tile, smoothly stretched and multiplied over the scene
-	lx0, ly0, lw, lh := x0-2, y0-2, x1-x0+5, y1-y0+5
-	L := g.computeLight(lx0, ly0, lw, lh)
-	if g.lightImg == nil || g.lightImg.Bounds().Dx() != lw || g.lightImg.Bounds().Dy() != lh {
-		g.lightImg = ebiten.NewImage(lw, lh)
-		g.lightPx = make([]byte, lw*lh*4)
-	}
-	dark := [3]float32{.05, .045, .11}
-	for i, v := range L {
-		v = min(1, v)
-		v = v * v * (3 - 2*v)
-		for c := 0; c < 3; c++ {
-			g.lightPx[i*4+c] = byte(255 * (dark[c] + (b.Light[c]-dark[c])*v))
-		}
-		g.lightPx[i*4+3] = 255
-	}
-	g.lightImg.WritePixels(g.lightPx)
-	op = &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear, Blend: blendMul}
-	op.GeoM.Scale(ts, ts)
-	op.GeoM.Translate(g.sx(float64(lx0)), g.sy(float64(ly0)))
-	dst.DrawImage(g.lightImg, op)
-	// glows on top of the light
-	for ty := y0; ty <= y1; ty++ {
-		for tx := x0; tx <= x1; tx++ {
-			switch t := l.at(tx, ty); t {
-			case Torch:
-				glow(dst, g.sx(float64(tx)+.5), g.sy(float64(ty)+.3), ts*3, rgb(0xff9030), .45)
-			case Crystal, Ember:
-				if !solid(l.at(tx, ty-1)) || !solid(l.at(tx, ty+1)) || !solid(l.at(tx-1, ty)) || !solid(l.at(tx+1, ty)) {
-					glow(dst, g.sx(float64(tx)+.5), g.sy(float64(ty)+.5), ts*1.6, oreCol[t], .35)
-				}
-			}
+	for _, nd := range l.nodes {
+		if nd.K == nOre && (nd.Ore == itCrystal || nd.Ore == itEmber) {
+			glow(dst, g.sx(nd.X), g.sy(nd.Y-.5), ts*2.2, items[nd.Ore].Col, .35)
 		}
 	}
 	if l.portal {
@@ -533,11 +380,105 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 	}
 }
 
-func (g *Game) drawTree(dst *ebiten.Image, tr Tree) {
+func (g *Game) drawNode(dst *ebiten.Image, nd *Node) {
 	ts := g.ts
-	x, y := g.sx(tr.X), g.sy(tr.Y)
-	h := tr.H * ts
-	sway := math.Sin(g.time*1.2+tr.X) * ts * .15
+	x, y := g.sx(nd.X), g.sy(nd.Y)
+	if nd.K == nChest {
+		rrect(dst, x-ts*.45, y-ts*.75, ts*.9, ts*.75, ts*.12, rgb(0x9a6030))
+		rrect(dst, x-ts*.45, y-ts*.75, ts*.9, ts*.28, ts*.12, rgb(0xc08040))
+		rrect(dst, x-ts*.08, y-ts*.55, ts*.16, ts*.2, ts*.04, rgb(0xffd060))
+		return
+	}
+	st := biomes[g.lv.biome].Stone
+	ellipse(dst, x, y-ts*.35, ts*.95, ts*.6, shade(st, .75))
+	ellipse(dst, x-ts*.35, y-ts*.55, ts*.55, ts*.45, st)
+	ellipse(dst, x+ts*.3, y-ts*.45, ts*.5, ts*.4, shade(st, .9))
+	ellipse(dst, x-ts*.45, y-ts*.75, ts*.2, ts*.12, shade(st, 1.3))
+	if nd.K == nOre {
+		c := items[nd.Ore].Col
+		for i := 0; i < 4; i++ {
+			gx, gy, s := x+(hash(i, int(nd.X), 3)-.5)*ts*1.1, y-ts*(.3+hash(i, int(nd.X), 4)*.5), ts*(.14+hash(i, 1, int(nd.X))*.08)
+			poly(dst, shade(c, .75), gx-s, gy, gx, gy-s*1.3, gx+s, gy, gx, gy+s)
+			poly(dst, c, gx-s*.6, gy, gx, gy-s, gx+s*.4, gy-s*.1)
+		}
+	}
+	if nd.HP < nd.Max { // damage bar
+		rrect(dst, x-ts*.5, y-ts*1.4, ts, ts*.1, ts*.05, color.RGBA{0, 0, 0, 120})
+		rrect(dst, x-ts*.5, y-ts*1.4, ts*nd.HP/nd.Max, ts*.1, ts*.05, rgb(0xffd870))
+	}
+}
+
+// drawGround draws the land as one textured strip that darkens with depth, then a soft-edged
+// band of grass along the surface that turns to bare rock where the slope is steep.
+func (g *Game) drawGround(dst *ebiten.Image) {
+	l, ts := g.lv, g.ts
+	b := biomes[l.biome]
+	i0 := max(0, int(g.camX*res)-2)
+	i1 := min(len(l.hs)-1, int((g.camX+float64(g.W)/ts)*res)+3)
+	bot := g.camY + float64(g.H)/ts + 1
+	var vs []ebiten.Vertex
+	var is []uint16
+	vert := func(x, y float64, c color.RGBA, a, k float64) {
+		vs = append(vs, ebiten.Vertex{DstX: float32(g.sx(x)), DstY: float32(g.sy(y)), SrcX: float32(x * 40), SrcY: float32(y * 40),
+			ColorR: float32(c.R) / 255 * float32(a*k), ColorG: float32(c.G) / 255 * float32(a*k), ColorB: float32(c.B) / 255 * float32(a*k), ColorA: float32(a)})
+	}
+	strip := func(rows int) {
+		for i := 0; i < i1-i0; i++ {
+			for r := 0; r < rows-1; r++ {
+				a := uint16(i*rows + r)
+				is = append(is, a, a+uint16(rows), a+1, a+1, a+uint16(rows), a+uint16(rows)+1)
+			}
+		}
+	}
+	steep := func(i int) float64 {
+		a, c := l.hs[max(0, i-1)], l.hs[min(len(l.hs)-1, i+1)]
+		return math.Max(0, math.Min(1, (math.Abs(c-a)*res/2-.8)/.7))
+	}
+	mix := func(a, c color.RGBA, k float64) color.RGBA {
+		f := func(x, y uint8) uint8 { return uint8(float64(x)*(1-k) + float64(y)*k) }
+		return color.RGBA{f(a.R, c.R), f(a.G, c.G), f(a.B, c.B), 255}
+	}
+	for i := i0; i <= i1; i++ {
+		x, h := float64(i)/res, l.hs[i]
+		vert(x, h, mix(b.Soil, b.Stone, steep(i)*.6), 1, 1)
+		vert(x, h+3, b.Soil, 1, .72)
+		vert(x, math.Max(bot, h+4), mix(b.Soil, b.Stone, .5), 1, .35)
+	}
+	strip(3)
+	dst.DrawTriangles(vs, is, g.soil, &ebiten.DrawTrianglesOptions{Address: ebiten.AddressRepeat, Filter: ebiten.FilterLinear})
+	vs, is = vs[:0], is[:0]
+	f := 1.3 / ts
+	for i := i0; i <= i1; i++ {
+		x, h, k := float64(i)/res, l.hs[i], steep(i)
+		c := mix(b.Grass, shade(b.Stone, 1.15), k)
+		hi := shade(c, 1.25)
+		vert(x, h-f, hi, 0, 1)
+		vert(x, h, hi, 1, 1)
+		vert(x, h+.12, c, 1, 1)
+		vert(x, h+.42-k*.2, c, 1, .9)
+		vert(x, h+.62-k*.3, c, 0, .7)
+	}
+	strip(5)
+	dst.DrawTriangles(vs, is, whiteImg, &ebiten.DrawTrianglesOptions{})
+	if l.biome != 2 { // grass blades
+		gc := shade(b.Grass, 1.1)
+		for x := math.Floor(g.camX*2) / 2; x < g.camX+float64(g.W)/ts; x += .5 {
+			if steep(int(x*res)+1) > .3 {
+				continue
+			}
+			bx, by := g.sx(x), g.sy(l.ground(x))+ts*.05
+			hgt := ts * (.2 + hash(int(x*2), 0, 2)*.3)
+			sw := math.Sin(g.time*2+x*1.3) * ts * .08
+			poly(dst, gc, bx-ts*.05, by, bx+sw, by-hgt, bx+ts*.05, by)
+		}
+	}
+}
+
+func (g *Game) drawTree(dst *ebiten.Image, nd *Node) {
+	ts := g.ts
+	x, y := g.sx(nd.X), g.sy(nd.Y)
+	h := (5 + hash(int(nd.X*10), 0, 1)*3) * ts
+	sway := math.Sin(g.time*1.2+nd.X) * ts * .15
 	switch g.lv.biome {
 	case 0:
 		poly(dst, rgb(0x6a4630), x-ts*.35, y+ts*.2, x-ts*.18, y-h, x+ts*.18, y-h, x+ts*.35, y+ts*.2)
@@ -605,7 +546,7 @@ func (g *Game) drawPlayer(dst *ebiten.Image) {
 	// held item
 	id := g.inv[g.sel].ID
 	hx, hy := X(.2), Y(.85)
-	if id != 0 && items[id].Kind != kBlock && items[id].Kind != kMat {
+	if id != 0 && items[id].Kind != kMat {
 		ang := -.6 * f
 		if f < 0 {
 			ang += math.Pi
@@ -778,21 +719,14 @@ func (g *Game) drawIcon(dst *ebiten.Image, id int, x, y, s, a float64) {
 	case kArmor:
 		poly(dst, c, P(0, -.3, .12, -.4, .38, -.32, .32, .1, 0, .4, -.32, .1, -.38, -.32, -.12, -.4)...)
 		poly(dst, shade(c, .8), P(0, -.3, .12, -.4, .38, -.32, .32, .1, 0, .4)...)
-	case kBlock:
-		if it.Tile == Torch {
-			L(0, .4, 0, -.1, .12, rgb(0x7a5030))
-			p := P(0, -.22)
-			glow(dst, p[0], p[1], s*.6, rgb(0xff9030), .6)
-			circ(dst, p[0], p[1], s*.15, rgb(0xffc040))
-			return
-		}
-		rrect(dst, x-s*.36, y-s*.36, s*.72, s*.72, s*.16, c)
-		rrect(dst, x-s*.36, y-s*.36, s*.72, s*.2, s*.1, shade(c, 1.2))
 	default:
 		switch id {
 		case itGel:
 			ellipse(dst, x, y+s*.05, s*.35, s*.28, alpha(c, .9))
 			circ(dst, x-s*.1, y-s*.05, s*.08, alpha(rgb(0xffffff), 200.0/255))
+		case itWood:
+			rrect(dst, x-s*.4, y-s*.18, s*.8, s*.36, s*.18, c)
+			circ(dst, x+s*.32, y, s*.17, shade(c, 1.3))
 		case itFiber:
 			for i := -1.0; i <= 1; i++ {
 				L(i*.12, .4, i*.2, -.4, .07, c)

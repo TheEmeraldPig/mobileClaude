@@ -1,9 +1,11 @@
 # Starfall
 
-A run-based action platformer, written from scratch in Go with [Ebitengine](https://ebitengine.org)
-(it shares no code with Mote). You're a stranded star-walker crossing three biomes (Verdant Reach,
-Glowcap Hollow and Ember Dunes). Each biome has two open-sky levels and a boss. Mine and chop
-for materials, craft tools, weapons, armor, wands and bombs anywhere from the bag, level up and
+A run-based action platformer in the style of Magicite, written from scratch in Go with
+[Ebitengine](https://ebitengine.org) (it shares no code with Mote). You're a stranded star-walker
+crossing three biomes: Verdant Reach, Glowcap Hollow and Ember Dunes. Each has two open-sky levels
+and a boss. The land is smooth, natural and can't be destroyed: rolling hills, steep rocky slopes
+you have to jump up, and floating ledges. Hit trees, rocks and ore deposits with your pick to
+gather materials. Craft tools, weapons, armor, wands and bombs anywhere from the bag. Level up,
 pick perks, and reach the portal at the right edge of each level. Dying ends the run; the star
 shards you collected buy permanent upgrades between runs.
 
@@ -43,13 +45,14 @@ which makes false virus alerts less likely. Code: `game/launcher.go`; the build 
 
 ## Layout
 
-- `game/world.go`: tiles, seeded level generation (open-sky surface, caves, ores, trees, chests),
-  collision and the light flood.
-- `game/actors.go`: items, recipes, creatures and bosses, shots, drops and the player.
-- `game/draw.go`: rendering. Tile sprites with rounded open corners are drawn once per level,
-  with anti-aliasing. Hill layers repeat sideways with parallax, Terraria-style. A one-pixel-per-tile
-  light map is stretched and multiplied over the scene, with additive glows on top. Shapes drawn every
-  frame come from batched images (`circ`, `rrect`), never anti-aliased paths, which keeps phones fast.
+- `game/world.go`: level generation. The land is a height curve sampled 4 times per unit
+  (noise plus soft terraces, with slopes capped so any cliff can be jumped). It also makes floating
+  ledges, resource nodes (trees, rocks, ore, chests) and handles walking on slopes.
+- `game/actors.go`: items, recipes, gathering, creatures and bosses, shots, drops and the player.
+- `game/draw.go`: rendering. The ground is one textured triangle strip that darkens with depth,
+  with an anti-aliased grass band that turns to rock on steep slopes. Hill layers behind repeat
+  sideways with parallax, Terraria-style, with additive glows on top. Shapes drawn every frame use
+  batched images (`circ`, `rrect`), never anti-aliased paths, which keeps it fast.
 - `game/game.go`: the loop, input (touch and PC), HUD, bag and crafting, the upgrades shop, saves.
 - `game/testhooks.go`: scripted runs for screenshots.
 
@@ -63,5 +66,5 @@ DISPLAY=:99 STARFALL_SCRIPT="10:start,120:shot=/tmp/a.png,130:quit" /tmp/sf
 ```
 
 Script commands: `start`, `level=N`, `x=TILE`, `give=ITEM*N`, `sel=N`, `bag`, `levelup`, `shop`,
-`input=moveX;aimX;aimY;use;jump`, `noinput`, `state`, `fps`, `pin=N`, `play`, `shot=PATH`, `quit`. Set `STARFALL_LAUNCHER=1` to
+`input=moveX;aimX;aimY;use;jump`, `tonode=KIND`, `noinput`, `state`, `fps`, `pin=N`, `play`, `shot=PATH`, `quit`. Set `STARFALL_LAUNCHER=1` to
 show the launcher on Linux.
