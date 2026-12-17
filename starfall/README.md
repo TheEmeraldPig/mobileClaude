@@ -1,7 +1,7 @@
 # Starfall
 
 A run-based action platformer in the style of Magicite, written from scratch in Go with
-[Ebitengine](https://ebitengine.org) (it shares no code with Mote). You're a stranded star-walker
+[Ebitengine](https://ebitengine.org) (it shares no code with Mote). You're a wanderer in a red scarf
 crossing three biomes: Verdant Reach, Glowcap Hollow and Ember Dunes. Each has two open-sky levels
 and a boss. The land is smooth, natural and can't be destroyed: rolling hills, steep rocky slopes
 you have to jump up, and floating ledges. Hit trees, rocks and ore deposits with your pick to
@@ -52,13 +52,16 @@ which makes false virus alerts less likely. Code: `game/launcher.go`; the build 
   ledges, resource nodes (trees, rocks, ore, chests) and handles walking on slopes.
 - `game/actors.go`: items, recipes, gathering, creatures and bosses, shots, drops and the player.
 - `game/draw.go`: rendering, in pixel art. The world is drawn into a small buffer at 16 art pixels
-  per world unit and scaled up with nearest filtering, so slopes become clean pixel staircases.
-  `pixelArt` switches images to nearest filtering while drawing it. The ground is one strip with a
-  tiling pixel-art soil texture and a hard-edged grass band (rock on steep slopes), evenly lit with
-  no depth darkening. The HUD, menus and launcher are pixel art too: `drawUI` draws them into a second buffer (`g.ui`,
-  slightly finer than the world) with the Pixelify Sans pixel font (`game/assets`, SIL Open Font License). Hill layers behind repeat
-  sideways with parallax, Terraria-style, with additive glows on top. Shapes drawn every frame use
-  batched images (`circ`, `rrect`), never anti-aliased paths, which keeps it fast.
+  per world unit and scaled up with nearest filtering. Then a light map multiplies it: the biome's
+  light above ground, darkening a few tiles below the surface, plus glows from the player, ores,
+  spells, glowing creatures and the portal. UI boxes have stepped pixel corners, no rounding. The
+  HUD, menus and launcher are drawn into a second buffer (`g.ui`, slightly finer than the world)
+  with the Pixelify Sans pixel font (`game/assets`, SIL Open Font License).
+- `game/art.go` and `game/assets/sprites.txt`: the player, creatures, chest and item icons are
+  hand-drawn as letters in `sprites.txt` (`a`/`c`/`d`/`x` take a creature's or item's colour).
+  Trees, rocks, ore, clouds, background hills and the ground are generated per level as natural
+  pixel shapes (`blob`: noisy edges, lit from the top left, dark outline); the ground and ledges are
+  baked into strips with grass tufts, flowers, soil and pebbles.
 - `game/game.go`: the loop, input (touch and PC), HUD, bag and crafting, the upgrades shop, saves.
 - `game/testhooks.go`: scripted runs for screenshots.
 

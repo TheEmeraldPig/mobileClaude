@@ -117,8 +117,12 @@ type Game struct {
 	picking                     bool
 	msg                         string
 	craftSel, swapSel           int
-	hills                       [3]*ebiten.Image
-	sky, soil, pix, ui          *ebiten.Image
+	hills, trees, clouds        [3]*ebiten.Image
+	rocks                       [2]*ebiten.Image
+	ores                        [nItems]*ebiten.Image
+	gnd                         []*ebiten.Image // the ground, baked in strips
+	gTop                        float64         // world y of the ground strips' top
+	sky, pix, ui, lit           *ebiten.Image
 	uiK                         float64 // screen pixels per UI pixel
 	script                      []string
 	la                          launcher
@@ -682,10 +686,10 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 			o = [2]float64{u * 90, H - u*80}
 			sp = o
 		}
-		circ(dst, o[0], o[1], H*.09, alpha(rgb(0xffffff), 30.0/255))
-		circ(dst, sp[0], sp[1], H*.04, alpha(rgb(0xffffff), 70.0/255))
+		rrect(dst, o[0]-H*.09, o[1]-H*.09, H*.18, H*.18, 6, alpha(rgb(0xffffff), 30.0/255))
+		rrect(dst, sp[0]-H*.04, sp[1]-H*.04, H*.08, H*.08, 6, alpha(rgb(0xffffff), 70.0/255))
 		j := g.jumpBtn()
-		circ(dst, j[0], j[1], j[2], alpha(rgb(0xffffff), 40.0/255))
+		rrect(dst, j[0]-j[2], j[1]-j[2], j[2]*2, j[2]*2, 6, alpha(rgb(0xffffff), 40.0/255))
 		g.text(dst, "Jump", j[0], j[1], u*12, alpha(rgb(0xffffff), 200.0/255), 1)
 	}
 	switch {
