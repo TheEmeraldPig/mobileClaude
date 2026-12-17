@@ -1,0 +1,727 @@
+// Package game is Starfall: a run-based action platformer. Fight through generated open-sky
+// levels, mine and craft gear, beat each biome's boss, and spend star shards on upgrades.
+package game
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"image/color"
+	"math"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+	"golang.org/x/image/font/gofont/gobold"
+)
+
+var DataDir string // set by the Android app; desktop uses the user config folder
+
+const (
+	stTitle = iota
+	stShop
+	stPlay
+	stOver
+)
+
+type Meta struct {
+	Shards, Runs, Best, Wins int
+	Up                       [5]int
+}
+
+var upgrades = []struct {
+	Name, Desc string
+	Max, Cost  int
+}{
+	{"Vitality", "+15 max health", 5, 20},
+	{"Might", "+10% damage", 5, 25},
+	{"Toolkit", "Start with better tools", 2, 60},
+	{"Rocket Boots", "+1 air jump", 1, 80},
+	{"Fortune", "+25% star shards", 4, 30},
+}
+
+type Input struct {
+	moveX, ax, ay       float64
+	jump, jumpHeld, use bool
+	taps                [][2]float64 // UI presses this frame, in screen pixels
+}
+
+type Game struct {
+	W, H, st, frame int
+	touch           bool
+	meta            Meta
+	time, ts        float64
+	in              Input
+	sticks          map[ebiten.TouchID]int // 1 joystick, 2 jump, 3 aim
+	stickO, stickP  [2]float64
+	font            *text.GoTextFaceSource
+	stickUp         bool
+	shotPath        string
+	force           *Input // scripted input for tests
+
+	// run
+	seed                        int
+	lv                          *Level
+	pl                          Body
+	hp, maxHP, mana, maxMana    float64
+	regen, dmgMul, spdMul       float64
+	mineMul                     float64
+	xp, xpNext, plv, levelUps   int
+	jumps, maxJumps, armor, sel int
+	shards                      int
+	inv                         [16]Stack
+	ents                        []Ent
+	shots                       []Shot
+	drops                       []Drop
+	parts                       []Part
+	lights                      [][3]float64
+	camX, camY, shake           float64
+	squash, inv0, useCd, swing  float64
+	swingLen, swingDir, face    float64
+	mineX, mineY                int
+	mineP                       float64
+	nextLevel, bag, paused      bool
+	banner                      string
+	bannerT, endT, deadT        float64
+	won                         bool
+	choice                      []int
+	craftSel, swapSel           int
+	spr                         [NTiles + 1][16][3]*ebiten.Image
+	hills                       [3]*ebiten.Image
+	sky, lightImg               *ebiten.Image
+	lightPx                     []byte
+	script                      []string
+}
+
+func NewGame() *Game {
+	g := &Game{sticks: map[ebiten.TouchID]int{}, craftSel: -1, swapSel: -1}
+	g.touch = runtime.GOOS == "android" || runtime.GOOS == "ios" || os.Getenv("STARFALL_TOUCH") == "1"
+	g.font, _ = text.NewGoTextFaceSource(bytes.NewReader(gobold.TTF))
+	if b, err := os.ReadFile(savePath()); err == nil {
+		json.Unmarshal(b, &g.meta)
+	}
+	if s := os.Getenv("STARFALL_SCRIPT"); s != "" {
+		g.script = strings.Split(s, ",")
+	}
+	g.seed = rand.Intn(1 << 30)
+	g.lv = genLevel(g.seed, 0) // title screen backdrop
+	g.buildSprites()
+	g.camX, g.camY = 10, 24
+	return g
+}
+
+func savePath() string {
+	dir := DataDir
+	if dir == "" {
+		d, err := os.UserConfigDir()
+		if err != nil {
+			d = "."
+		}
+		dir = filepath.Join(d, "Starfall")
+	}
+	os.MkdirAll(dir, 0o755)
+	return filepath.Join(dir, "starfall.json")
+}
+
+func (g *Game) Save() {
+	b, _ := json.Marshal(g.meta)
+	os.WriteFile(savePath(), b, 0o644)
+}
+
+func (g *Game) newRun() {
+	m := g.meta.Up
+	g.seed = rand.Intn(1 << 30)
+	g.maxHP = 100 + 15*float64(m[0])
+	g.hp, g.maxMana, g.mana = g.maxHP, 40, 40
+	g.dmgMul, g.spdMul, g.mineMul, g.regen = 1+.1*float64(m[1]), 1, 1, .4
+	g.xp, g.plv, g.xpNext, g.levelUps = 0, 1, 18, 0
+	g.maxJumps, g.armor, g.sel, g.shards = m[3], 0, 0, 0
+	g.inv = [16]Stack{}
+	tools := [][2]int{{itSword0, itPick0}, {itSword1, itPick1}, {itSword2, itPick2}}[m[2]]
+	g.give(tools[0], 1)
+	g.give(tools[1], 1)
+	g.give(itTorch, 5)
+	g.give(itSalve, 2)
+	g.won, g.endT, g.deadT = false, 0, 0
+	g.loadLevel(0)
+	g.st = stPlay
+}
+
+func (g *Game) loadLevel(i int) {
+	g.lv = genLevel(g.seed, i)
+	g.ents, g.shots, g.drops, g.parts = nil, nil, nil, nil
+	g.pl = Body{X: 5.6, Y: float64(g.lv.surf[6]) - 1.8, W: .8, H: 1.7}
+	g.buildSprites()
+	g.populate()
+	g.banner, g.bannerT = fmt.Sprintf("%s  %d-%d", biomeNames[g.lv.biome], g.lv.biome+1, i%3+1), 3
+	if g.lv.boss {
+		g.banner = biomeNames[g.lv.biome] + "  Boss: " + kinds[7+g.lv.biome].Name
+	}
+	g.camX, g.camY = -1e9, 0
+	g.mineX = -1
+}
+
+func (g *Game) endRun() {
+	g.meta.Shards += g.shards
+	g.meta.Runs++
+	g.meta.Best = max(g.meta.Best, g.lv.idx+1)
+	if g.won {
+		g.meta.Wins++
+	}
+	g.Save()
+	g.st = stOver
+}
+
+// Input
+func (g *Game) readInput() {
+	in := &g.in
+	*in = Input{ax: in.ax, ay: in.ay}
+	if g.force != nil {
+		*in = *g.force
+		return
+	}
+	W, H := float64(g.W), float64(g.H)
+	if !g.touch {
+		mx, my := ebiten.CursorPosition()
+		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+			in.taps = append(in.taps, [2]float64{float64(mx), float64(my)})
+		}
+		key := func(ks ...ebiten.Key) bool {
+			for _, k := range ks {
+				if ebiten.IsKeyPressed(k) {
+					return true
+				}
+			}
+			return false
+		}
+		if key(ebiten.KeyA, ebiten.KeyArrowLeft) {
+			in.moveX--
+		}
+		if key(ebiten.KeyD, ebiten.KeyArrowRight) {
+			in.moveX++
+		}
+		in.jumpHeld = key(ebiten.KeyW, ebiten.KeySpace, ebiten.KeyArrowUp)
+		for _, k := range []ebiten.Key{ebiten.KeyW, ebiten.KeySpace, ebiten.KeyArrowUp} {
+			in.jump = in.jump || inpututil.IsKeyJustPressed(k)
+		}
+		in.use = ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) && !g.overUI(float64(mx), float64(my))
+		in.ax, in.ay = g.camX+float64(mx)/g.ts, g.camY+float64(my)/g.ts
+		for i := 0; i < 8; i++ {
+			if inpututil.IsKeyJustPressed(ebiten.Key1 + ebiten.Key(i)) {
+				g.sel = i
+			}
+		}
+		if _, dy := ebiten.Wheel(); dy != 0 {
+			g.sel = (g.sel + 8 - int(math.Copysign(1, dy))) % 8
+		}
+		if inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeyTab) {
+			g.bag = !g.bag
+		}
+		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+			if g.bag {
+				g.bag = false
+			} else {
+				g.paused = !g.paused
+			}
+		}
+		if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
+			ebiten.SetFullscreen(!ebiten.IsFullscreen())
+		}
+		return
+	}
+	for _, id := range inpututil.AppendJustPressedTouchIDs(nil) {
+		x, y := ebiten.TouchPosition(id)
+		fx, fy := float64(x), float64(y)
+		switch {
+		case g.st != stPlay || g.bag || g.paused || g.levelUps > 0 || g.overUI(fx, fy):
+			in.taps = append(in.taps, [2]float64{fx, fy})
+		case fx < W*.33 && fy > H*.3:
+			g.sticks[id] = 1
+			g.stickO, g.stickP = [2]float64{fx, fy}, [2]float64{fx, fy}
+		case math.Hypot(fx-g.jumpBtn()[0], fy-g.jumpBtn()[1]) < g.jumpBtn()[2]*1.3:
+			g.sticks[id] = 2
+			in.jump = true
+		default:
+			g.sticks[id] = 3
+		}
+	}
+	for id, role := range g.sticks {
+		if inpututil.IsTouchJustReleased(id) {
+			delete(g.sticks, id)
+			continue
+		}
+		x, y := ebiten.TouchPosition(id)
+		fx, fy := float64(x), float64(y)
+		switch role {
+		case 1:
+			g.stickP = [2]float64{fx, fy}
+			dx, dy := fx-g.stickO[0], fy-g.stickO[1]
+			r := H * .09
+			if math.Abs(dx) > r*.25 {
+				in.moveX = math.Max(-1, math.Min(1, dx/r))
+			}
+			if dy < -r*.7 {
+				in.jumpHeld = true
+				in.jump = !g.stickUp
+				g.stickUp = true
+			} else {
+				g.stickUp = false
+			}
+		case 2:
+			in.jumpHeld = true
+		case 3:
+			in.use = true
+			in.ax, in.ay = g.camX+fx/g.ts, g.camY+fy/g.ts
+		}
+	}
+}
+
+func (g *Game) jumpBtn() [3]float64 {
+	return [3]float64{float64(g.W) - g.u()*48, float64(g.H) - g.u()*62, g.u() * 24}
+}
+
+func (g *Game) u() float64 { return math.Min(float64(g.W), float64(g.H)*1.6) / 600 }
+
+func (g *Game) tapped(x, y, w, h float64) bool {
+	for _, t := range g.in.taps {
+		if t[0] >= x && t[0] < x+w && t[1] >= y && t[1] < y+h {
+			g.in.taps = nil
+			return true
+		}
+	}
+	return false
+}
+
+// Screen areas the HUD uses, so world clicks there don't mine or attack.
+func (g *Game) overUI(x, y float64) bool {
+	u := g.u()
+	hx, hy, hs := g.hotbar()
+	if y > hy-u*4 && x > hx-u*4 && x < hx+hs*8+u*4 {
+		return true
+	}
+	return y < u*40 && x > float64(g.W)-u*120
+}
+
+func (g *Game) hotbar() (x, y, s float64) {
+	u := g.u()
+	s = u * 40
+	return float64(g.W)/2 - s*4, float64(g.H) - s - u*8, s
+}
+
+// Update
+func (g *Game) Update() error {
+	if g.ts == 0 {
+		return nil
+	}
+	g.frame++
+	g.runScript()
+	g.readInput()
+	dt := 1.0 / 60
+	g.time += dt
+	switch g.st {
+	case stTitle:
+		g.camX += dt * 3
+		if g.camX > float64(g.lv.W)-60 {
+			g.camX = 10
+		}
+	case stPlay:
+		if g.bag || g.paused || g.levelUps > 0 || g.endT > 0 && g.endT < .1 {
+			break
+		}
+		if g.deadT > 0 || g.endT > 0 {
+			dt *= .35
+		}
+		g.updatePlayer(dt)
+		g.updateEnts(dt)
+		g.updateShots(dt)
+		g.updateDrops(dt)
+		for i := 0; i < len(g.parts); i++ {
+			p := &g.parts[i]
+			p.Life += dt
+			p.VY += p.Grav * dt
+			p.X += p.VX * dt
+			p.Y += p.VY * dt
+			if p.Life > p.Max {
+				g.parts = append(g.parts[:i], g.parts[i+1:]...)
+				i--
+			}
+		}
+		g.lights = g.lights[:0]
+		cx, cy := center(&g.pl)
+		g.lights = append(g.lights, [3]float64{cx, cy, 6})
+		for _, s := range g.shots {
+			g.lights = append(g.lights, [3]float64{s.X, s.Y, 4})
+		}
+		g.squash = math.Max(0, g.squash-dt)
+		g.shake = math.Max(0, g.shake-dt)
+		g.bannerT -= dt
+		if g.nextLevel {
+			g.nextLevel = false
+			if g.lv.idx < 8 {
+				g.loadLevel(g.lv.idx + 1)
+			}
+		}
+		if g.hp <= 0 {
+			g.deadT += dt / .35
+			if g.deadT > 1.5 {
+				g.endRun()
+			}
+		}
+		if g.endT > 0 {
+			if g.endT -= dt / .35; g.endT <= .1 {
+				g.won = true
+				g.endRun()
+			}
+		}
+	}
+	// camera
+	vw, vh := float64(g.W)/g.ts, float64(g.H)/g.ts
+	if g.st == stPlay || g.st == stOver {
+		tx, ty := g.pl.X+g.pl.W/2-vw/2, g.pl.Y-vh*.55
+		if g.camX < -1e8 {
+			g.camX, g.camY = tx, ty
+		}
+		g.camX += (tx - g.camX) * .12
+		g.camY += (ty - g.camY) * .12
+	}
+	g.camX = math.Max(0, math.Min(float64(g.lv.W)-vw, g.camX))
+	g.camY = math.Min(float64(g.lv.H)-vh, g.camY)
+	return nil
+}
+
+func (g *Game) Layout(w, h int) (int, int) {
+	s := ebiten.Monitor().DeviceScaleFactor()
+	g.W, g.H = int(float64(w)*s), int(float64(h)*s)
+	g.ts = float64(g.H) / 17
+	return g.W, g.H
+}
+
+// Drawing helpers for text and buttons
+func (g *Game) text(dst *ebiten.Image, s string, x, y, size float64, c color.Color, align int) {
+	f := &text.GoTextFace{Source: g.font, Size: size}
+	op := &text.DrawOptions{}
+	op.PrimaryAlign = text.Align(align)
+	op.SecondaryAlign = text.AlignCenter
+	op.GeoM.Translate(x+size*.06, y+size*.08)
+	op.ColorScale.ScaleWithColor(color.RGBA{0, 0, 0, 255})
+	_, _, _, a := c.RGBA()
+	op.ColorScale.ScaleAlpha(float32(a) / 0xffff * .5)
+	text.Draw(dst, s, f, op)
+	op.GeoM.Translate(-size*.06, -size*.08)
+	op.ColorScale.Reset()
+	op.ColorScale.ScaleWithColor(c)
+	text.Draw(dst, s, f, op)
+}
+
+var (
+	panelCol = color.RGBA{14, 16, 34, 215}
+	edgeCol  = rgb(0x8fb8ff)
+	gold     = rgb(0xffd870)
+)
+
+func (g *Game) panel(dst *ebiten.Image, x, y, w, h float64) {
+	u := g.u()
+	rrect(dst, x-u*1.5, y-u*1.5, w+u*3, h+u*3, u*12, alpha(edgeCol, .5))
+	rrect(dst, x, y, w, h, u*11, panelCol)
+}
+
+func (g *Game) button(dst *ebiten.Image, label string, x, y, w, h float64, on bool) bool {
+	c := rgb(0x3a4a8a)
+	if !on {
+		c = rgb(0x2a2e44)
+	}
+	rrect(dst, x, y+h*.08, w, h, h*.3, shade(c, .6))
+	rrect(dst, x, y, w, h, h*.3, c)
+	rrect(dst, x+h*.1, y+h*.06, w-h*.2, h*.35, h*.2, alpha(rgb(0xffffff), .12))
+	tc := color.Color(color.White)
+	if !on {
+		tc = rgb(0x8890a8)
+	}
+	g.text(dst, label, x+w/2, y+h/2, h*.42, tc, 1)
+	return on && g.tapped(x, y, w, h)
+}
+
+func (g *Game) Draw(dst *ebiten.Image) {
+	W, H, u := float64(g.W), float64(g.H), g.u()
+	cam := [2]float64{g.camX, g.camY}
+	if g.shake > 0 {
+		g.camX += (rand.Float64() - .5) * g.shake * 1.2
+		g.camY += (rand.Float64() - .5) * g.shake * 1.2
+	}
+	g.drawWorld(dst)
+	g.camX, g.camY = cam[0], cam[1]
+	switch g.st {
+	case stTitle:
+		rrect(dst, -10, -10, W+20, H+20, 0, alpha(color.RGBA{8, 10, 30, 255}, .35))
+		g.text(dst, "STARFALL", W/2, H*.26, u*64, rgb(0xfff2c0), 1)
+		g.text(dst, "a frontier roguelite", W/2, H*.26+u*46, u*18, rgb(0xc8d8ff), 1)
+		bw, bh := u*200, u*44
+		if g.button(dst, "Start run", W/2-bw/2, H*.52, bw, bh, true) {
+			g.newRun()
+		}
+		if g.button(dst, "Upgrades", W/2-bw/2, H*.52+bh*1.3, bw, bh, true) {
+			g.st = stShop
+		}
+		g.text(dst, fmt.Sprintf("%d star shards    Runs %d    Best %d/9    Wins %d", g.meta.Shards, g.meta.Runs, g.meta.Best, g.meta.Wins), W/2, H*.9, u*16, gold, 1)
+		if !g.touch {
+			g.text(dst, "A/D move   W/Space jump   Mouse use item   1-8 select   E bag & crafting", W/2, H*.96, u*12, rgb(0xb0c0e0), 1)
+		}
+	case stShop:
+		g.panel(dst, W*.2, H*.08, W*.6, H*.84)
+		g.text(dst, "Upgrades", W/2, H*.08+u*30, u*28, color.White, 1)
+		g.text(dst, fmt.Sprintf("%d star shards to spend", g.meta.Shards), W/2, H*.08+u*58, u*16, gold, 1)
+		rowH := math.Min(u*50, (H*.84-u*140)/5)
+		for i, up := range upgrades {
+			y := H*.08 + u*78 + float64(i)*rowH
+			lvl := g.meta.Up[i]
+			cost := up.Cost * (lvl + 1)
+			g.text(dst, fmt.Sprintf("%s  %d/%d", up.Name, lvl, up.Max), W*.24, y+rowH*.25, u*16, color.White, 0)
+			g.text(dst, up.Desc, W*.24, y+rowH*.6, u*12, rgb(0xa8b8d8), 0)
+			label := fmt.Sprintf("%d shards", cost)
+			if lvl >= up.Max {
+				label = "Max"
+			}
+			if g.button(dst, label, W*.8-u*110, y+rowH*.08, u*100, rowH*.8, lvl < up.Max && g.meta.Shards >= cost) {
+				g.meta.Shards -= cost
+				g.meta.Up[i]++
+				g.Save()
+			}
+		}
+		if g.button(dst, "Back", W/2-u*70, H*.92-u*46, u*140, u*36, true) {
+			g.st = stTitle
+		}
+	case stPlay:
+		g.drawHUD(dst)
+	case stOver:
+		g.panel(dst, W/2-u*170, H*.2, u*340, H*.6)
+		title := "Run over"
+		if g.won {
+			title = "The star is yours!"
+		}
+		g.text(dst, title, W/2, H*.2+u*36, u*30, color.White, 1)
+		g.text(dst, fmt.Sprintf("Reached %s %d-%d   Level %d", biomeNames[g.lv.biome], g.lv.biome+1, g.lv.idx%3+1, g.plv), W/2, H*.2+u*76, u*15, rgb(0xc8d8ff), 1)
+		g.text(dst, fmt.Sprintf("+%d star shards", g.shards), W/2, H*.2+u*104, u*20, gold, 1)
+		if g.button(dst, "Continue", W/2-u*90, H*.8-u*60, u*180, u*44, true) {
+			g.st = stTitle
+		}
+	}
+	g.saveShot(dst)
+}
+
+func (g *Game) drawHUD(dst *ebiten.Image) {
+	W, H, u := float64(g.W), float64(g.H), g.u()
+	bar := func(y, w, v, m float64, c color.RGBA, label string) {
+		rrect(dst, u*12, y, w, u*14, u*7, color.RGBA{10, 12, 26, 190})
+		rrect(dst, u*12, y, math.Max(u*14, w*v/m), u*14, u*7, c)
+		rrect(dst, u*16, y+u*2, math.Max(u*6, w*v/m-u*8), u*4, u*2, alpha(rgb(0xffffff), .3))
+		g.text(dst, label, u*18+w, y+u*7, u*12, color.White, 0)
+	}
+	bar(u*12, u*180, math.Max(0, g.hp), g.maxHP, rgb(0xff5a6a), fmt.Sprintf("%d/%d", int(math.Max(0, g.hp)), int(g.maxHP)))
+	bar(u*30, u*120, g.mana, g.maxMana, rgb(0x5aa8ff), "")
+	rrect(dst, u*12, u*48, u*120, u*5, u*2.5, color.RGBA{10, 12, 26, 190})
+	rrect(dst, u*12, u*48, u*120*float64(g.xp)/float64(g.xpNext), u*5, u*2.5, gold)
+	g.text(dst, fmt.Sprintf("Lv %d", g.plv), u*140, u*51, u*12, gold, 0)
+	g.text(dst, strconv.Itoa(g.shards), W-u*130, u*22, u*16, gold, 2)
+	g.drawIcon(dst, -1, W-u*142-float64(len(strconv.Itoa(g.shards)))*u*9, u*22, u*20, 0)
+	if g.button(dst, "Bag", W-u*120, u*8, u*52, u*30, true) {
+		g.bag = !g.bag
+	}
+	if g.button(dst, "II", W-u*62, u*8, u*50, u*30, true) {
+		g.paused = !g.paused
+	}
+	// hotbar
+	hx, hy, hs := g.hotbar()
+	for i := 0; i < 8; i++ {
+		x := hx + float64(i)*hs
+		c := color.RGBA{12, 14, 30, 190}
+		rrect(dst, x+u*2, hy, hs-u*4, hs, u*9, c)
+		if i == g.sel {
+			rrect(dst, x+u*1, hy-u*1, hs-u*2, hs+u*2, u*10, alpha(gold, .9))
+			rrect(dst, x+u*3.5, hy+u*2.5, hs-u*7, hs-u*5, u*7, c)
+		}
+		if s := g.inv[i]; s.ID != 0 {
+			g.drawIcon(dst, s.ID, x+hs/2, hy+hs/2, hs*.62, 0)
+			if s.N > 1 {
+				g.text(dst, strconv.Itoa(s.N), x+hs-u*7, hy+hs-u*9, u*11, color.White, 2)
+			}
+		}
+		if g.tapped(x, hy, hs, hs) {
+			g.sel = i
+		}
+	}
+	if g.armor != 0 {
+		g.drawIcon(dst, g.armor, u*24, u*72, u*22, 0)
+	}
+	// boss health
+	for _, e := range g.ents {
+		if kd := kinds[e.K]; kd.AI >= aiBoar {
+			m := kd.HP * (1 + .12*float64(g.lv.idx))
+			bw := W * .4
+			rrect(dst, W/2-bw/2, u*62, bw, u*12, u*6, color.RGBA{10, 12, 26, 200})
+			rrect(dst, W/2-bw/2, u*62, bw*math.Max(0, e.HP)/m, u*12, u*6, kd.Col)
+			g.text(dst, kd.Name, W/2, u*54, u*14, color.White, 1)
+		}
+	}
+	if g.bannerT > 0 {
+		g.text(dst, g.banner, W/2, H*.32, u*26, alpha(alpha(rgb(0xffffff), 255.0/255), math.Min(1, g.bannerT)), 1)
+	}
+	if g.lv.portal && !g.lv.boss && g.pl.X < g.lv.exitX-30 {
+		g.text(dst, "Reach the portal →", W-u*12, u*58, u*12, rgb(0xb0c8ff), 2)
+	}
+	if g.touch { // joystick and jump button
+		o := g.stickO
+		if _, ok := g.findRole(1); !ok {
+			o = [2]float64{u * 90, H - u*80}
+			g.stickP = o
+		}
+		circ(dst, o[0], o[1], H*.09, alpha(rgb(0xffffff), 30.0/255))
+		circ(dst, g.stickP[0], g.stickP[1], H*.04, alpha(rgb(0xffffff), 70.0/255))
+		j := g.jumpBtn()
+		circ(dst, j[0], j[1], j[2], alpha(rgb(0xffffff), 40.0/255))
+		g.text(dst, "Jump", j[0], j[1], u*12, alpha(rgb(0xffffff), 200.0/255), 1)
+	}
+	switch {
+	case g.levelUps > 0:
+		g.drawLevelUp(dst)
+	case g.bag:
+		g.drawBag(dst)
+	case g.paused:
+		g.panel(dst, W/2-u*120, H*.3, u*240, u*150)
+		g.text(dst, "Paused", W/2, H*.3+u*26, u*24, color.White, 1)
+		if g.button(dst, "Resume", W/2-u*90, H*.3+u*50, u*180, u*40, true) {
+			g.paused = false
+		}
+		if g.button(dst, "Give up run", W/2-u*90, H*.3+u*98, u*180, u*40, true) {
+			g.paused = false
+			g.endRun()
+		}
+	}
+}
+
+func (g *Game) findRole(r int) (ebiten.TouchID, bool) {
+	for id, v := range g.sticks {
+		if v == r {
+			return id, true
+		}
+	}
+	return 0, false
+}
+
+var perks = []struct {
+	Name string
+	Do   func(g *Game)
+}{
+	{"+25 max health", func(g *Game) { g.maxHP += 25; g.hp += 25 }},
+	{"+15% damage", func(g *Game) { g.dmgMul += .15 }},
+	{"+10% move speed", func(g *Game) { g.spdMul += .1 }},
+	{"+20 max mana", func(g *Game) { g.maxMana += 20 }},
+	{"+1 health per second", func(g *Game) { g.regen += 1 }},
+	{"+30% mining speed", func(g *Game) { g.mineMul += .3 }},
+	{"Heal fully", func(g *Game) { g.hp = g.maxHP }},
+}
+
+func (g *Game) drawLevelUp(dst *ebiten.Image) {
+	W, H, u := float64(g.W), float64(g.H), g.u()
+	if len(g.choice) == 0 {
+		g.choice = rand.Perm(len(perks))[:3]
+	}
+	g.panel(dst, W/2-u*190, H*.25, u*380, u*200)
+	g.text(dst, fmt.Sprintf("Level %d! Choose one", g.plv), W/2, H*.25+u*26, u*22, gold, 1)
+	for i, p := range g.choice {
+		if g.button(dst, perks[p].Name, W/2-u*150, H*.25+u*52+float64(i)*u*48, u*300, u*40, true) {
+			perks[p].Do(g)
+			g.levelUps--
+			g.choice = nil
+			break
+		}
+	}
+}
+
+func (g *Game) drawBag(dst *ebiten.Image) {
+	W, H, u := float64(g.W), float64(g.H), g.u()
+	px, py, pw, ph := W/2-u*290, H*.06, u*580, H*.78-u*20
+	g.panel(dst, px, py, pw, ph)
+	s := u * 44
+	g.text(dst, "Bag", px+u*16, py+u*18, u*14, rgb(0xc8d8ff), 0)
+	for i := range g.inv {
+		x, y := px+u*16+float64(i%4)*s, py+u*34+float64(i/4)*s
+		c := color.RGBA{30, 34, 64, 230}
+		if i == g.swapSel {
+			c = shade(gold, .7)
+		} else if i < 8 {
+			c = color.RGBA{40, 46, 86, 230}
+		}
+		rrect(dst, x+u*2, y+u*2, s-u*4, s-u*4, u*8, c)
+		if st := g.inv[i]; st.ID != 0 {
+			g.drawIcon(dst, st.ID, x+s/2, y+s/2, s*.6, 0)
+			if st.N > 1 {
+				g.text(dst, strconv.Itoa(st.N), x+s-u*7, y+s-u*9, u*11, color.White, 2)
+			}
+		}
+		if g.tapped(x, y, s, s) {
+			if g.swapSel < 0 {
+				g.swapSel = i
+			} else {
+				g.inv[i], g.inv[g.swapSel] = g.inv[g.swapSel], g.inv[i]
+				g.swapSel = -1
+			}
+		}
+	}
+	g.text(dst, "Tap two slots to swap. The top two rows are your hotbar.", px+u*16, py+u*34+4*s+u*10, u*11, rgb(0x8898c0), 0)
+	if g.armor != 0 {
+		g.text(dst, "Armor: "+items[g.armor].Name, px+u*16, py+u*34+4*s+u*28, u*12, color.White, 0)
+	}
+	// crafting
+	cx := px + u*16 + 4*s + u*20
+	g.text(dst, "Crafting", cx, py+u*18, u*14, rgb(0xc8d8ff), 0)
+	cs := u * 40
+	for i, r := range recipes {
+		x, y := cx+float64(i%7)*cs, py+u*34+float64(i/7)*cs
+		ok := g.canCraft(r)
+		c := color.RGBA{30, 34, 64, 230}
+		if i == g.craftSel {
+			c = shade(edgeCol, .6)
+		}
+		rrect(dst, x+u*2, y+u*2, cs-u*4, cs-u*4, u*8, c)
+		g.drawIcon(dst, r.Out.ID, x+cs/2, y+cs/2, cs*.6, 0)
+		if !ok {
+			rrect(dst, x+u*2, y+u*2, cs-u*4, cs-u*4, u*8, color.RGBA{0, 0, 0, 140})
+		}
+		if g.tapped(x, y, cs, cs) {
+			g.craftSel = i
+		}
+	}
+	if g.craftSel >= 0 {
+		r := recipes[g.craftSel]
+		y := py + u*34 + 3*cs + u*8
+		g.text(dst, items[r.Out.ID].Name+fmt.Sprintf(" x%d", r.Out.N), cx, y, u*16, color.White, 0)
+		for j, c := range r.Cost {
+			col := color.Color(rgb(0x90f0a0))
+			if g.count(c.ID) < c.N {
+				col = rgb(0xff8080)
+			}
+			g.drawIcon(dst, c.ID, cx+u*10, y+u*26+float64(j)*u*22, u*18, 0)
+			g.text(dst, fmt.Sprintf("%s  %d/%d", items[c.ID].Name, g.count(c.ID), c.N), cx+u*24, y+u*26+float64(j)*u*22, u*12, col, 0)
+		}
+		if g.button(dst, "Craft", cx+u*170, y+u*16, u*90, u*38, g.canCraft(r)) {
+			for _, c := range r.Cost {
+				g.take(c.ID, c.N)
+			}
+			if !g.give(r.Out.ID, r.Out.N) {
+				for _, c := range r.Cost {
+					g.give(c.ID, c.N)
+				}
+			}
+		}
+	}
+	if g.button(dst, "Close", W/2-u*60, py+ph-u*48, u*120, u*38, true) {
+		g.bag = false
+		g.swapSel = -1
+	}
+}

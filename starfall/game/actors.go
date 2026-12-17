@@ -1,0 +1,704 @@
+package game
+
+import (
+	"fmt"
+	"image/color"
+	"math"
+	"math/rand"
+)
+
+// Items
+const (
+	itNone = iota
+	itWood
+	itDirt
+	itStone
+	itSand
+	itCopper
+	itIron
+	itCrystal
+	itEmber
+	itGel
+	itFiber
+	itTorch
+	itBomb
+	itSalve
+	itPick0
+	itPick1
+	itPick2
+	itPick3
+	itPick4
+	itSword0
+	itSword1
+	itSword2
+	itSword3
+	itSword4
+	itWand0
+	itWand1
+	itArmor0
+	itArmor1
+	itArmor2
+	nItems
+)
+
+const (
+	kMat = iota
+	kBlock
+	kPick
+	kSword
+	kWand
+	kBomb
+	kHeal
+	kArmor
+)
+
+type Item struct {
+	Name string
+	Kind int
+	Pow  float64 // pick tier, sword damage, wand damage, heal, armor
+	Tile uint8
+	Col  color.RGBA
+}
+
+func rgb(c uint32) color.RGBA { return color.RGBA{uint8(c >> 16), uint8(c >> 8), uint8(c), 255} }
+
+var tierCol = []color.RGBA{rgb(0xa8784a), rgb(0x9aa0a8), rgb(0xe08a4a), rgb(0xd8dde6), rgb(0x6ff0ff)}
+
+var items = [nItems]Item{
+	{}, {"Wood", kBlock, 0, Plank, rgb(0xb07a48)}, {"Dirt", kBlock, 0, Dirt, rgb(0x8a5a3a)},
+	{"Stone", kBlock, 0, Stone, rgb(0x8d93a0)}, {"Sand", kBlock, 0, Sand, rgb(0xe6c27a)},
+	{"Copper", kMat, 0, 0, rgb(0xe08a4a)}, {"Iron", kMat, 0, 0, rgb(0xd8dde6)},
+	{"Crystal", kMat, 0, 0, rgb(0x6ff0ff)}, {"Ember", kMat, 0, 0, rgb(0xff7a2a)},
+	{"Gel", kMat, 0, 0, rgb(0x7ce07a)}, {"Fiber", kMat, 0, 0, rgb(0xc4e070)},
+	{"Torch", kBlock, 0, Torch, rgb(0xffc060)}, {"Bomb", kBomb, 30, 0, rgb(0x404858)},
+	{"Salve", kHeal, 35, 0, rgb(0xff5a7a)},
+	{"Wood Pick", kPick, 0, 0, tierCol[0]}, {"Stone Pick", kPick, 1, 0, tierCol[1]},
+	{"Copper Pick", kPick, 2, 0, tierCol[2]}, {"Iron Pick", kPick, 3, 0, tierCol[3]},
+	{"Crystal Pick", kPick, 4, 0, tierCol[4]},
+	{"Wood Sword", kSword, 5, 0, tierCol[0]}, {"Stone Sword", kSword, 8, 0, tierCol[1]},
+	{"Copper Sword", kSword, 12, 0, tierCol[2]}, {"Iron Sword", kSword, 17, 0, tierCol[3]},
+	{"Crystal Sword", kSword, 24, 0, tierCol[4]},
+	{"Crystal Wand", kWand, 11, 0, rgb(0x6ff0ff)}, {"Ember Staff", kWand, 20, 0, rgb(0xff7a2a)},
+	{"Copper Armor", kArmor, 3, 0, tierCol[2]}, {"Iron Armor", kArmor, 6, 0, tierCol[3]},
+	{"Crystal Armor", kArmor, 10, 0, tierCol[4]},
+}
+
+type Stack struct{ ID, N int }
+
+type Recipe struct {
+	Out  Stack
+	Cost []Stack
+}
+
+var recipes = []Recipe{
+	{Stack{itTorch, 3}, []Stack{{itWood, 1}, {itGel, 1}}},
+	{Stack{itSalve, 1}, []Stack{{itFiber, 3}, {itGel, 2}}},
+	{Stack{itBomb, 3}, []Stack{{itGel, 2}, {itStone, 3}}},
+	{Stack{itPick1, 1}, []Stack{{itWood, 3}, {itStone, 5}}},
+	{Stack{itSword1, 1}, []Stack{{itWood, 2}, {itStone, 6}}},
+	{Stack{itPick2, 1}, []Stack{{itWood, 3}, {itCopper, 6}}},
+	{Stack{itSword2, 1}, []Stack{{itWood, 2}, {itCopper, 7}}},
+	{Stack{itArmor0, 1}, []Stack{{itCopper, 10}, {itFiber, 3}}},
+	{Stack{itPick3, 1}, []Stack{{itWood, 3}, {itIron, 7}}},
+	{Stack{itSword3, 1}, []Stack{{itWood, 2}, {itIron, 8}}},
+	{Stack{itArmor1, 1}, []Stack{{itIron, 12}, {itFiber, 3}}},
+	{Stack{itWand0, 1}, []Stack{{itWood, 3}, {itCrystal, 6}}},
+	{Stack{itPick4, 1}, []Stack{{itIron, 4}, {itCrystal, 8}}},
+	{Stack{itSword4, 1}, []Stack{{itIron, 3}, {itCrystal, 10}}},
+	{Stack{itArmor2, 1}, []Stack{{itCrystal, 14}, {itIron, 4}}},
+	{Stack{itWand1, 1}, []Stack{{itCrystal, 4}, {itEmber, 8}}},
+}
+
+func (g *Game) count(id int) (n int) {
+	for _, s := range g.inv {
+		if s.ID == id {
+			n += s.N
+		}
+	}
+	return
+}
+
+func (g *Game) take(id, n int) {
+	for i := range g.inv {
+		if g.inv[i].ID == id {
+			k := min(n, g.inv[i].N)
+			g.inv[i].N -= k
+			n -= k
+			if g.inv[i].N == 0 {
+				g.inv[i].ID = 0
+			}
+		}
+	}
+}
+
+func (g *Game) give(id, n int) bool {
+	stackable := items[id].Kind <= kBlock || items[id].Kind == kBomb || items[id].Kind == kHeal
+	for i := range g.inv {
+		if stackable && g.inv[i].ID == id {
+			g.inv[i].N += n
+			return true
+		}
+	}
+	for i := range g.inv {
+		if g.inv[i].ID == 0 {
+			g.inv[i] = Stack{id, n}
+			return true
+		}
+	}
+	return false
+}
+
+func (g *Game) canCraft(r Recipe) bool {
+	for _, c := range r.Cost {
+		if g.count(c.ID) < c.N {
+			return false
+		}
+	}
+	return true
+}
+
+// Creatures
+const (
+	aiHop = iota
+	aiWalk
+	aiFly
+	aiShoot
+	aiBoar
+	aiQueen
+	aiStar
+)
+
+type Kind struct {
+	Name          string
+	W, H, HP, Dmg float64
+	Spd           float64
+	AI            int
+	Col           color.RGBA
+	XP, Shards    int
+	Drop          int
+}
+
+var kinds = []Kind{
+	{"Gloop", 1.1, .9, 14, 8, 5, aiHop, rgb(0x6ad86a), 3, 1, itGel},
+	{"Buzzer", .9, .7, 10, 7, 4.5, aiFly, rgb(0xe8c040), 3, 1, itFiber},
+	{"Tusker", 1.6, 1.2, 30, 12, 3.5, aiWalk, rgb(0x9a6a4a), 6, 2, itFiber},
+	{"Sporeling", 1, 1.2, 24, 11, 3.2, aiWalk, rgb(0xb070e0), 5, 2, itGel},
+	{"Glowmoth", 1.1, .8, 20, 10, 5, aiShoot, rgb(0x70f0d0), 6, 2, itFiber},
+	{"Cinder Wisp", .9, .9, 30, 14, 4, aiShoot, rgb(0xff8040), 8, 3, itEmber},
+	{"Shardling", 1.3, 1.5, 60, 18, 2.8, aiWalk, rgb(0x70d8ff), 10, 3, itCrystal},
+	{"Thornback", 4, 3, 320, 20, 5, aiBoar, rgb(0x8a5a3a), 60, 25, itIron},
+	{"Spore Queen", 3.4, 3.4, 520, 18, 3, aiQueen, rgb(0xc080ff), 90, 40, itCrystal},
+	{"The Fallen Star", 3, 3, 800, 24, 6, aiStar, rgb(0xffe080), 150, 80, 0},
+}
+
+var biomeFoes = [][]int{{0, 0, 1, 2}, {3, 4, 0, 3}, {5, 6, 3, 5}}
+
+type Ent struct {
+	Body
+	K               int
+	HP, T, T2, Hurt float64
+	Dir             float64
+	Leap            bool
+}
+
+type Shot struct {
+	X, Y, VX, VY, R, Dmg, Grav, Life float64
+	Friendly                         bool
+	Kind                             int // 0 bolt, 1 bomb, 2 fireball, 3 enemy orb
+	Col                              color.RGBA
+}
+
+type Drop struct {
+	Body
+	ID, N int
+}
+
+type Part struct {
+	X, Y, VX, VY, Life, Max, Size, Grav float64
+	Col                                 color.RGBA
+	Text                                string
+}
+
+func (g *Game) burst(x, y float64, n int, c color.RGBA, spd float64) {
+	for i := 0; i < n; i++ {
+		a, v := rand.Float64()*6.28, spd*(.3+rand.Float64())
+		g.parts = append(g.parts, Part{x, y, math.Cos(a) * v, math.Sin(a) * v, 0, .4 + rand.Float64()*.5, .08 + rand.Float64()*.12, 8, c, ""})
+	}
+}
+
+func (g *Game) popText(x, y float64, s string, c color.RGBA) {
+	g.parts = append(g.parts, Part{x, y, 0, -2.5, 0, .9, 0, 0, c, s})
+}
+
+func (g *Game) spawn(k int, x, y float64) {
+	kd := kinds[k]
+	hp := kd.HP * (1 + .12*float64(g.lv.idx))
+	g.ents = append(g.ents, Ent{Body: Body{X: x - kd.W/2, Y: y - kd.H, W: kd.W, H: kd.H}, K: k, HP: hp, T: rand.Float64() * 2, Dir: -1})
+}
+
+func (g *Game) populate() {
+	l := g.lv
+	if l.boss {
+		g.spawn(7+l.biome, float64(l.W)-20, 20)
+		return
+	}
+	foes := biomeFoes[l.biome]
+	for x := 24; x < l.W-6; x += 7 + rand.Intn(6) {
+		g.spawn(foes[rand.Intn(len(foes))], float64(x), float64(l.surf[x])-1)
+	}
+	for n := 0; n < 18; n++ { // a few down in the caves
+		x, y := 20+rand.Intn(l.W-30), 45+rand.Intn(40)
+		if l.at(x, y) == Air && l.at(x, y-1) == Air && l.at(x+1, y) == Air {
+			g.spawn(foes[rand.Intn(len(foes))], float64(x)+.5, float64(y)+1)
+		}
+	}
+}
+
+func (g *Game) shoot(x, y, tx, ty, spd float64, s Shot) {
+	d := math.Hypot(tx-x, ty-y) + 1e-6
+	s.X, s.Y, s.VX, s.VY = x, y, (tx-x)/d*spd, (ty-y)/d*spd
+	if s.Life == 0 {
+		s.Life = 3
+	}
+	g.shots = append(g.shots, s)
+}
+
+func center(b *Body) (float64, float64) { return b.X + b.W/2, b.Y + b.H/2 }
+
+func (g *Game) hurtPlayer(dmg, fromX float64) {
+	if g.inv0 > 0 || g.hp <= 0 {
+		return
+	}
+	if g.armor > 0 {
+		dmg = math.Max(1, dmg-items[g.armor].Pow)
+	}
+	g.hp -= dmg
+	g.inv0 = .8
+	g.shake = .25
+	px, py := center(&g.pl)
+	g.pl.VX = math.Copysign(9, px-fromX)
+	g.pl.VY = -7
+	g.popText(px, py-1, fmt.Sprint(int(dmg)), rgb(0xff6060))
+	g.burst(px, py, 10, rgb(0xff6060), 6)
+}
+
+func (g *Game) hurtEnt(e *Ent, dmg, fromX float64) {
+	dmg *= g.dmgMul
+	e.HP -= dmg
+	e.Hurt = .15
+	cx, cy := center(&e.Body)
+	if kinds[e.K].AI < aiBoar {
+		e.VX = math.Copysign(7, cx-fromX)
+		e.VY = -5
+	}
+	g.popText(cx, e.Y-.3, fmt.Sprint(int(dmg)), rgb(0xffffff))
+	g.burst(cx, cy, 6, kinds[e.K].Col, 5)
+}
+
+func (g *Game) explode(x, y, r, dmg float64) {
+	g.shake = .4
+	g.burst(x, y, 40, rgb(0xffa040), 10)
+	for ty := int(y - r); ty <= int(y+r); ty++ {
+		for tx := int(x - r); tx <= int(x+r); tx++ {
+			if t := g.lv.at(tx, ty); math.Hypot(float64(tx)+.5-x, float64(ty)+.5-y) < r && t != Air && t != Bedrock && t != Chest && tileTier[t] <= 2 {
+				g.breakTile(tx, ty, rand.Intn(3) == 0)
+			}
+		}
+	}
+	for i := range g.ents {
+		if cx, cy := center(&g.ents[i].Body); math.Hypot(cx-x, cy-y) < r+1 {
+			g.hurtEnt(&g.ents[i], dmg, x)
+		}
+	}
+}
+
+func (g *Game) breakTile(x, y int, drop bool) {
+	t := g.lv.at(x, y)
+	g.lv.set(x, y, Air)
+	g.burst(float64(x)+.5, float64(y)+.5, 8, g.tileCol(t), 4)
+	if drop && tileDrop[t] != 0 {
+		g.drops = append(g.drops, Drop{Body{X: float64(x) + .3, Y: float64(y) + .3, W: .4, H: .4, VY: -3}, tileDrop[t], 1})
+	}
+}
+
+func (g *Game) dropItem(x, y float64, id, n int) {
+	g.drops = append(g.drops, Drop{Body{X: x, Y: y, W: .4, H: .4, VX: rand.Float64()*6 - 3, VY: -6}, id, n})
+}
+
+func (g *Game) killEnt(e *Ent) {
+	kd := kinds[e.K]
+	cx, cy := center(&e.Body)
+	g.burst(cx, cy, 24, kd.Col, 8)
+	g.xp += kd.XP
+	sh := int(float64(kd.Shards) * (1 + .25*float64(g.meta.Up[4])))
+	g.dropItem(cx, cy, -1, sh)
+	if kd.Drop != 0 {
+		g.dropItem(cx, cy, kd.Drop, 1+rand.Intn(2))
+	}
+	if kd.AI >= aiBoar {
+		g.lv.portal = true
+		g.banner, g.bannerT = kd.Name+" defeated!", 3
+		for i := 0; i < 6; i++ {
+			g.dropItem(cx, cy, kd.Drop, 2)
+		}
+		if g.lv.idx == 8 {
+			g.endT = 2.5
+		}
+	}
+	for g.xp >= g.xpNext {
+		g.xp -= g.xpNext
+		g.plv++
+		g.xpNext = 10 + g.plv*8
+		g.levelUps++
+	}
+}
+
+func (g *Game) updateEnts(dt float64) {
+	l := g.lv
+	px, py := center(&g.pl)
+	for i := 0; i < len(g.ents); i++ {
+		e := &g.ents[i]
+		kd := kinds[e.K]
+		cx, cy := center(&e.Body)
+		dx, dy := px-cx, py-cy
+		dist := math.Hypot(dx, dy)
+		e.T -= dt
+		e.Hurt -= dt
+		if dx != 0 && dist < 18 {
+			e.Dir = math.Copysign(1, dx)
+		}
+		fly := kd.AI == aiFly || kd.AI == aiShoot || kd.AI == aiQueen || kd.AI == aiStar
+		enraged := e.HP < kd.HP*(1+.12*float64(l.idx))/2
+		switch kd.AI {
+		case aiHop:
+			if e.Ground {
+				e.VX *= .8
+				if e.T < 0 && dist < 16 {
+					e.VX, e.VY, e.T = e.Dir*kd.Spd, -12, 1+rand.Float64()*.6
+				}
+			}
+		case aiWalk, aiBoar:
+			if e.Leap && e.Ground { // the boss lands with a shockwave
+				e.Leap = false
+				for _, d := range []float64{-1, 1} {
+					g.shots = append(g.shots, Shot{cx, e.Y + e.H - .5, d * 10, 0, .5, 14, 0, 1.4, false, 3, rgb(0xffb060)})
+				}
+				g.shake = .35
+			}
+			if dist < 18 {
+				spd := kd.Spd
+				if e.T2 > 0 {
+					spd *= 2.4
+					e.T2 -= dt
+				} else if e.T < 0 && dist < 9 && e.Ground {
+					e.T, e.T2 = 2.2, .8
+					if kd.AI == aiBoar && rand.Intn(2) == 0 {
+						e.VY, e.T2, e.Leap = -18, 0, true
+					}
+					if enraged {
+						e.T = 1.3
+					}
+				}
+				e.VX += (e.Dir*spd - e.VX) * math.Min(1, dt*6)
+				if e.Wall && e.Ground {
+					e.VY = -12
+				}
+			} else {
+				e.VX *= .9
+			}
+		case aiFly, aiShoot, aiQueen, aiStar:
+			tx, ty := px, py
+			if kd.AI != aiFly {
+				ty -= 5
+				tx -= e.Dir * 5
+			}
+			if dist < 20 {
+				d := math.Hypot(tx-cx, ty-cy) + .1
+				spd := kd.Spd
+				if enraged {
+					spd *= 1.4
+				}
+				e.VX += ((tx-cx)/d*spd - e.VX) * dt * 2
+				e.VY += ((ty-cy)/d*spd + math.Sin(g.time*3+float64(i))*2 - e.VY) * dt * 2
+			} else {
+				e.VX, e.VY = e.VX*.95, e.VY*.95
+			}
+			if e.T < 0 && dist < 16 {
+				switch kd.AI {
+				case aiShoot:
+					g.shoot(cx, cy, px, py, 9, Shot{R: .3, Dmg: kd.Dmg * .8, Kind: 3, Col: kd.Col})
+					e.T = 2 + rand.Float64()
+				case aiQueen:
+					for a := 0.0; a < 6.28; a += 6.28 / 10 {
+						g.shoot(cx, cy, cx+math.Cos(a+g.time), cy+math.Sin(a+g.time), 7, Shot{R: .35, Dmg: 14, Kind: 3, Col: kd.Col})
+					}
+					if len(g.ents) < 7 {
+						g.spawn(3, cx, cy+2)
+					}
+					e.T = 3
+				case aiStar:
+					if rand.Intn(2) == 0 {
+						for a := 0.0; a < 6.28; a += 6.28 / 14 {
+							g.shoot(cx, cy, cx+math.Cos(a), cy+math.Sin(a), 8, Shot{R: .35, Dmg: 16, Kind: 3, Col: kd.Col})
+						}
+					} else {
+						e.VX, e.VY = dx/dist*22, dy/dist*22
+					}
+					e.T = 2.2
+				}
+				if enraged {
+					e.T *= .6
+				}
+			}
+		}
+		if !fly {
+			e.VY = math.Min(e.VY+38*dt, 24)
+		}
+		l.move(&e.Body, dt, false)
+		if g.pl.X < e.X+e.W && g.pl.X+g.pl.W > e.X && g.pl.Y < e.Y+e.H && g.pl.Y+g.pl.H > e.Y {
+			g.hurtPlayer(kd.Dmg*(1+.08*float64(l.idx)), cx)
+		}
+		if e.HP <= 0 || e.Y > float64(l.H) {
+			if e.HP <= 0 {
+				g.killEnt(e)
+			}
+			g.ents = append(g.ents[:i], g.ents[i+1:]...)
+			i--
+		}
+	}
+}
+
+func (g *Game) updateShots(dt float64) {
+	px, py := center(&g.pl)
+	for i := 0; i < len(g.shots); i++ {
+		s := &g.shots[i]
+		s.VY += s.Grav * dt
+		s.X += s.VX * dt
+		s.Y += s.VY * dt
+		s.Life -= dt
+		dead := s.Life <= 0 || (solid(g.lv.at(int(math.Floor(s.X)), int(math.Floor(s.Y)))) && s.Kind != 3)
+		if s.Friendly {
+			for j := range g.ents {
+				e := &g.ents[j]
+				if s.X > e.X-s.R && s.X < e.X+e.W+s.R && s.Y > e.Y-s.R && s.Y < e.Y+e.H+s.R {
+					if s.Kind == 0 {
+						g.hurtEnt(e, s.Dmg, s.X-s.VX)
+					}
+					dead = true
+					break
+				}
+			}
+		} else if math.Hypot(s.X-px, s.Y-py) < s.R+.5 {
+			g.hurtPlayer(s.Dmg, s.X-s.VX)
+			dead = true
+		}
+		if dead {
+			switch s.Kind {
+			case 1:
+				g.explode(s.X, s.Y, 2.6, s.Dmg)
+			case 2:
+				g.explode(s.X, s.Y, 1.6, s.Dmg)
+			default:
+				g.burst(s.X, s.Y, 6, s.Col, 4)
+			}
+			g.shots = append(g.shots[:i], g.shots[i+1:]...)
+			i--
+		}
+	}
+}
+
+func (g *Game) updateDrops(dt float64) {
+	px, py := center(&g.pl)
+	for i := 0; i < len(g.drops); i++ {
+		d := &g.drops[i]
+		cx, cy := center(&d.Body)
+		if dist := math.Hypot(px-cx, py-cy); dist < 3.5 {
+			d.VX += (px - cx) / dist * 60 * dt
+			d.VY += (py - cy) / dist * 60 * dt
+			d.X += d.VX * dt
+			d.Y += d.VY * dt
+			if dist < .8 && (d.ID < 0 || g.give(d.ID, d.N)) {
+				if d.ID < 0 {
+					g.shards += d.N
+					g.popText(px, py-1.2, fmt.Sprintf("+%d shards", d.N), rgb(0xffe080))
+				} else {
+					g.popText(px, py-1.2, fmt.Sprintf("+%d %s", d.N, items[d.ID].Name), rgb(0xe0f0ff))
+				}
+				g.drops = append(g.drops[:i], g.drops[i+1:]...)
+				i--
+			}
+			continue
+		}
+		d.VY = math.Min(d.VY+30*dt, 20)
+		d.VX *= .95
+		g.lv.move(&d.Body, dt, false)
+	}
+}
+
+// Player
+func (g *Game) updatePlayer(dt float64) {
+	in, l, p := &g.in, g.lv, &g.pl
+	spd := 7.5 * g.spdMul
+	k := 12.0
+	if !p.Ground {
+		k = 6
+	}
+	p.VX += (in.moveX*spd - p.VX) * math.Min(1, dt*k)
+	if in.moveX != 0 {
+		g.face = math.Copysign(1, in.moveX)
+	}
+	if p.Ground {
+		g.jumps = g.maxJumps
+	}
+	if in.jump && (p.Ground || g.jumps > 0) {
+		if !p.Ground {
+			g.jumps--
+			g.burst(p.X+p.W/2, p.Y+p.H, 10, rgb(0xa0e0ff), 4)
+		}
+		p.VY = -14.5
+	}
+	if !in.jumpHeld && p.VY < -5 {
+		p.VY = -5
+	}
+	p.VY = math.Min(p.VY+38*dt, 24)
+	wasAir := !p.Ground
+	l.move(p, dt, true)
+	if wasAir && p.Ground {
+		g.squash = .2
+	}
+	g.inv0 -= dt
+	g.useCd -= dt
+	g.swing -= dt
+	g.mana = math.Min(g.maxMana, g.mana+6*dt)
+	g.hp = math.Min(g.maxHP, g.hp+g.regen*dt)
+	if p.Y > float64(l.H) {
+		g.hp = 0
+	}
+	cx, cy := center(p)
+	// chests open on touch
+	if t := l.at(int(cx), int(cy+.4)); t == Chest {
+		l.set(int(cx), int(cy+.4), Air)
+		for _, id := range []int{itSalve, itBomb, itTorch, []int{itCopper, itIron, itCrystal}[l.biome]} {
+			g.dropItem(cx, cy-1, id, 1+rand.Intn(3))
+		}
+		g.dropItem(cx, cy-1, -1, 5+l.idx*2)
+		g.burst(cx, cy, 30, rgb(0xffd060), 7)
+	}
+	if l.portal && math.Abs(cx-l.exitX) < 1 && math.Abs(cy-(l.exitY-1.2)) < 1.6 {
+		g.nextLevel = true
+	}
+	if !in.use {
+		g.mineX = -1
+		return
+	}
+	g.face = math.Copysign(1, in.ax-cx)
+	sel := g.inv[g.sel]
+	it := items[sel.ID]
+	reach := 5.0
+	tx, ty := int(math.Floor(in.ax)), int(math.Floor(in.ay))
+	inReach := math.Hypot(in.ax-cx, in.ay-cy) < reach
+	switch it.Kind {
+	case kPick:
+		g.swingAt(.25)
+		// trees first
+		for i := range l.trees {
+			tr := &l.trees[i]
+			if math.Abs(in.ax-tr.X) < .9 && in.ay > tr.Y-tr.H-1 && in.ay < tr.Y && math.Abs(tr.X-cx) < reach {
+				if g.useCd <= 0 {
+					tr.HP -= 1 + it.Pow*.5
+					g.useCd = .25
+					g.burst(tr.X, in.ay, 6, rgb(0x8a6040), 4)
+					if tr.HP <= 0 {
+						g.dropItem(tr.X, tr.Y-2, itWood, 4+rand.Intn(3))
+						g.dropItem(tr.X, tr.Y-3, itFiber, 1+rand.Intn(3))
+						l.trees = append(l.trees[:i], l.trees[i+1:]...)
+					}
+				}
+				return
+			}
+		}
+		t := l.at(tx, ty)
+		if !inReach || t == Air || t == Chest || tileTier[t] > int(it.Pow) {
+			g.mineX = -1
+			return
+		}
+		if g.mineX != tx || g.mineY != ty {
+			g.mineX, g.mineY, g.mineP = tx, ty, 0
+		}
+		g.mineP += dt * (1 + it.Pow*.45) * g.mineMul / tileHard[t]
+		if g.mineP >= 1 {
+			g.breakTile(tx, ty, true)
+			g.mineX = -1
+		}
+	case kSword:
+		if g.useCd > 0 {
+			return
+		}
+		g.useCd = .38
+		g.swingAt(.3)
+		g.swingDir = math.Atan2(in.ay-cy, in.ax-cx)
+		for i := range g.ents {
+			e := &g.ents[i]
+			ex, ey := center(&e.Body)
+			a := math.Atan2(ey-cy, ex-cx) - g.swingDir
+			a = math.Atan2(math.Sin(a), math.Cos(a))
+			if math.Hypot(ex-cx, ey-cy) < 2.4+e.W/2 && math.Abs(a) < 1.3 {
+				g.hurtEnt(e, it.Pow, cx)
+			}
+		}
+	case kWand:
+		cost := 6 + it.Pow*.4
+		if g.useCd > 0 || g.mana < cost {
+			return
+		}
+		g.mana -= cost
+		g.useCd = .3
+		g.swingAt(.15)
+		kind := 0
+		if sel.ID == itWand1 {
+			kind = 2
+		}
+		g.shoot(cx, cy, in.ax, in.ay, 18, Shot{R: .3, Dmg: it.Pow, Kind: kind, Friendly: true, Col: it.Col, Life: 1.2})
+	case kBomb:
+		if g.useCd > 0 {
+			return
+		}
+		g.useCd = .5
+		g.take(sel.ID, 1)
+		g.shoot(cx, cy, in.ax, in.ay-1, 13, Shot{R: .3, Dmg: it.Pow, Kind: 1, Friendly: true, Grav: 25, Col: it.Col, Life: 2})
+	case kHeal:
+		if g.useCd > 0 || g.hp >= g.maxHP {
+			return
+		}
+		g.useCd = 1
+		g.take(sel.ID, 1)
+		g.hp = math.Min(g.maxHP, g.hp+it.Pow)
+		g.popText(cx, cy-1, fmt.Sprintf("+%d", int(it.Pow)), rgb(0x60ff90))
+	case kArmor:
+		if g.useCd > 0 {
+			return
+		}
+		g.useCd = .5
+		g.inv[g.sel].ID, g.armor = g.armor, sel.ID
+		if g.inv[g.sel].ID == 0 {
+			g.inv[g.sel].N = 0
+		}
+	case kBlock:
+		if g.useCd > 0 || !inReach || l.at(tx, ty) != Air {
+			return
+		}
+		if p.X < float64(tx+1) && p.X+p.W > float64(tx) && p.Y < float64(ty+1) && p.Y+p.H > float64(ty) && it.Tile != Torch {
+			return
+		}
+		g.useCd = .12
+		l.set(tx, ty, it.Tile)
+		g.take(sel.ID, 1)
+	}
+}
+
+func (g *Game) swingAt(t float64) {
+	if g.swing <= 0 {
+		g.swing, g.swingLen = t, t
+		g.swingDir = math.Atan2(g.in.ay-(g.pl.Y+g.pl.H/2), g.in.ax-(g.pl.X+g.pl.W/2))
+	}
+}

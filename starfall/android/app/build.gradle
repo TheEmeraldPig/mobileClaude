@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+// CI passes the build number so each build installs over the last one
+def buildNum = (project.findProperty('buildNum') ?: '1').toString()
+
+android {
+    namespace 'com.theemeraldpig.starfall'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.theemeraldpig.starfall'
+        minSdk 23
+        targetSdk 34
+        versionCode buildNum.toInteger()
+        versionName "build-" + buildNum
+    }
+
+    // A fixed key so each sideloaded build updates the last one. Use your own key for Google Play.
+    signingConfigs {
+        sideload {
+            storeFile rootProject.file('starfall-sideload.keystore')
+            storePassword 'android'
+            keyAlias 'starfall'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.sideload }
+        debug { signingConfig signingConfigs.sideload }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation fileTree(dir: 'libs', include: ['*.aar'])
+}

@@ -1,0 +1,85 @@
+name: Build Starfall
+
+# Builds Starfall.exe and Starfall.apk on every push that changes starfall/, then publishes them
+# as a GitHub release named starfall-build-<number>. The release is never marked "latest",
+# because Mote's built-in updaters install whatever the latest release is.
+on:
+  push:
+    paths:
+      - 'starfall/**'
+      - '.github/workflows/starfall.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: starfall
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: starfall/go.sum
+      - name: Build Starfall.exe
+        run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o Starfall.exe ./cmd/starfall
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starfall-windows
+          path: starfall/Starfall.exe
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: starfall/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Use the runner's Android SDK and NDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> $GITHUB_ENV
+      - name: Build the game library (.aar)
+        working-directory: starfall
+        run: |
+          mkdir -p android/app/libs
+          go install github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile@v2.8.8
+          ebitenmobile bind -target android -androidapi 23 -javapkg com.theemeraldpig.starfall -o android/app/libs/starfall.aar ./mobile
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build Starfall.apk
+        working-directory: starfall/android
+        run: |
+          gradle assembleRelease -PbuildNum=${{ github.run_number }} --no-daemon -q
+          cp app/build/outputs/apk/release/app-release.apk ../Starfall.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starfall-android
+          path: starfall/Starfall.apk
+
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: starfall-*
+          merge-multiple: true
+      - name: Publish release starfall-build-${{ github.run_number }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "starfall-build-${{ github.run_number }}" Starfall.exe Starfall.apk \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
+            --title "Starfall build ${{ github.run_number }}" \
+            --notes "Windows: download Starfall.exe and run it. Android: download Starfall.apk on your phone and open it to install."
