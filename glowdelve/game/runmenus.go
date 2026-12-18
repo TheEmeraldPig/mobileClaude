@@ -75,8 +75,11 @@ func classMenu() {
 				pc = colInk
 			}
 			wrapText(c.perk, tx, y+38, tw, 12, pc, text.AlignStart)
-			// the kit, as small icons along the bottom
+			// the kit, as small icons along the bottom (when the card has room)
 			for k, it := range c.kit {
+				if ch < 110 {
+					break
+				}
 				IconAt(items[it.id].img, tx+float64(k)*24, y+ch-28, 18)
 			}
 		} else {
@@ -203,7 +206,7 @@ func runHUD() string {
 	frac := float64(run.XP) / float64(need)
 	lvl := run.Lvl + 1
 	ops = append(ops, func(dst *ebiten.Image) {
-		x, y, w := 14.0, 36.0, 112.0
+		x, y, w := 14.0, 36.0, 90.0
 		fill(dst, x, y, w, 7, colO)
 		fill(dst, x+1, y+1, (w-2)*frac, 5, colT)
 		drawText(dst, fmt.Sprintf("Lv %d", lvl), x+w+8, y+4, textOpt{size: 11, col: colT, shadow: true})
