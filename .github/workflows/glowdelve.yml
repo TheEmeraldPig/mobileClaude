@@ -1,0 +1,146 @@
+name: Build Glowdelve
+
+# Builds Glowdelve.exe and Glowdelve.apk on every push that changes the game, then publishes
+# them as a GitHub release named glowdelve-build-<number>. These releases are never marked
+# "latest": Mote's updaters install whatever "latest" is, and Glowdelve's own updaters look
+# for the newest glowdelve-build-N instead.
+on:
+  push:
+    paths:
+      - 'glowdelve/**'
+      - '.github/workflows/glowdelve.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: glowdelve
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: glowdelve/go.sum
+      - name: Install libraries for tests
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libgl1-mesa-dev libxrandr-dev libxcursor-dev libxinerama-dev libxi-dev libxxf86vm-dev libasound2-dev xvfb
+      - name: Test (seeds and delve levels must always build the same)
+        run: xvfb-run -a go test ./game
+      - name: Build Glowdelve.exe
+        run: |
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
+            -ldflags "-s -w -H windowsgui -X github.com/TheEmeraldPig/mobileClaude/glowdelve/game.Version=${{ github.run_number }}" \
+            -o Glowdelve.exe ./cmd/glowdelve
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: glowdelve/Glowdelve.exe
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: glowdelve/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Use the Android SDK and NDK that come with the runner
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> $GITHUB_ENV
+      - name: Build the game library (.aar)
+        working-directory: glowdelve
+        run: |
+          mkdir -p android/app/libs
+          go install github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile@v2.8.8
+          ebitenmobile bind -target android -androidapi 23 -javapkg com.theemeraldpig.glowdelve \
+            -ldflags "-X github.com/TheEmeraldPig/mobileClaude/glowdelve/game.Version=${{ github.run_number }}" \
+            -o android/app/libs/glowdelve.aar ./mobile
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build Glowdelve.apk
+        working-directory: glowdelve/android
+        run: |
+          gradle assembleRelease -PmoteVersion=${{ github.run_number }} --no-daemon -q
+          cp app/build/outputs/apk/release/app-release.apk ../Glowdelve.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: glowdelve/Glowdelve.apk
+
+  # Starts Glowdelve.apk on an Android emulator and saves screenshots and the system log,
+  # so problems on phones can be seen without a phone. It does not block the release.
+  android-test:
+    needs: android
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run Glowdelve on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            adb install -r Glowdelve.apk
+            adb logcat -c
+            adb shell am start -n com.theemeraldpig.glowdelve/.MainActivity
+            sleep 40
+            adb exec-out screencap -p > shot-menu.png
+            # New delve (first button on a fresh install), then the gold button at the bottom right
+            adb shell input swipe 450 150 450 150 600
+            sleep 20
+            adb exec-out screencap -p > shot-classes.png
+            SIZE=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); A=${SIZE%x*}; B=${SIZE#*x}
+            if [ "$A" -gt "$B" ]; then WD=$A; HT=$B; else WD=$B; HT=$A; fi
+            adb shell input swipe $((WD*85/100)) $((HT*88/100)) $((WD*85/100)) $((HT*88/100)) 600
+            sleep 45
+            adb exec-out screencap -p > shot-game.png
+            adb logcat -d > logcat.txt
+            PID=$(adb shell pidof com.theemeraldpig.glowdelve || true); echo "Glowdelve pid: $PID"
+            if [ -n "$PID" ]; then grep " $PID " logcat.txt | tail -150; fi
+            grep -E "GoLog|Glowdelve|FATAL|DEBUG  :|libc  " logcat.txt | tail -100 || true
+            for f in shot-menu.png shot-classes.png shot-game.png; do echo "== $f"; python3 glowdelve/android/tools/shrink_png.py $f 192 || true; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-test
+          path: |
+            shot-*.png
+            logcat.txt
+
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish release glowdelve-build-${{ github.run_number }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "glowdelve-build-${{ github.run_number }}" Glowdelve.exe Glowdelve.apk \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
+            --title "Glowdelve build ${{ github.run_number }}" \
+            --notes "Windows: download Glowdelve.exe and run it. Android: download Glowdelve.apk on your phone and open it to install. Both update themselves to newer Glowdelve builds."
