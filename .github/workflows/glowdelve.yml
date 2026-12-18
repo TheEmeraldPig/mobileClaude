@@ -108,11 +108,12 @@ jobs:
             sleep 40
             adb exec-out screencap -p > shot-menu.png
             # New delve (first button on a fresh install), then the gold button at the bottom right
-            adb shell input swipe 450 150 450 150 600
-            sleep 20
-            adb exec-out screencap -p > shot-classes.png
             SIZE=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); A=${SIZE%x*}; B=${SIZE#*x}
             if [ "$A" -gt "$B" ]; then WD=$A; HT=$B; else WD=$B; HT=$A; fi
+            echo "screen ${WD}x${HT}"
+            adb shell input swipe $((WD*77/100)) $((HT*38/100)) $((WD*77/100)) $((HT*38/100)) 600
+            sleep 20
+            adb exec-out screencap -p > shot-classes.png
             adb shell input swipe $((WD*85/100)) $((HT*88/100)) $((WD*85/100)) $((HT*88/100)) 600
             sleep 45
             adb exec-out screencap -p > shot-game.png
