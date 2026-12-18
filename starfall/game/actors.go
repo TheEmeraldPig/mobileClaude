@@ -615,9 +615,7 @@ func (g *Game) updatePlayer(dt float64) {
 	g.useCd -= dt
 	g.swing -= dt
 	g.mana = math.Min(g.maxMana, g.mana+6*dt)
-	if g.lv.kind != lkCamp {
-		g.food = math.Max(0, g.food-dt*.5*g.hunger)
-	}
+	g.food = math.Max(0, g.food-dt*.5*g.hunger)
 	if g.food > 0 {
 		g.hp = math.Min(g.maxHP, g.hp+g.regen*dt)
 	} else if g.hp > 0 { // starving

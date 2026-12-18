@@ -29,7 +29,7 @@ var classes = []Class{
 
 func (c Class) unlocked(m *Meta) bool { return c.ok == nil || c.ok(m) }
 
-// Pets are bought at camp and follow you through runs.
+// Pets are bought from the title menu and follow you through runs.
 var pets = []struct {
 	Name, Desc, Sprite string
 	Cost               int
@@ -174,8 +174,8 @@ func (g *Game) drawMap(dst *ebiten.Image) {
 	if g.event < 0 {
 		return
 	}
-	px, py, pw := W/2-u*180, H/2-u*130, u*360
-	g.panel(dst, px, py, pw, u*272)
+	pw := u * 360
+	px, py := g.box(pw, u*272)
 	switch g.event {
 	case rShop:
 		g.text(dst, "Wandering merchant", W/2, py+u*20, u*18, gold, 1)
@@ -213,16 +213,13 @@ func (g *Game) drawMap(dst *ebiten.Image) {
 	}
 }
 
-// Camp: the clearing between runs, with the upgrade merchant, the pet keeper and the way out.
-func (g *Game) enterCamp() {
-	g.lv = genCamp()
+// toTitle ends whatever was going on and shows the title menu.
+func (g *Game) toTitle() {
 	g.ents, g.shots, g.drops, g.parts, g.outside = nil, nil, nil, nil, nil
-	g.pl = Body{X: 12, Y: g.lv.ground(12) - 2.1, W: .9, H: 2}
-	g.inv, g.hp, g.maxHP, g.food, g.levelUps = [16]Stack{}, 100, 100, 100, 0
-	g.spdMul, g.maxJumps, g.paused, g.bag = 1, g.meta.Up[3], false, false
-	g.petX, g.petY = 10, g.lv.ground(10)
+	g.st, g.picking, g.petMenu, g.paused, g.bag, g.levelUps = stTitle, false, false, false, false, 0
+	g.lv = genLevel(g.seed, 0)
 	g.buildSprites()
-	g.st, g.camX, g.banner, g.bannerT = stPlay, -1e9, "Camp", 2.5
+	g.camX, g.camY = 10, 24
 }
 
 // nearby returns the cave or station the player is standing at.
@@ -235,10 +232,6 @@ func (g *Game) nearby() (int, string) {
 		switch {
 		case nd.K == nCave:
 			return i, "F: Explore the cave"
-		case nd.K == nStation && nd.Ore == 0:
-			return i, "F: Upgrades"
-		case nd.K == nStation:
-			return i, "F: Pets"
 		}
 	}
 	return -1, ""
@@ -249,8 +242,7 @@ func (g *Game) interact() {
 	if i < 0 || !g.in.interact {
 		return
 	}
-	switch nd := g.lv.nodes[i]; {
-	case nd.K == nCave:
+	if g.lv.nodes[i].K == nCave {
 		l := g.lv
 		l.nodes = append(l.nodes[:i:i], l.nodes[i+1:]...)
 		g.outside = &saved{l, g.ents, g.drops, g.pl}
@@ -260,10 +252,6 @@ func (g *Game) interact() {
 		g.buildSprites()
 		g.populate()
 		g.camX, g.banner, g.bannerT = -1e9, "Hidden cave", 2.5
-	case nd.Ore == 0:
-		g.st = stShop
-	default:
-		g.petMenu = true
 	}
 }
 
@@ -282,9 +270,9 @@ func (g *Game) leaveCave() {
 }
 
 func (g *Game) drawPetMenu(dst *ebiten.Image) {
-	W, H, u := float64(g.W), float64(g.H), g.u()
-	px, py, pw := W/2-u*200, H*.14, u*400
-	g.panel(dst, px, py, pw, u*300)
+	W, u := float64(g.W), g.u()
+	pw := u * 400
+	px, py := g.box(pw, u*300)
 	g.text(dst, "Pet keeper", W/2, py+u*20, u*20, gold, 1)
 	g.text(dst, fmt.Sprintf("%d star shards", g.meta.Shards), W/2, py+u*40, u*12, gold, 1)
 	for i, p := range pets {
@@ -314,9 +302,9 @@ func (g *Game) drawPetMenu(dst *ebiten.Image) {
 }
 
 func (g *Game) drawClassPick(dst *ebiten.Image) {
-	W, H, u := float64(g.W), float64(g.H), g.u()
-	px, py, pw := W/2-u*290, H*.12, u*580
-	g.panel(dst, px, py, pw, H*.76)
+	W, u := float64(g.W), g.u()
+	pw := u * 580
+	px, py := g.box(pw, u*290)
 	g.text(dst, "Choose your class", W/2, py+u*20, u*18, gold, 1)
 	for i, c := range classes {
 		x, y := px+u*12+float64(i%4)*u*141, py+u*44+float64(i/4)*u*110
@@ -331,9 +319,8 @@ func (g *Game) drawClassPick(dst *ebiten.Image) {
 		}
 		g.textWrap(dst, desc, x+u*66, y+u*54, u*10, u*128, rgb(0xa8b8d8))
 	}
-	if g.button(dst, "Back", W/2-u*50, py+H*.76-u*40, u*100, u*28, true) {
+	if g.button(dst, "Back", W/2-u*50, py+u*250, u*100, u*30, true) {
 		g.picking = false
-		g.pl.X -= 3
 	}
 }
 

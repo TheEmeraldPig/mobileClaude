@@ -9,7 +9,7 @@ import (
 )
 
 // The living world: drifting pollen, spores, embers and dust, falling leaves, grass that sways and
-// bends as you walk through it, butterflies, and the camp's tents and fire.
+// bends as you walk through it, butterflies.
 
 func (g *Game) updateAmbient(dt float64) {
 	l := g.lv
@@ -24,14 +24,12 @@ func (g *Game) updateAmbient(dt float64) {
 			p.Col, p.VY = rgb(0xfff0a0), .25
 		case l.biome == 1:
 			p.Col, p.VY, p.Grav = rgb(0x90ffe0), -.5, 1
-		case l.biome == 2:
+		default:
 			p.Y, p.Col, p.VY, p.Grav = l.ground(x)-.2, rgb(0xff9040), -1.4, 1
-		default: // sparks from the camp fire
-			p.X, p.Y, p.Col, p.VY, p.Grav, p.Max = 26+rand.Float64()-.5, l.ground(26)-.6, rgb(0xffb050), -2.5, 1, 1.5
 		}
 		g.amb = append(g.amb, p)
 	}
-	if l.kind != lkCave && (l.biome == 0 || l.biome == 3) { // leaves fall from trees
+	if l.kind != lkCave && l.biome == 0 { // leaves fall from trees
 		for _, nd := range l.nodes {
 			if nd.K == nTree && math.Abs(nd.X-g.camX-vw/2) < vw/2 && rand.Float64() < dt*.25 {
 				c := []color.RGBA{rgb(0x4ea64a), rgb(0x8ac040), rgb(0xd8a040)}[rand.Intn(3)]
@@ -106,51 +104,6 @@ func (g *Game) drawLiving(dst *ebiten.Image) {
 			blit(dst, spr([]string{"fly1", "fly2"}[int(g.time*10+float64(i))%2], c), g.sx(x), g.sy(y), 1, false, 1)
 		}
 	}
-}
-
-var npcLook = []map[byte]color.RGBA{
-	{'t': rgb(0x7a4aa8), 'T': rgb(0x56347a), 'r': rgb(0xf2c84a), 'R': rgb(0xb08a2a), 'h': rgb(0x8a8a90), 'H': rgb(0xb0b0b8)},
-	{'t': rgb(0x8a6a3a), 'T': rgb(0x644a28), 'r': rgb(0x4aa84a), 'R': rgb(0x2e7a34), 'h': rgb(0x2a2228), 'H': rgb(0x46383e)},
-}
-
-// drawCamp draws a station (a tent with its keeper) or the camp fire.
-func (g *Game) drawCamp(dst *ebiten.Image, nd *Node) {
-	x, y := g.sx(nd.X), g.sy(nd.Y)
-	if nd.K == nFire {
-		blit(dst, spr([]string{"fire1", "fire2"}[int(g.time*8)%2], color.RGBA{}), x, y+1, 1, false, 1)
-		return
-	}
-	blit(dst, g.tents[nd.Ore], x, y+1, 1, false, 1)
-	look := npcLook[nd.Ore]
-	f := g.pl.X < nd.X
-	blit(dst, spr("hstand", color.RGBA{}, look), x+20, y, 1, f, 1)
-	blit(dst, spr("htop", color.RGBA{}, look), x+20, y-10+float64(int(g.time*1.5)%2), 1, f, 1)
-}
-
-// makeTent draws a striped tent.
-func makeTent(c color.RGBA) *ebiten.Image {
-	const w, h = 46, 32
-	cv := newCanvas(w, h)
-	for y := 0; y < h; y++ {
-		hw := float64(y)*.7 + 1
-		for x := 0; x < w; x++ {
-			d := float64(x) - w/2
-			if math.Abs(d) > hw {
-				continue
-			}
-			k := []float64{1, .78}[int(math.Floor((d+40)/4))%2]
-			switch {
-			case math.Abs(d) > hw-1 || y == h-1:
-				k = .3
-			case math.Abs(d) < float64(y-14)*.45: // the doorway
-				k = .18
-			case d > hw*.5:
-				k *= .85
-			}
-			cv.SetRGBA(x, y, shade(c, k))
-		}
-	}
-	return cv.img()
 }
 
 // makeWall draws a cave's back wall, tiling every 128 pixels.

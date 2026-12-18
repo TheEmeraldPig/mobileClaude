@@ -123,7 +123,6 @@ type Game struct {
 	petMenu                     bool
 	amb                         []Part // drifting pollen, spores, embers and leaves
 	wall, mouth                 *ebiten.Image
-	tents                       [2]*ebiten.Image
 	hills, trees, clouds        [3]*ebiten.Image
 	rocks                       [2]*ebiten.Image
 	ores                        [nItems]*ebiten.Image
@@ -412,7 +411,7 @@ func (g *Game) Update() error {
 		if !g.bag && g.mix != [3]int{} {
 			g.clearMix()
 		}
-		if g.bag || g.paused || g.picking || g.petMenu || g.levelUps > 0 || g.endT > 0 && g.endT < .1 {
+		if g.bag || g.paused || g.levelUps > 0 || g.endT > 0 && g.endT < .1 {
 			break
 		}
 		if g.deadT > 0 || g.endT > 0 {
@@ -444,8 +443,6 @@ func (g *Game) Update() error {
 			switch g.lv.kind {
 			case lkCave:
 				g.leaveCave()
-			case lkCamp:
-				g.picking = true
 			default:
 				g.st = stMap
 			}
@@ -507,6 +504,13 @@ var (
 	edgeCol  = rgb(0x8fb8ff)
 	gold     = rgb(0xffd870)
 )
+
+// box draws a w by h panel in the middle of the screen and returns its corner.
+func (g *Game) box(w, h float64) (float64, float64) {
+	x, y := (float64(g.W)-w)/2, (float64(g.H)-h)/2
+	g.panel(g.ui, x, y, w, h)
+	return x, y
+}
 
 func (g *Game) panel(dst *ebiten.Image, x, y, w, h float64) {
 	u := g.u()
@@ -587,39 +591,50 @@ func (g *Game) drawUI(dst *ebiten.Image) {
 	switch g.st {
 	case stTitle:
 		rrect(dst, -10, -10, W+20, H+20, 0, alpha(color.RGBA{8, 10, 30, 255}, .35))
-		g.text(dst, "STARFALL", W/2, H*.26, u*64, rgb(0xfff2c0), 1)
-		g.text(dst, "a frontier roguelite", W/2, H*.26+u*46, u*18, rgb(0xc8d8ff), 1)
-		bw, bh := u*200, u*44
-		if g.button(dst, "Play", W/2-bw/2, H*.55, bw, bh, true) {
-			g.enterCamp()
+		if g.picking || g.petMenu {
+			if g.picking {
+				g.drawClassPick(dst)
+			} else {
+				g.drawPetMenu(dst)
+			}
+			break
+		}
+		g.text(dst, "STARFALL", W/2, H*.2, u*64, rgb(0xfff2c0), 1)
+		g.text(dst, "a frontier roguelite", W/2, H*.2+u*44, u*18, rgb(0xc8d8ff), 1)
+		bw, bh := u*180, u*38
+		for i, b := range []string{"Play", "Upgrades", "Pets"} {
+			if g.button(dst, b, W/2-bw/2, H*.44+float64(i)*u*48, bw, bh, true) {
+				g.picking, g.petMenu, g.st = i == 0, i == 2, []int{stTitle, stShop, stTitle}[i]
+			}
 		}
 		g.text(dst, fmt.Sprintf("%d star shards    Runs %d    Best %d/9    Wins %d", g.meta.Shards, g.meta.Runs, g.meta.Best, g.meta.Wins), W/2, H*.9, u*16, gold, 1)
 		if !g.touch {
 			g.text(dst, "A/D move   W/Space jump   Mouse use item   1-8 select   E bag & crafting   F interact", W/2, H*.96, u*12, rgb(0xb0c0e0), 1)
 		}
 	case stShop:
-		g.panel(dst, W*.2, H*.08, W*.6, H*.84)
-		g.text(dst, "Upgrades", W/2, H*.08+u*30, u*28, color.White, 1)
-		g.text(dst, fmt.Sprintf("%d star shards to spend", g.meta.Shards), W/2, H*.08+u*58, u*16, gold, 1)
-		rowH := math.Min(u*50, (H*.84-u*140)/5)
+		pw := u * 440
+		px, py := g.box(pw, u*340)
+		g.text(dst, "Upgrades", W/2, py+u*24, u*24, color.White, 1)
+		g.text(dst, fmt.Sprintf("%d star shards to spend", g.meta.Shards), W/2, py+u*48, u*14, gold, 1)
+		rowH := u * 46
 		for i, up := range upgrades {
-			y := H*.08 + u*78 + float64(i)*rowH
+			y := py + u*64 + float64(i)*rowH
 			lvl := g.meta.Up[i]
 			cost := up.Cost * (lvl + 1)
-			g.text(dst, fmt.Sprintf("%s  %d/%d", up.Name, lvl, up.Max), W*.24, y+rowH*.25, u*16, color.White, 0)
-			g.text(dst, up.Desc, W*.24, y+rowH*.6, u*12, rgb(0xa8b8d8), 0)
+			g.text(dst, fmt.Sprintf("%s  %d/%d", up.Name, lvl, up.Max), px+u*16, y+rowH*.25, u*15, color.White, 0)
+			g.text(dst, up.Desc, px+u*16, y+rowH*.62, u*11, rgb(0xa8b8d8), 0)
 			label := fmt.Sprintf("%d shards", cost)
 			if lvl >= up.Max {
 				label = "Max"
 			}
-			if g.button(dst, label, W*.8-u*110, y+rowH*.08, u*100, rowH*.8, lvl < up.Max && g.meta.Shards >= cost) {
+			if g.button(dst, label, px+pw-u*116, y+rowH*.08, u*100, rowH*.8, lvl < up.Max && g.meta.Shards >= cost) {
 				g.meta.Shards -= cost
 				g.meta.Up[i]++
 				g.Save()
 			}
 		}
-		if g.button(dst, "Back", W/2-u*70, H*.92-u*46, u*140, u*36, true) {
-			g.st = stPlay // back to camp
+		if g.button(dst, "Back", W/2-u*60, py+u*298, u*120, u*32, true) {
+			g.st = stTitle
 		}
 	case stLaunch:
 		g.drawLauncher(dst)
@@ -628,16 +643,16 @@ func (g *Game) drawUI(dst *ebiten.Image) {
 	case stMap:
 		g.drawMap(dst)
 	case stOver:
-		g.panel(dst, W/2-u*170, H*.2, u*340, H*.6)
+		_, py := g.box(u*340, u*210)
 		title := "Run over"
 		if g.won {
 			title = "The star is yours!"
 		}
-		g.text(dst, title, W/2, H*.2+u*36, u*30, color.White, 1)
-		g.text(dst, fmt.Sprintf("Reached %s %d-%d   Level %d", biomeNames[g.lv.biome], g.lv.biome+1, g.lv.idx%3+1, g.plv), W/2, H*.2+u*76, u*15, rgb(0xc8d8ff), 1)
-		g.text(dst, fmt.Sprintf("+%d star shards", g.shards), W/2, H*.2+u*104, u*20, gold, 1)
-		if g.button(dst, "Continue", W/2-u*90, H*.8-u*60, u*180, u*44, true) {
-			g.enterCamp()
+		g.text(dst, title, W/2, py+u*32, u*28, color.White, 1)
+		g.text(dst, fmt.Sprintf("Reached %s %d-%d   Level %d", biomeNames[g.lv.biome], g.lv.biome+1, g.lv.idx%3+1, g.plv), W/2, py+u*70, u*14, rgb(0xc8d8ff), 1)
+		g.text(dst, fmt.Sprintf("+%d star shards", g.shards), W/2, py+u*100, u*20, gold, 1)
+		if g.button(dst, "Continue", W/2-u*90, py+u*140, u*180, u*44, true) {
+			g.toTitle()
 		}
 	}
 }
@@ -653,19 +668,8 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 	if _, p := g.nearby(); p != "" {
 		g.text(dst, p, W/2, H-u*74, u*14, color.White, 1)
 	}
-	if g.bannerT > 0 && !g.picking && !g.petMenu {
+	if g.bannerT > 0 {
 		g.text(dst, g.banner, W/2, H*.32, u*26, alpha(rgb(0xffffff), math.Min(1, g.bannerT)), 1)
-	}
-	if g.lv.kind == lkCamp {
-		g.text(dst, fmt.Sprintf("%d star shards", g.meta.Shards), W-u*14, u*22, u*16, gold, 2)
-		g.text(dst, "Walk to the portal on the right to set out", W/2, H-u*40, u*12, rgb(0xc8d8ff), 1)
-		switch {
-		case g.picking:
-			g.drawClassPick(dst)
-		case g.petMenu:
-			g.drawPetMenu(dst)
-		}
-		return
 	}
 	bar(u*12, u*180, math.Max(0, g.hp), g.maxHP, rgb(0xff5a6a), fmt.Sprintf("%d/%d", int(math.Max(0, g.hp)), int(g.maxHP)))
 	bar(u*30, u*120, g.mana, g.maxMana, rgb(0x5aa8ff), "")
@@ -739,12 +743,12 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 	case g.bag:
 		g.drawBag(dst)
 	case g.paused:
-		g.panel(dst, W/2-u*120, H*.3, u*240, u*150)
-		g.text(dst, "Paused", W/2, H*.3+u*26, u*24, color.White, 1)
-		if g.button(dst, "Resume", W/2-u*90, H*.3+u*50, u*180, u*40, true) {
+		_, py := g.box(u*240, u*150)
+		g.text(dst, "Paused", W/2, py+u*26, u*24, color.White, 1)
+		if g.button(dst, "Resume", W/2-u*90, py+u*50, u*180, u*40, true) {
 			g.paused = false
 		}
-		if g.button(dst, "Give up run", W/2-u*90, H*.3+u*98, u*180, u*40, true) {
+		if g.button(dst, "Give up run", W/2-u*90, py+u*98, u*180, u*40, true) {
 			g.paused = false
 			g.endRun()
 		}
@@ -761,11 +765,11 @@ func (g *Game) findRole(r int) (ebiten.TouchID, bool) {
 }
 
 func (g *Game) drawLevelUp(dst *ebiten.Image) {
-	W, H, u := float64(g.W), float64(g.H), g.u()
-	g.panel(dst, W/2-u*190, H*.2, u*380, u*250)
-	g.text(dst, fmt.Sprintf("Level %d! Raise a stat", g.plv), W/2, H*.2+u*26, u*22, gold, 1)
+	W, u := float64(g.W), g.u()
+	_, py := g.box(u*380, u*250)
+	g.text(dst, fmt.Sprintf("Level %d! Raise a stat", g.plv), W/2, py+u*26, u*22, gold, 1)
 	for i, st := range stats {
-		y := H*.2 + u*52 + float64(i)*u*48
+		y := py + u*52 + float64(i)*u*48
 		if g.button(dst, fmt.Sprintf("%s %d", st.Name, g.stat[i]), W/2-u*170, y, u*160, u*40, true) {
 			g.stat[i]++
 			g.levelUps--

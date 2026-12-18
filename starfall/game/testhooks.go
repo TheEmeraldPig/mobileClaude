@@ -44,8 +44,10 @@ func (g *Game) runScript() {
 			g.pickNode(0)
 		case "act":
 			g.force = &Input{interact: true}
-		case "camp":
-			g.enterCamp()
+		case "petmenu":
+			g.petMenu = true
+		case "title":
+			g.toTitle()
 		case "pet":
 			g.meta.Pet = int(num(arg))
 		case "cave": // walk into the first hidden cave

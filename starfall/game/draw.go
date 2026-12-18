@@ -143,8 +143,6 @@ var biomes = []Biome{
 		rgb(0x8c5ad8), rgb(0x4c3a5e), rgb(0x5c5878)},
 	{rgb(0x4a2c60), rgb(0xf4a660), [3]color.RGBA{rgb(0xc88468), rgb(0x9c5842), rgb(0x66382c)}, rgb(0xffdcbc),
 		rgb(0xdcb878), rgb(0xc8965c), rgb(0xa8785a)},
-	{rgb(0x1c1e44), rgb(0x8a5a7a), [3]color.RGBA{rgb(0x4a4a78), rgb(0x34405e), rgb(0x22304a)}, rgb(0x8078a8), // camp at dusk
-		rgb(0x4a9a48), rgb(0x6a4834), rgb(0x6c7088)},
 }
 
 func nodeCol(nd *Node) color.RGBA {
@@ -160,7 +158,7 @@ func nodeCol(nd *Node) color.RGBA {
 // buildSprites makes the level's art once.
 func (g *Game) buildSprites() {
 	b := biomes[g.lv.biome]
-	art := g.lv.biome % 3 // the camp looks like the forest
+	art := g.lv.biome
 	for i := range g.hills {
 		g.hills[i] = makeHills(art, i, b.Hills[i])
 	}
@@ -169,7 +167,6 @@ func (g *Game) buildSprites() {
 		g.clouds[i] = makeCloud(i + 1)
 	}
 	g.wall, g.mouth = makeWall(b.Soil), makeMouth(b.Stone)
-	g.tents = [2]*ebiten.Image{makeTent(rgb(0xb04a4a)), makeTent(rgb(0x4a7ab0))}
 	for i := range g.rocks {
 		g.rocks[i] = makeRock(b.Stone, 0, i)
 	}
@@ -326,7 +323,7 @@ func (g *Game) drawSky(dst *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
 	op.GeoM.Scale(W, H/64)
 	dst.DrawImage(g.sky, op)
-	night := l.biome == 1 || l.biome == 3
+	night := l.biome == 1
 	if night {
 		r := rand.New(rand.NewSource(3))
 		for i := 0; i < 70; i++ {
@@ -448,8 +445,6 @@ func (g *Game) light(dst *ebiten.Image) {
 	glow(g.lit, g.sx(cx), g.sy(cy), ts*pr, rgb(0xffd8a8), .8)
 	for _, nd := range l.nodes {
 		switch {
-		case nd.K == nFire:
-			glow(g.lit, g.sx(nd.X), g.sy(nd.Y-.6), ts*(13+math.Sin(g.time*9)*.6), rgb(0xffa050), 1)
 		case nd.K == nOre && l.kind == lkCave:
 			glow(g.lit, g.sx(nd.X), g.sy(nd.Y-.5), ts*2.5, items[nd.Ore].Col, .5)
 		}
@@ -490,9 +485,6 @@ func (g *Game) drawNode(dst *ebiten.Image, nd *Node) {
 	ts := g.ts
 	x, y := g.sx(nd.X), g.sy(nd.Y)
 	switch nd.K {
-	case nStation, nFire:
-		g.drawCamp(dst, nd)
-		return
 	case nCave:
 		g.drawCave(dst, nd)
 		return

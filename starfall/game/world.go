@@ -16,16 +16,13 @@ const (
 	nRock
 	nOre
 	nChest
-	nCave    // a hidden cave mouth
-	nStation // a camp station; Ore is which one
-	nFire    // the camp fire
+	nCave // a hidden cave mouth
 )
 
 // Level kinds
 const (
 	lkOpen = iota
 	lkCave
-	lkCamp
 )
 
 type Node struct {
@@ -208,24 +205,6 @@ func genCave(seed, idx int) *Level {
 		l.nodes = append(l.nodes, nd)
 	}
 	l.exitX, l.portal = float64(l.W)-5, true
-	l.exitY = l.ground(l.exitX)
-	return l
-}
-
-// genCamp makes the camp between runs: a clearing with a fire, two stations and the way out.
-func genCamp() *Level {
-	l := &Level{W: 64, kind: lkCamp, biome: 3}
-	l.hs = make([]float64, l.W*res+2)
-	for i := range l.hs {
-		x := float64(i) / res
-		l.hs[i] = 30 + math.Sin(x*.12)*.6 + math.Max(0, 8-x)*.8
-	}
-	for _, x := range []float64{6, 11, 44, 52, 58} {
-		l.nodes = append(l.nodes, Node{X: x, Y: l.ground(x), K: nTree})
-	}
-	l.nodes = append(l.nodes, Node{X: 18, Y: l.ground(18), K: nStation, Ore: 0}, Node{X: 26, Y: l.ground(26), K: nFire},
-		Node{X: 34, Y: l.ground(34), K: nStation, Ore: 1})
-	l.exitX, l.portal = float64(l.W)-8, true
 	l.exitY = l.ground(l.exitX)
 	return l
 }
