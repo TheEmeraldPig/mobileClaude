@@ -178,7 +178,7 @@ func (g *Game) newRun(class int) {
 	g.hp, g.maxMana, g.mana = g.maxHP, 40, 40
 	g.dmgMul, g.spdMul, g.mineMul, g.regen = 1, 1, 1, .4
 	g.xp, g.plv, g.xpNext, g.levelUps = 0, 1, 18, 0
-	g.maxJumps, g.armor, g.sel, g.shards, g.hunger = 0, 0, 0, 0, 1
+	g.maxJumps, g.armor, g.sel, g.shards, g.hunger = 1, 0, 0, 0, 1
 	g.before = g.unlockedNames()
 	if g.meta.Pet > 0 && !pets[g.meta.Pet-1].ok(&g.meta) {
 		g.meta.Pet = 0
@@ -302,6 +302,14 @@ func (g *Game) readInput() {
 				g.bag = false
 			} else {
 				g.paused = !g.paused
+			}
+		}
+		if inpututil.IsKeyJustPressed(ebiten.KeyQ) {
+			if !g.bag {
+				g.throwOut(g.sel, 1)
+			} else if g.swapSel >= 0 {
+				g.throwOut(g.swapSel, 99)
+				g.swapSel = -1
 			}
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyM) {
@@ -817,6 +825,10 @@ func (g *Game) drawBag(dst *ebiten.Image) {
 	}
 	g.text(dst, "Click an item to craft with it.", px+u*16, py+u*34+4*s+u*8, u*11, rgb(0x8898c0), 0)
 	g.text(dst, "Right-click two slots to swap them.", px+u*16, py+u*34+4*s+u*22, u*11, rgb(0x8898c0), 0)
+	if g.swapSel >= 0 && g.button(dst, "Drop", px+u*16+4*s-u*70, py+u*34+4*s+u*32, u*70, u*24, true) {
+		g.throwOut(g.swapSel, 99)
+		g.swapSel = -1
+	}
 	if g.armor != 0 {
 		g.text(dst, "Armor: "+items[g.armor].Name, px+u*16, py+u*34+4*s+u*40, u*12, color.White, 0)
 	}
@@ -845,7 +857,7 @@ func (g *Game) drawBag(dst *ebiten.Image) {
 		g.craft()
 	}
 	g.text(dst, g.msg, cx, py+u*34+s+u*12, u*12, rgb(0xffe0a0), 0)
-	// recipe book: only recipes you have made
+	// recipe book: recipes you have made, and hints for the rest
 	n = 0
 	for _, r := range recipes {
 		if g.meta.Known[r.Out.ID] {
@@ -854,9 +866,7 @@ func (g *Game) drawBag(dst *ebiten.Image) {
 	}
 	ry := py + u*34 + s + u*32
 	g.text(dst, fmt.Sprintf("Recipe book %d/%d", n, len(recipes)), cx, ry, u*14, rgb(0xc8d8ff), 0)
-	if n == 0 {
-		g.text(dst, "Try putting things you gather together.", cx, ry+u*22, u*11, rgb(0x8898c0), 0)
-	}
+	n = len(recipes)
 	rh, rw, i := u*22, u*170, -1
 	per := max(2, 2*int((py+ph-u*56-ry-u*14)/rh)) // recipes on a page
 	pages := (n + per - 1) / per
@@ -871,18 +881,25 @@ func (g *Game) drawBag(dst *ebiten.Image) {
 		}
 	}
 	for _, r := range recipes {
-		if !g.meta.Known[r.Out.ID] {
-			continue
-		}
 		if i++; i/per != g.bookPage {
 			continue
 		}
 		x, y := cx+float64(i%2)*(rw+u*8), ry+u*14+float64(i%per/2)*rh
 		rrect(dst, x, y+u*1, rw, rh-u*2, u*4, color.RGBA{30, 34, 64, 230})
-		for j, id := range r.In {
-			g.drawIcon(dst, id, x+u*12+float64(j)*u*22, y+rh/2, u*18, 0)
+		known := g.meta.Known[r.Out.ID]
+		for j, id := range r.In { // unknown recipes show only their first item
+			if known || j == 0 {
+				g.drawIcon(dst, id, x+u*12+float64(j)*u*22, y+rh/2, u*18, 0)
+			} else {
+				g.text(dst, "?", x+u*12+float64(j)*u*22, y+rh/2, u*12, rgb(0x8898c0), 1)
+			}
 		}
 		g.text(dst, "=", x+u*76, y+rh/2, u*12, color.White, 1)
+		if !known {
+			g.text(dst, "?", x+u*96, y+rh/2, u*12, rgb(0x8898c0), 1)
+			g.text(dst, map[int]string{2: "Uses 2 items", 3: "Uses 3 items"}[len(r.In)], x+u*108, y+rh/2, u*9, rgb(0x8898c0), 0)
+			continue
+		}
 		g.drawIcon(dst, r.Out.ID, x+u*96, y+rh/2, u*18, 0)
 		g.text(dst, items[r.Out.ID].Name, x+u*108, y+rh/2, u*9, rgb(0xc8d8ff), 0)
 		if g.tapped(x, y, rw, rh) { // fill the slots from the bag

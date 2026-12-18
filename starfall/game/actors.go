@@ -302,7 +302,9 @@ type Shot struct {
 
 type Drop struct {
 	Body
-	ID, N int
+	ID, N  int
+	Wait   float64 // can't be picked up until this runs out
+	Thrown bool    // dropped by the player: not pulled in, only picked up by walking onto it
 }
 
 type Part struct {
@@ -395,7 +397,22 @@ func (g *Game) explode(x, y, r, dmg float64) {
 }
 
 func (g *Game) dropItem(x, y float64, id, n int) {
-	g.drops = append(g.drops, Drop{Body{X: x, Y: y, W: .4, H: .4, VX: rand.Float64()*3 - 1.5, VY: -4}, id, n})
+	g.drops = append(g.drops, Drop{Body{X: x, Y: y, W: .4, H: .4, VX: rand.Float64()*3 - 1.5, VY: -4}, id, n, 0, false})
+}
+
+// throwOut drops n of bag slot i in front of the player.
+func (g *Game) throwOut(i, n int) {
+	s := &g.inv[i]
+	if s.ID == 0 {
+		return
+	}
+	n = min(n, s.N)
+	cx, cy := center(&g.pl)
+	g.drops = append(g.drops, Drop{Body{X: cx, Y: cy - .5, W: .4, H: .4, VX: g.face * 7, VY: -6}, s.ID, n, 1, true})
+	if s.N -= n; s.N == 0 {
+		s.ID = 0
+	}
+	g.sound("swing")
 }
 
 func (g *Game) killEnt(e *Ent) {
@@ -592,7 +609,8 @@ func (g *Game) updateDrops(dt float64) {
 	for i := 0; i < len(g.drops); i++ {
 		d := &g.drops[i]
 		cx, cy := center(&d.Body)
-		if dist := math.Hypot(px-cx, py-cy); dist < g.magnet() {
+		if d.Wait -= dt; d.Wait > 0 {
+		} else if dist := math.Hypot(px-cx, py-cy); dist < g.magnet() && (!d.Thrown || dist < 1.3) {
 			// glide straight in, faster as it nears: no orbiting
 			step := math.Min(dist, (6+(g.magnet()-dist)*5)*dt)
 			d.X += (px - cx) / dist * step

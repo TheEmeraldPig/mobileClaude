@@ -164,6 +164,7 @@ func (g *Game) drawMap(dst *ebiten.Image) {
 	W, H, u := float64(g.W), float64(g.H), g.u()
 	g.panel(dst, W*.04, H*.06, W*.92, H*.88)
 	g.text(dst, "Choose your path", W/2, H*.06+u*22, u*22, gold, 1)
+	g.text(dst, "Tip: "+tips[(g.meta.Runs*5+len(g.path))%len(tips)], W/2, H*.94-u*16, u*11, rgb(0xa8b8d8), 1)
 	g.text(dst, fmt.Sprintf("Health %d/%d    Food %d    %d shards", int(g.hp), int(g.maxHP), int(g.food), g.shards), W/2, H*.06+u*44, u*12, rgb(0xc8d8ff), 1)
 	colX := func(c int) float64 { return W*.1 + float64(c)*W*.8/8 }
 	nodeY := func(c, j int) float64 { return H*.5 + (float64(j)-float64(len(g.route[c])-1)/2)*u*64 }
@@ -453,4 +454,19 @@ func b2i(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+var tips = []string{
+	"Hit trees and rocks with bare hands to gather wood and stone.",
+	"Two wood make a Wood Sword. Wood, wood and stone make a Wood Pick.",
+	"The recipe book shows the first item of every recipe you haven't found.",
+	"Picks: wood + 2 of a metal. Swords: fiber + 2 of a metal.",
+	"Three of the same metal make armor.",
+	"Meat and wood make a Roast. Fiber, gel and berries make a Salve.",
+	"Gel and two stone make bombs.",
+	"Press Q to drop the held item. In the bag, right-click a slot, then Drop.",
+	"Everyone can jump again in mid-air.",
+	"Better ore needs a better pick.",
+	"Look for hidden caves and press F to go in.",
+	"Rest stops heal you and fill your food.",
 }

@@ -40,7 +40,9 @@ A run-based action platformer in the style of Magicite, written from scratch in 
 - **Survival and crafting:** keep the food bar up with berries, meat and roasts. Crafting works by
   experiment: click bag items into the three crafting slots and press Craft. A recipe goes in the
   recipe book the first time you make it and stays there (the book has pages). Wood Sword, Wood Pick,
-  Roast and Bandage are in the book from the start. Right-click two bag slots to swap them.
+  Roast and Bandage are in the book from the start. Recipes not found yet show as hints: their
+  first item and how many items they use. The map screen also shows a tip at each stop.
+  Right-click two bag slots to swap them.
 
   | Makes | From |
   |---|---|
@@ -97,10 +99,11 @@ which makes false virus alerts less likely. Code: `game/launcher.go`; the build 
 | | PC | Touchscreen |
 |---|---|---|
 | Move | A / D | Left joystick |
-| Jump (and air jump) | W / Space | Jump button, or push the joystick up |
+| Jump (everyone has a double jump) | W / Space | Jump button, or push the joystick up |
 | Use the selected item | Click (aims at the cursor) | Touch and hold the world |
 | Select item | 1-8, scroll wheel | Tap the hotbar |
 | Bag and crafting | E / Tab | Bag |
+| Drop the held item | Q (in the bag: right-click a slot, then Drop or Q) | Bag: select a slot, then Drop |
 | Talk, enter a cave | F / Enter | |
 | Pause | Esc | II |
 | Sound on/off | M (or in the pause menu) | Pause menu |
