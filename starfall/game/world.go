@@ -16,6 +16,16 @@ const (
 	nRock
 	nOre
 	nChest
+	nCave    // a hidden cave mouth
+	nStation // a camp station; Ore is which one
+	nFire    // the camp fire
+)
+
+// Level kinds
+const (
+	lkOpen = iota
+	lkCave
+	lkCamp
 )
 
 type Node struct {
@@ -29,8 +39,8 @@ type Ledge struct{ X0, X1, Y float64 }
 var biomeNames = []string{"Verdant Reach", "Glowcap Hollow", "Ember Dunes"}
 
 type Level struct {
-	W            int
-	hs           []float64 // ground height (y grows downward) every 1/res units
+	W, kind      int
+	hs, ceil     []float64 // ground (y grows downward) and, in caves, ceiling height every 1/res units
 	ledges       []Ledge
 	nodes        []Node
 	biome, idx   int
@@ -44,6 +54,16 @@ func (l *Level) ground(x float64) float64 {
 	f := math.Max(0, math.Min(float64(len(l.hs)-2), x*res))
 	i := int(f)
 	return l.hs[i] + (l.hs[i+1]-l.hs[i])*(f-float64(i))
+}
+
+// top is the cave ceiling's height at x (far above if there is none).
+func (l *Level) top(x float64) float64 {
+	if l.ceil == nil {
+		return -1e9
+	}
+	f := math.Max(0, math.Min(float64(len(l.ceil)-2), x*res))
+	i := int(f)
+	return l.ceil[i] + (l.ceil[i+1]-l.ceil[i])*(f-float64(i))
 }
 
 // Deterministic value noise.
@@ -96,15 +116,7 @@ func genLevel(seed, idx int) *Level {
 		}
 		l.hs[i] = h
 	}
-	// no cliff taller than a jump: at most 2.2 units of rise per unit of distance
-	for pass := 0; pass < 2; pass++ {
-		for i := 1; i < n; i++ {
-			l.hs[i] = math.Max(l.hs[i], l.hs[i-1]-2.2/res)
-		}
-		for i := n - 2; i >= 0; i-- {
-			l.hs[i] = math.Max(l.hs[i], l.hs[i+1]-2.2/res)
-		}
-	}
+	l.clampSlopes()
 	// floating ledges
 	for x := 16.0; x < float64(l.W)-14; x += 9 + r.Float64()*14 {
 		w := 4 + r.Float64()*5
@@ -142,10 +154,79 @@ func genLevel(seed, idx int) *Level {
 			nd.Max = nd.HP
 			l.nodes = append(l.nodes, nd)
 		}
+		for i := 0; i < 1+r.Intn(2); i++ { // hidden caves, on flat ground
+			for t := 0; t < 20; t++ {
+				x := 30 + r.Float64()*float64(l.W-50)
+				if math.Abs(l.ground(x-1)-l.ground(x+1)) < .6 {
+					l.nodes = append(l.nodes, Node{X: x, Y: l.ground(x), K: nCave})
+					break
+				}
+			}
+		}
 	}
 	l.exitX = float64(l.W) - 7
 	l.exitY = l.ground(l.exitX)
 	l.portal = !l.boss
+	return l
+}
+
+// clampSlopes keeps every cliff jumpable: at most 2.2 units of rise per unit of distance.
+func (l *Level) clampSlopes() {
+	n := len(l.hs)
+	for pass := 0; pass < 2; pass++ {
+		for i := 1; i < n; i++ {
+			l.hs[i] = math.Max(l.hs[i], l.hs[i-1]-2.2/res)
+		}
+		for i := n - 2; i >= 0; i-- {
+			l.hs[i] = math.Max(l.hs[i], l.hs[i+1]-2.2/res)
+		}
+	}
+}
+
+// genCave makes a hidden cave below level idx: a winding tunnel with ore, chests and a way out.
+func genCave(seed, idx int) *Level {
+	r := rand.New(rand.NewSource(int64(seed*31 + idx)))
+	s := seed*17 + idx
+	l := &Level{W: 70, kind: lkCave, biome: idx / 3, idx: idx}
+	n := l.W*res + 2
+	l.hs, l.ceil = make([]float64, n), make([]float64, n)
+	for i := range l.hs {
+		x := float64(i) / res
+		l.hs[i] = 34 + (fbm(x*.05, 1, s)-.5)*14
+		l.ceil[i] = l.hs[i] - 6 - fbm(x*.08, 4, s)*5
+	}
+	l.clampSlopes()
+	for i := range l.ceil {
+		l.ceil[i] = math.Min(l.ceil[i], l.hs[i]-5.5)
+	}
+	ores := oreByBiome[l.biome]
+	for x := 10.0; x < float64(l.W)-8; x += 3 + r.Float64()*5 {
+		nd := Node{X: x, Y: l.ground(x), K: nOre, Ore: ores[r.Intn(2)], HP: 7, Max: 7}
+		if r.Intn(4) == 0 {
+			nd.K, nd.Ore = nChest, 0
+		}
+		l.nodes = append(l.nodes, nd)
+	}
+	l.exitX, l.portal = float64(l.W)-5, true
+	l.exitY = l.ground(l.exitX)
+	return l
+}
+
+// genCamp makes the camp between runs: a clearing with a fire, two stations and the way out.
+func genCamp() *Level {
+	l := &Level{W: 64, kind: lkCamp, biome: 3}
+	l.hs = make([]float64, l.W*res+2)
+	for i := range l.hs {
+		x := float64(i) / res
+		l.hs[i] = 30 + math.Sin(x*.12)*.6 + math.Max(0, 8-x)*.8
+	}
+	for _, x := range []float64{6, 11, 44, 52, 58} {
+		l.nodes = append(l.nodes, Node{X: x, Y: l.ground(x), K: nTree})
+	}
+	l.nodes = append(l.nodes, Node{X: 18, Y: l.ground(18), K: nStation, Ore: 0}, Node{X: 26, Y: l.ground(26), K: nFire},
+		Node{X: 34, Y: l.ground(34), K: nStation, Ore: 1})
+	l.exitX, l.portal = float64(l.W)-8, true
+	l.exitY = l.ground(l.exitX)
 	return l
 }
 
@@ -179,6 +260,9 @@ func (l *Level) move(b *Body, dt float64) {
 		if cx > le.X0 && cx < le.X1 && b.VY >= 0 && feet <= le.Y+.05 && b.Y+b.H >= le.Y {
 			b.Y, b.VY, b.Ground = le.Y-b.H, 0, true
 		}
+	}
+	if c := l.top(cx); b.Y < c {
+		b.Y, b.VY = c, math.Max(b.VY, 0)
 	}
 	b.Y = math.Max(-30, b.Y)
 }

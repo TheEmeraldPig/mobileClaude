@@ -43,9 +43,9 @@ var sheet = func() map[string][]string {
 
 var spriteCache = map[string]*ebiten.Image{}
 
-// spr returns a sprite with its a/c/d/x letters taken from colour c.
-func spr(name string, c color.RGBA) *ebiten.Image {
-	key := fmt.Sprint(name, c)
+// spr returns a sprite with its a/c/d/x letters taken from colour c; swap recolours other letters.
+func spr(name string, c color.RGBA, swap ...map[byte]color.RGBA) *ebiten.Image {
+	key := fmt.Sprint(name, c, swap)
 	if im := spriteCache[key]; im != nil {
 		return im
 	}
@@ -60,6 +60,8 @@ func spr(name string, c color.RGBA) *ebiten.Image {
 		for x := 0; x < len(r); x++ {
 			if col, ok := tint[r[x]]; ok {
 				im.SetRGBA(x, y, col)
+			} else if col, ok := lookup(swap, r[x]); ok {
+				im.SetRGBA(x, y, col)
 			} else if col, ok := palette[r[x]]; ok {
 				im.SetRGBA(x, y, col)
 			}
@@ -67,6 +69,15 @@ func spr(name string, c color.RGBA) *ebiten.Image {
 	}
 	spriteCache[key] = ebiten.NewImageFromImage(im)
 	return spriteCache[key]
+}
+
+func lookup(ms []map[byte]color.RGBA, k byte) (color.RGBA, bool) {
+	for _, m := range ms {
+		if c, ok := m[k]; ok {
+			return c, true
+		}
+	}
+	return color.RGBA{}, false
 }
 
 // blit draws a sprite with its bottom centre at (x, y), scaled by a whole number, mirrored if flip.
@@ -324,6 +335,9 @@ func (g *Game) bakeGround() {
 	for _, le := range l.ledges {
 		top = math.Min(top, le.Y)
 	}
+	for _, v := range l.ceil {
+		top = math.Min(top, v-4)
+	}
 	top = math.Floor(top - 2)
 	bot += 14
 	pw, ph := l.W*artPx, int((bot-top)*artPx)
@@ -339,8 +353,16 @@ func (g *Game) bakeGround() {
 			}
 			return shade(b.Stone, k*.85)
 		}
+		if d > 24 && hash(x, y, 23) > .9988 { // a buried gem
+			return items[oreByBiome[l.biome%3][1]].Col
+		}
 		c := b.Soil
-		if d > 40 && noise(fx/40, fy/6, 14) > .62 { // darker layers deeper down
+		switch {
+		case d < 14 && noise(fx/6, fy/5, 21) > .64 && l.biome != 2: // moss
+			c = shade(b.Grass, .62)
+		case noise(fx/50, fy/9, 22)+(noise(fx/6, fy/6, 24)-.5)*.3 > .74: // a band of clay or sand
+			c = []color.RGBA{rgb(0xa0583a), rgb(0x6a4a7a), rgb(0xe8c890), rgb(0xa0583a)}[l.biome]
+		case d > 40 && noise(fx/40, fy/6, 14) > .62: // darker layers deeper down
 			c = shade(b.Soil, .8)
 		}
 		return shade(c, []float64{.84, .93, 1, 1.06}[min(3, int((noise(fx/5, fy/5, 11)+(hash(x, y, 12)-.5)*.2)*4))])
@@ -362,7 +384,7 @@ func (g *Game) bakeGround() {
 		x := (float64(X) + .5) / artPx
 		s := l.ground(x)*artPx - top*artPx
 		i := min(len(l.hs)-2, max(1, int(x*res)))
-		steep := math.Abs(l.hs[i+1]-l.hs[i-1])*res/2 > 1.1
+		steep := math.Abs(l.hs[i+1]-l.hs[i-1])*res/2 > 1.1 || l.ceil != nil // caves have bare rock floors
 		gd := 3 + float64(int(hash(X, 0, 7)*3))
 		blade := 0.0
 		if steep {
@@ -383,6 +405,25 @@ func (g *Game) bakeGround() {
 				cv.SetRGBA(X, Y, grass(d, gd, steep))
 			default:
 				cv.SetRGBA(X, Y, soil(X, Y, d))
+			}
+		}
+	}
+	for X := 0; X < pw; X++ {
+		x := (float64(X) + .5) / artPx
+		if c := l.top(x); l.ceil != nil { // cave ceiling, with drips of rock hanging down
+			edge := (c-top)*artPx + math.Floor(hash(X, 11, 2)*hash(X/2, 12, 2)*6)
+			for Y := 0; Y < int(edge) && Y < ph; Y++ {
+				col := soil(X, Y, 50)
+				if float64(Y) >= edge-2 {
+					col = shade(b.Stone, .6)
+				}
+				cv.SetRGBA(X, Y, col)
+			}
+		}
+		if hash(X, 10, 5) > .97 && l.biome != 2 { // roots reaching down from the surface
+			y0 := int((l.ground(x)-top)*artPx) + 4
+			for k := 0; k < 6+int(hash(X, 13, 5)*14); k++ {
+				cv.SetRGBA(X+int(math.Round(math.Sin(float64(k)*.4+float64(X))*1.2)), y0+k, rgb(0x5a3a26))
 			}
 		}
 	}

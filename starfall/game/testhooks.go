@@ -34,7 +34,29 @@ func (g *Game) runScript() {
 		case "addmix":
 			g.addMix(int(num(arg)))
 		case "level":
-			g.loadLevel(int(num(arg)))
+			g.petMenu = false
+			g.loadLevel(int(num(arg)), 0)
+			g.st = stPlay
+		case "node":
+			g.pickNode(int(num(arg)))
+		case "ev": // show a map event panel
+			g.st, g.event = stMap, int(num(arg))
+		case "act":
+			g.force = &Input{interact: true}
+		case "camp":
+			g.enterCamp()
+		case "pet":
+			g.meta.Pet = int(num(arg))
+		case "cave": // walk into the first hidden cave
+			for _, nd := range g.lv.nodes {
+				if nd.K == nCave {
+					g.pl.X, g.pl.Y = nd.X-.45, nd.Y-2
+					g.force = &Input{interact: true}
+					break
+				}
+			}
+		case "goto": // goto=X: stand at x
+			g.pl.X, g.pl.Y = num(arg), g.lv.ground(num(arg))-2
 		case "x":
 			g.pl.X = num(arg)
 			g.pl.Y = g.lv.ground(num(arg)) - 2

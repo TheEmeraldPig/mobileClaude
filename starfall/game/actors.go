@@ -206,6 +206,9 @@ func (g *Game) craft() {
 	if !g.give(r.Out.ID, r.Out.N) {
 		g.dropItem(g.pl.X, g.pl.Y, r.Out.ID, r.Out.N)
 	}
+	if r.Out.ID == itRoast {
+		g.meta.Cooked++
+	}
 	g.msg = "Made " + items[r.Out.ID].Name + "!"
 	if !g.meta.Known[r.Out.ID] {
 		g.meta.Known[r.Out.ID] = true
@@ -365,6 +368,7 @@ func (g *Game) killEnt(e *Ent) {
 	cx, cy := center(&e.Body)
 	g.burst(cx, cy, 24, kd.Col, 8)
 	g.xp += kd.XP
+	g.meta.Kills++
 	sh := int(float64(kd.Shards) * (1 + .25*float64(g.meta.Up[4])))
 	g.dropItem(cx, cy, -1, sh)
 	if kd.Drop != 0 {
@@ -548,7 +552,7 @@ func (g *Game) updateDrops(dt float64) {
 	for i := 0; i < len(g.drops); i++ {
 		d := &g.drops[i]
 		cx, cy := center(&d.Body)
-		if dist := math.Hypot(px-cx, py-cy); dist < 3.5 {
+		if dist := math.Hypot(px-cx, py-cy); dist < g.magnet() {
 			d.VX += (px - cx) / dist * 60 * dt
 			d.VY += (py - cy) / dist * 60 * dt
 			d.X += d.VX * dt
@@ -601,12 +605,20 @@ func (g *Game) updatePlayer(dt float64) {
 	l.move(p, dt)
 	if wasAir && p.Ground {
 		g.squash = .2
+		g.dust(6)
+	}
+	if g.stepT -= dt; p.Ground && math.Abs(p.VX) > 2 && g.stepT < 0 {
+		g.stepT = .22
+		g.dust(2)
 	}
 	g.inv0 -= dt
 	g.useCd -= dt
 	g.swing -= dt
 	g.mana = math.Min(g.maxMana, g.mana+6*dt)
-	if g.food = math.Max(0, g.food-dt*.5); g.food > 0 {
+	if g.lv.kind != lkCamp {
+		g.food = math.Max(0, g.food-dt*.5*g.hunger)
+	}
+	if g.food > 0 {
 		g.hp = math.Min(g.maxHP, g.hp+g.regen*dt)
 	} else if g.hp > 0 { // starving
 		g.hp -= 2 * dt
@@ -643,7 +655,7 @@ func (g *Game) updatePlayer(dt float64) {
 			if nd.K == nTree {
 				top = nd.Y - 6
 			}
-			if nd.K == nChest || math.Abs(in.ax-nd.X) > 1 || in.ay < top || in.ay > nd.Y+.3 || math.Abs(nd.X-cx) > reach || g.useCd > 0 {
+			if nd.K >= nChest || math.Abs(in.ax-nd.X) > 1 || in.ay < top || in.ay > nd.Y+.3 || math.Abs(nd.X-cx) > reach || g.useCd > 0 {
 				continue
 			}
 			g.useCd = .3
@@ -668,6 +680,7 @@ func (g *Game) updatePlayer(dt float64) {
 					g.dropItem(nd.X, nd.Y-1, itStone, 1)
 				}
 				l.nodes = append(l.nodes[:i], l.nodes[i+1:]...)
+				g.meta.Mined++
 			}
 			return
 		}
@@ -742,5 +755,20 @@ func (g *Game) swingAt(t float64) {
 	if g.swing <= 0 {
 		g.swing, g.swingLen = t, t
 		g.swingDir = math.Atan2(g.in.ay-(g.pl.Y+g.pl.H/2), g.in.ax-(g.pl.X+g.pl.W/2))
+	}
+}
+
+func (g *Game) magnet() float64 {
+	if g.hasPet("Fox") {
+		return 9
+	}
+	return 3.5
+}
+
+// dust kicks up a puff at the player's feet.
+func (g *Game) dust(n int) {
+	c := biomes[g.lv.biome].Soil
+	for i := 0; i < n; i++ {
+		g.parts = append(g.parts, Part{g.pl.X + g.pl.W/2, g.pl.Y + g.pl.H - .1, (rand.Float64() - .5) * 3, -rand.Float64() * 2, 0, .35, .09, 4, shade(c, 1.2), ""})
 	}
 }

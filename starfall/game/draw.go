@@ -143,6 +143,8 @@ var biomes = []Biome{
 		rgb(0x8c5ad8), rgb(0x4c3a5e), rgb(0x5c5878)},
 	{rgb(0x4a2c60), rgb(0xf4a660), [3]color.RGBA{rgb(0xc88468), rgb(0x9c5842), rgb(0x66382c)}, rgb(0xffdcbc),
 		rgb(0xdcb878), rgb(0xc8965c), rgb(0xa8785a)},
+	{rgb(0x1c1e44), rgb(0x8a5a7a), [3]color.RGBA{rgb(0x4a4a78), rgb(0x34405e), rgb(0x22304a)}, rgb(0x8078a8), // camp at dusk
+		rgb(0x4a9a48), rgb(0x6a4834), rgb(0x6c7088)},
 }
 
 func nodeCol(nd *Node) color.RGBA {
@@ -158,13 +160,16 @@ func nodeCol(nd *Node) color.RGBA {
 // buildSprites makes the level's art once.
 func (g *Game) buildSprites() {
 	b := biomes[g.lv.biome]
+	art := g.lv.biome % 3 // the camp looks like the forest
 	for i := range g.hills {
-		g.hills[i] = makeHills(g.lv.biome, i, b.Hills[i])
+		g.hills[i] = makeHills(art, i, b.Hills[i])
 	}
 	for i := range g.trees {
-		g.trees[i] = makeTree(g.lv.biome, i)
+		g.trees[i] = makeTree(art, i)
 		g.clouds[i] = makeCloud(i + 1)
 	}
+	g.wall, g.mouth = makeWall(b.Soil), makeMouth(b.Stone)
+	g.tents = [2]*ebiten.Image{makeTent(rgb(0xb04a4a)), makeTent(rgb(0x4a7ab0))}
 	for i := range g.rocks {
 		g.rocks[i] = makeRock(b.Stone, 0, i)
 	}
@@ -179,6 +184,19 @@ func (g *Game) buildSprites() {
 		g.sky.Set(0, y, color.RGBA{mix(b.SkyTop.R, b.SkyLow.R), mix(b.SkyTop.G, b.SkyLow.G), mix(b.SkyTop.B, b.SkyLow.B), 255})
 	}
 }
+
+var vignette = func() *ebiten.Image {
+	const n = 64
+	img := ebiten.NewImage(n, n)
+	for y := 0; y < n; y++ {
+		for x := 0; x < n; x++ {
+			d := math.Hypot((float64(x)-31.5)/32, (float64(y)-31.5)/32)
+			v := uint8(255 * (1 - .4*math.Pow(math.Max(0, d-.45)/.6, 2)))
+			img.Set(x, y, color.RGBA{v, v, v, 255})
+		}
+	}
+	return img
+}()
 
 var glowImg = func() *ebiten.Image {
 	const n = 64
@@ -213,49 +231,23 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 	l, ts := g.lv, g.ts
 	W, H := float64(g.W), float64(g.H)
 	b := biomes[l.biome]
-	op := &ebiten.DrawImageOptions{}
-	op.GeoM.Scale(W, H/64)
-	dst.DrawImage(g.sky, op)
-	// stars, sun or moon, clouds
-	if l.biome == 1 {
-		r := rand.New(rand.NewSource(3))
-		for i := 0; i < 70; i++ {
-			img(dst, whiteImg, math.Floor(r.Float64()*W), math.Floor(r.Float64()*H*.6), 1, 1, alpha(rgb(0xffffff), .3+.5*math.Abs(math.Sin(g.time+float64(i)))))
-		}
+	if l.kind == lkCave {
+		g.drawBackWall(dst)
+	} else {
+		g.drawSky(dst)
 	}
-	sunX, sunY, sunR := W*.75, H*.18, math.Round(H*.06)
-	sunC := []color.RGBA{rgb(0xfff4c0), rgb(0xe8e0ff), rgb(0xffd080)}[l.biome]
-	if l.biome == 2 {
-		sunY, sunR = H*.42, math.Round(H*.1)
-	}
-	glow(dst, sunX, sunY, sunR*5, sunC, .35)
-	circ(dst, math.Round(sunX), math.Round(sunY), sunR, sunC)
-	for i := 0; i < 6; i++ {
-		f := .04 + float64(i%3)*.02
-		cx := math.Mod(float64(i)*W*.41+g.time*3*(1+float64(i%3))-g.camX*ts*f, W+100) - 90
-		cy := H*(.05+.07*float64(i%4)) - (g.camY-10)*ts*.03
-		op := &ebiten.DrawImageOptions{}
-		op.GeoM.Translate(math.Round(cx), math.Round(cy))
-		op.ColorScale.ScaleAlpha([]float32{.95, .3, .6}[l.biome])
-		dst.DrawImage(g.clouds[i%3], op)
-	}
-	// parallax hills: farther layers move less
-	vh := H / ts
-	for i, im := range g.hills {
-		f := []float64{.1, .22, .4}[i]
-		base := math.Round(H*.28 + (24-g.camY-vh/2)*ts*f + float64(i)*H*.08)
-		for x := -math.Mod(math.Round(g.camX*ts*f), 640) - 640; x < W; x += 640 {
-			op := &ebiten.DrawImageOptions{}
-			op.GeoM.Translate(x, base)
-			dst.DrawImage(im, op)
-		}
-		if bot := base + 190; bot < H {
-			img(dst, whiteImg, 0, bot-1, W, H-bot+1, b.Hills[i])
-		}
-	}
-	for i := range l.nodes {
+	for i := range l.nodes { // trees sway in the wind
 		if nd := &l.nodes[i]; nd.K == nTree && math.Abs(g.sx(nd.X)-W/2) < W/2+ts*5 {
-			blit(dst, g.trees[int(hash(int(nd.X*10), 0, 1)*3)], g.sx(nd.X), g.sy(nd.Y)+2, 1, hash(int(nd.X*10), 1, 1) > .5, 1)
+			im := g.trees[int(hash(int(nd.X*10), 0, 1)*3)]
+			b := im.Bounds()
+			op := &ebiten.DrawImageOptions{}
+			op.GeoM.Translate(-float64(b.Dx()/2), -float64(b.Dy()))
+			if hash(int(nd.X*10), 1, 1) > .5 {
+				op.GeoM.Scale(-1, 1)
+			}
+			op.GeoM.Skew(math.Sin(g.time*1.3+nd.X)*.035, 0)
+			op.GeoM.Translate(math.Round(g.sx(nd.X)), math.Round(g.sy(nd.Y)+2))
+			dst.DrawImage(im, op)
 		}
 	}
 	// the ground, baked as pixel art
@@ -269,8 +261,9 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 	if bot := g.sy(g.gTop) + float64(g.gnd[0].Bounds().Dy()); bot < H {
 		img(dst, whiteImg, 0, math.Round(bot), W, H-bot+1, shade(b.Soil, .5))
 	}
+	g.drawLiving(dst)
 	for i := range l.nodes {
-		if nd := &l.nodes[i]; nd.K != nTree && math.Abs(g.sx(nd.X)-W/2) < W/2+ts*2 {
+		if nd := &l.nodes[i]; nd.K != nTree && math.Abs(g.sx(nd.X)-W/2) < W/2+ts*3 {
 			g.drawNode(dst, nd)
 		}
 	}
@@ -296,6 +289,8 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 		g.drawEnt(dst, &g.ents[i])
 	}
 	g.drawPlayer(dst)
+	g.drawPet(dst)
+	g.drawAmbient(dst, false)
 	for _, p := range g.parts {
 		if p.Text == "" {
 			s := math.Max(1, math.Round(p.Size*ts*(1-p.Life/p.Max)))
@@ -303,6 +298,7 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 		}
 	}
 	g.light(dst)
+	g.drawAmbient(dst, true)
 	// glowing things on top of the light
 	for _, s := range g.shots {
 		x, y := math.Round(g.sx(s.X)), math.Round(g.sy(s.Y))
@@ -323,6 +319,71 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 	}
 }
 
+func (g *Game) drawSky(dst *ebiten.Image) {
+	l, ts := g.lv, g.ts
+	W, H := float64(g.W), float64(g.H)
+	b := biomes[l.biome]
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Scale(W, H/64)
+	dst.DrawImage(g.sky, op)
+	night := l.biome == 1 || l.biome == 3
+	if night {
+		r := rand.New(rand.NewSource(3))
+		for i := 0; i < 70; i++ {
+			img(dst, whiteImg, math.Floor(r.Float64()*W), math.Floor(r.Float64()*H*.6), 1, 1, alpha(rgb(0xffffff), .3+.5*math.Abs(math.Sin(g.time+float64(i)))))
+		}
+	}
+	sunX, sunY, sunR := W*.75, H*.18, math.Round(H*.06)
+	sunC := []color.RGBA{rgb(0xfff4c0), rgb(0xe8e0ff), rgb(0xffd080), rgb(0xe8e0ff)}[l.biome]
+	if l.biome == 2 {
+		sunY, sunR = H*.42, math.Round(H*.1)
+	}
+	glow(dst, sunX, sunY, sunR*5, sunC, .35)
+	circ(dst, math.Round(sunX), math.Round(sunY), sunR, sunC)
+	for i := 0; i < 6; i++ {
+		f := .04 + float64(i%3)*.02
+		cx := math.Mod(float64(i)*W*.41+g.time*3*(1+float64(i%3))-g.camX*ts*f, W+100) - 90
+		cy := H*(.05+.07*float64(i%4)) - (g.camY-10)*ts*.03
+		op := &ebiten.DrawImageOptions{}
+		op.GeoM.Translate(math.Round(cx), math.Round(cy))
+		op.ColorScale.ScaleAlpha([]float32{.95, .3, .6, .35}[l.biome])
+		dst.DrawImage(g.clouds[i%3], op)
+	}
+	if !night { // birds
+		for i := 0; i < 3; i++ {
+			x := math.Mod(g.time*(18+float64(i)*5)+float64(i)*170, W+60) - 30
+			y := H*(.12+.05*float64(i)) + math.Sin(g.time*1.5+float64(i))*4
+			blit(dst, spr([]string{"bird1", "bird2"}[int(g.time*6+float64(i))%2], rgb(0x404050)), x, y, 1, false, 1)
+		}
+	}
+	// parallax hills: farther layers move less
+	vh := H / ts
+	for i, im := range g.hills {
+		f := []float64{.1, .22, .4}[i]
+		base := math.Round(H*.28 + (24-g.camY-vh/2)*ts*f + float64(i)*H*.08)
+		for x := -math.Mod(math.Round(g.camX*ts*f), 640) - 640; x < W; x += 640 {
+			op := &ebiten.DrawImageOptions{}
+			op.GeoM.Translate(x, base)
+			dst.DrawImage(im, op)
+		}
+		if bot := base + 190; bot < H {
+			img(dst, whiteImg, 0, bot-1, W, H-bot+1, b.Hills[i])
+		}
+	}
+}
+
+// drawBackWall fills a cave's background with a dim wall of earth and stone.
+func (g *Game) drawBackWall(dst *ebiten.Image) {
+	ox, oy := math.Mod(g.camX*g.ts*.5, 128), math.Mod(g.camY*g.ts*.5, 128)
+	for y := -oy; y < float64(g.H); y += 128 {
+		for x := -ox; x < float64(g.W); x += 128 {
+			op := &ebiten.DrawImageOptions{}
+			op.GeoM.Translate(math.Round(x), math.Round(y))
+			dst.DrawImage(g.wall, op)
+		}
+	}
+}
+
 func (g *Game) firefly(i int) (float64, float64) {
 	return math.Mod(float64(i)*37.3+math.Sin(g.time*.3+float64(i))*4, float64(g.W)/g.ts) + g.camX,
 		g.camY + math.Mod(float64(i)*13.7, float64(g.H)/g.ts) + math.Cos(g.time*.5+float64(i))*2
@@ -336,13 +397,34 @@ func (g *Game) light(dst *ebiten.Image) {
 		g.lit = ebiten.NewImage(dst.Bounds().Dx(), dst.Bounds().Dy())
 	}
 	amb := biomes[l.biome].Amb
+	if l.kind == lkCave {
+		amb = rgb(0x403a4c)
+	}
 	g.lit.Fill(amb)
+	// shade under floating ledges
 	var vs []ebiten.Vertex
 	var is []uint16
+	for _, le := range l.ledges {
+		y0, y1 := le.Y+1.2, l.ground((le.X0+le.X1)/2)
+		if y1 < y0+1 {
+			continue
+		}
+		k := []float32{.55, .55, .9, .9}
+		for j, p := range [][2]float64{{le.X0 + .3, y0}, {le.X1 - .3, y0}, {le.X0 - .5, y1}, {le.X1 + .5, y1}} {
+			vs = append(vs, ebiten.Vertex{DstX: float32(g.sx(p[0])), DstY: float32(g.sy(p[1])), SrcX: 1.5, SrcY: 1.5,
+				ColorR: float32(amb.R) / 255 * k[j], ColorG: float32(amb.G) / 255 * k[j], ColorB: float32(amb.B) / 255 * k[j], ColorA: 1})
+		}
+		a := uint16(len(vs) - 4)
+		is = append(is, a, a+1, a+2, a+1, a+3, a+2)
+	}
+	if len(is) > 0 {
+		g.lit.DrawTriangles(vs, is, whiteImg, &ebiten.DrawTrianglesOptions{Blend: ebiten.BlendCopy})
+	}
+	vs, is = vs[:0], is[:0]
 	i0 := max(0, int(g.camX*res)-2)
 	i1 := min(len(l.hs)-1, int((g.camX+float64(g.W)/ts)*res)+3)
 	bot := g.camY + float64(g.H)/ts + 1
-	for i := i0; i <= i1; i++ {
+	for i := i0; i <= i1 && l.kind != lkCave; i++ {
 		x, h := float64(i)/res, l.hs[i]
 		for _, v := range [][2]float64{{.6, 1}, {3, .65}, {8, .22}, {math.Max(bot, h+8), .22}} {
 			k := float32(v[1])
@@ -358,7 +440,20 @@ func (g *Game) light(dst *ebiten.Image) {
 	}
 	g.lit.DrawTriangles(vs, is, whiteImg, &ebiten.DrawTrianglesOptions{Blend: ebiten.BlendCopy})
 	cx, cy := center(&g.pl)
-	glow(g.lit, g.sx(cx), g.sy(cy), ts*7, rgb(0xffd8a8), .8)
+	pr := 7.0
+	if g.hasPet("Lumen") {
+		pr = 12
+		glow(g.lit, g.sx(g.petX), g.sy(g.petY), ts*4, rgb(0x90ffe0), .8)
+	}
+	glow(g.lit, g.sx(cx), g.sy(cy), ts*pr, rgb(0xffd8a8), .8)
+	for _, nd := range l.nodes {
+		switch {
+		case nd.K == nFire:
+			glow(g.lit, g.sx(nd.X), g.sy(nd.Y-.6), ts*(13+math.Sin(g.time*9)*.6), rgb(0xffa050), 1)
+		case nd.K == nOre && l.kind == lkCave:
+			glow(g.lit, g.sx(nd.X), g.sy(nd.Y-.5), ts*2.5, items[nd.Ore].Col, .5)
+		}
+	}
 	for _, nd := range l.nodes {
 		if nd.K == nOre && (nd.Ore == itCrystal || nd.Ore == itEmber) {
 			glow(g.lit, g.sx(nd.X), g.sy(nd.Y-.5), ts*3.5, items[nd.Ore].Col, .7)
@@ -385,6 +480,9 @@ func (g *Game) light(dst *ebiten.Image) {
 			glow(g.lit, g.sx(fx), g.sy(fy), ts*1.5, rgb(0x90ffb0), .4)
 		}
 	}
+	op := &ebiten.DrawImageOptions{Blend: blendMul, Filter: ebiten.FilterLinear} // darker edges
+	op.GeoM.Scale(float64(g.W)/64, float64(g.H)/64)
+	g.lit.DrawImage(vignette, op)
 	dst.DrawImage(g.lit, &ebiten.DrawImageOptions{Blend: blendMul})
 }
 
@@ -392,6 +490,12 @@ func (g *Game) drawNode(dst *ebiten.Image, nd *Node) {
 	ts := g.ts
 	x, y := g.sx(nd.X), g.sy(nd.Y)
 	switch nd.K {
+	case nStation, nFire:
+		g.drawCamp(dst, nd)
+		return
+	case nCave:
+		g.drawCave(dst, nd)
+		return
 	case nChest:
 		blit(dst, spr("chest", rgb(0x6a4428)), x, y+1, 1, false, 1)
 		return
@@ -414,19 +518,26 @@ func (g *Game) drawPlayer(dst *ebiten.Image) {
 	}
 	f := g.face
 	cx, by := g.sx(p.X+p.W/2), g.sy(p.Y+p.H)
-	legs, bob := "pstand", 0.0
+	legs, top, bob := "hstand", "htop", float64(int(g.time*1.5)%2) // breathing
 	switch {
 	case !p.Ground:
-		legs = "pjump"
+		legs, bob = "hjump", 0
 	case math.Abs(p.VX) > .5:
-		legs = []string{"pwalk1", "pwalk2"}[int(g.time*9)%2]
-		bob = float64(int(g.time*9) % 2)
+		k := int(g.time*10) % 4
+		legs, bob = []string{"hwalk1", "hstand", "hwalk2", "hstand"}[k], float64(k%2)
 	}
-	blit(dst, spr(legs, color.RGBA{}), cx, by, 1, f < 0, 1)
-	blit(dst, spr("ptop", color.RGBA{}), cx, by-9+bob, 1, f < 0, 1)
+	if g.swing > 0 {
+		top = "hatk"
+	}
+	var br float32 = 1
+	if g.inv0 > .6 {
+		br = 2
+	}
+	blit(dst, spr(legs, color.RGBA{}), cx, by, 1, f < 0, br)
+	blit(dst, spr(top, color.RGBA{}), cx, by-10+bob, 1, f < 0, br)
 	// held item
 	id := g.inv[g.sel].ID
-	hx, hy := cx+3.5*f, by-11.5+bob
+	hx, hy := cx+6.5*f, by-15+bob
 	if id == 0 || items[id].Kind == kMat {
 		return
 	}
@@ -450,7 +561,7 @@ func (g *Game) drawPlayer(dst *ebiten.Image) {
 	g.drawIcon(dst, id, hx+math.Cos(ang)*5, hy+math.Sin(ang)*5, 10, ang+math.Pi/4)
 }
 
-var entSprite = []string{"gloop", "buzz", "tusk", "spore", "moth", "wisp", "shard", "tusk", "spore", "star"}
+var entSprite = []string{"gloop1", "buzz", "tusk", "spore", "moth", "wisp", "shard", "tusk", "spore", "star"}
 
 func (g *Game) drawEnt(dst *ebiten.Image, e *Ent) {
 	kd := kinds[e.K]
@@ -461,6 +572,14 @@ func (g *Game) drawEnt(dst *ebiten.Image, e *Ent) {
 		name += []string{"1", "2"}[int(g.time*14)%2]
 	case 5:
 		name += []string{"1", "2"}[int(g.time*6)%2]
+	case 0:
+		if e.Ground && int(g.time*3+e.X)%2 == 0 {
+			name = "gloop2"
+		}
+	case 2, 7:
+		if math.Abs(e.VX) > .5 && int(g.time*10)%2 == 0 {
+			name = "tusk2"
+		}
 	}
 	sc := 1
 	if kd.AI >= aiBoar {

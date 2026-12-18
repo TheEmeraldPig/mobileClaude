@@ -31,6 +31,7 @@ const (
 	stPlay
 	stOver
 	stLaunch
+	stMap
 )
 
 type Meta struct {
@@ -39,16 +40,9 @@ type Meta struct {
 	Pin                      int          // launcher: build to play, 0 = newest
 	NoAutoUpdate, Fullscreen bool         // launcher settings
 	Known                    map[int]bool // recipes discovered, by item made
-}
-
-// Classes picked at the start of a run: name, description, starting weapon.
-var classes = []struct {
-	Name, Desc string
-	Weapon     int
-}{
-	{"Knight", "+40 health, stone sword", itSword1},
-	{"Ranger", "Faster, extra air jump, bombs", itSword0},
-	{"Mystic", "+40 mana, crystal wand, -20 health", itWand0},
+	Kills, Mined, Cooked     int          // for unlocking classes
+	PetOwned                 [4]bool
+	Pet                      int // pet taken along, 0 = none
 }
 
 // Stats raised by one point per level.
@@ -73,6 +67,7 @@ var upgrades = []struct {
 type Input struct {
 	moveX, ax, ay       float64
 	jump, jumpHeld, use bool
+	interact            bool
 	taps, rtaps         [][2]float64 // UI presses (left and right button) this frame, in screen pixels
 }
 
@@ -117,6 +112,18 @@ type Game struct {
 	picking                     bool
 	msg                         string
 	swapSel                     int
+	route                       [][]int // kinds of place in each column of the map
+	path                        []int   // the place chosen in each column so far
+	event                       int     // shop, rest or shrine being visited, or -1
+	stock                       []Stack
+	price                       []int
+	outside                     *saved // the level left behind while in a cave
+	petX, petY, petCd, hunger   float64
+	stepT                       float64
+	petMenu                     bool
+	amb                         []Part // drifting pollen, spores, embers and leaves
+	wall, mouth                 *ebiten.Image
+	tents                       [2]*ebiten.Image
 	hills, trees, clouds        [3]*ebiten.Image
 	rocks                       [2]*ebiten.Image
 	ores                        [nItems]*ebiten.Image
@@ -178,7 +185,7 @@ func (g *Game) newRun(class int) {
 	g.hp, g.maxMana, g.mana = g.maxHP, 40, 40
 	g.dmgMul, g.spdMul, g.mineMul, g.regen = 1+.1*float64(m[1]), 1, 1, .4
 	g.xp, g.plv, g.xpNext, g.levelUps = 0, 1, 18, 0
-	g.maxJumps, g.armor, g.sel, g.shards = m[3], 0, 0, 0
+	g.maxJumps, g.armor, g.sel, g.shards, g.hunger = m[3], 0, 0, 0, 1
 	g.inv, g.stat, g.mix, g.food, g.msg = [16]Stack{}, [4]int{}, [3]int{}, 100, ""
 	g.give(classes[class].Weapon, 1)
 	g.give(itPick0+m[2], 1)
@@ -193,17 +200,31 @@ func (g *Game) newRun(class int) {
 	case 2:
 		g.maxHP -= 20
 		g.maxMana += 40
+	case 3:
+		g.mineMul = 2
+		g.give(itPick1, 1)
+	case 4:
+		g.dmgMul += .25
+		g.give(itBomb, 6)
+	case 5:
+		g.hunger = .5
+		g.give(itRoast, 3)
+	case 6:
+		g.maxHP += 30
+		g.maxMana += 30
 	}
 	g.hp, g.mana = g.maxHP, g.maxMana
 	g.won, g.endT, g.deadT = false, 0, 0
-	g.loadLevel(0)
-	g.st = stPlay
+	g.makeRoute()
+	g.st = stMap
 }
 
-func (g *Game) loadLevel(i int) {
-	g.lv = genLevel(g.seed, i)
-	g.ents, g.shots, g.drops, g.parts = nil, nil, nil, nil
-	g.pl = Body{X: 5.6, Y: g.lv.ground(6) - 1.8, W: .8, H: 1.7}
+// loadLevel makes the fight at column i of the map; v picks which of its places.
+func (g *Game) loadLevel(i, v int) {
+	g.lv = genLevel(g.seed+v*7919, i)
+	g.ents, g.shots, g.drops, g.parts, g.outside = nil, nil, nil, nil, nil
+	g.pl = Body{X: 5.6, Y: g.lv.ground(6) - 2.1, W: .9, H: 2}
+	g.petX, g.petY = 4, g.lv.ground(4)
 	g.buildSprites()
 	g.populate()
 	g.banner, g.bannerT = fmt.Sprintf("%s  %d-%d", biomeNames[g.lv.biome], g.lv.biome+1, i%3+1), 3
@@ -269,6 +290,7 @@ func (g *Game) readInput() {
 		if _, dy := ebiten.Wheel(); dy != 0 {
 			g.sel = (g.sel + 8 - int(math.Copysign(1, dy))) % 8
 		}
+		in.interact = inpututil.IsKeyJustPressed(ebiten.KeyF) || inpututil.IsKeyJustPressed(ebiten.KeyEnter)
 		if inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeyTab) {
 			g.bag = !g.bag
 		}
@@ -390,13 +412,16 @@ func (g *Game) Update() error {
 		if !g.bag && g.mix != [3]int{} {
 			g.clearMix()
 		}
-		if g.bag || g.paused || g.levelUps > 0 || g.endT > 0 && g.endT < .1 {
+		if g.bag || g.paused || g.picking || g.petMenu || g.levelUps > 0 || g.endT > 0 && g.endT < .1 {
 			break
 		}
 		if g.deadT > 0 || g.endT > 0 {
 			dt *= .35
 		}
 		g.updatePlayer(dt)
+		g.updatePet(dt)
+		g.updateAmbient(dt)
+		g.interact()
 		g.updateEnts(dt)
 		g.updateShots(dt)
 		g.updateDrops(dt)
@@ -416,8 +441,13 @@ func (g *Game) Update() error {
 		g.bannerT -= dt
 		if g.nextLevel {
 			g.nextLevel = false
-			if g.lv.idx < 8 {
-				g.loadLevel(g.lv.idx + 1)
+			switch g.lv.kind {
+			case lkCave:
+				g.leaveCave()
+			case lkCamp:
+				g.picking = true
+			default:
+				g.st = stMap
 			}
 		}
 		if g.hp <= 0 {
@@ -558,31 +588,12 @@ func (g *Game) drawUI(dst *ebiten.Image) {
 		g.text(dst, "STARFALL", W/2, H*.26, u*64, rgb(0xfff2c0), 1)
 		g.text(dst, "a frontier roguelite", W/2, H*.26+u*46, u*18, rgb(0xc8d8ff), 1)
 		bw, bh := u*200, u*44
-		if g.picking {
-			g.panel(dst, W/2-u*270, H*.42, u*540, u*150)
-			g.text(dst, "Choose your class", W/2, H*.42+u*20, u*18, gold, 1)
-			for i, c := range classes {
-				x := W/2 - u*255 + float64(i)*u*172
-				if g.button(dst, c.Name, x, H*.42+u*40, u*164, u*44, true) {
-					g.picking = false
-					g.newRun(i)
-				}
-				g.text(dst, c.Desc, x+u*82, H*.42+u*104, u*10, rgb(0xa8b8d8), 1)
-			}
-			if g.button(dst, "Back", W/2-u*50, H*.42+u*122, u*100, u*24, true) {
-				g.picking = false
-			}
-			break
-		}
-		if g.button(dst, "Start run", W/2-bw/2, H*.52, bw, bh, true) {
-			g.picking = true
-		}
-		if g.button(dst, "Upgrades", W/2-bw/2, H*.52+bh*1.3, bw, bh, true) {
-			g.st = stShop
+		if g.button(dst, "Play", W/2-bw/2, H*.55, bw, bh, true) {
+			g.enterCamp()
 		}
 		g.text(dst, fmt.Sprintf("%d star shards    Runs %d    Best %d/9    Wins %d", g.meta.Shards, g.meta.Runs, g.meta.Best, g.meta.Wins), W/2, H*.9, u*16, gold, 1)
 		if !g.touch {
-			g.text(dst, "A/D move   W/Space jump   Mouse use item   1-8 select   E bag & crafting", W/2, H*.96, u*12, rgb(0xb0c0e0), 1)
+			g.text(dst, "A/D move   W/Space jump   Mouse use item   1-8 select   E bag & crafting   F interact", W/2, H*.96, u*12, rgb(0xb0c0e0), 1)
 		}
 	case stShop:
 		g.panel(dst, W*.2, H*.08, W*.6, H*.84)
@@ -606,12 +617,14 @@ func (g *Game) drawUI(dst *ebiten.Image) {
 			}
 		}
 		if g.button(dst, "Back", W/2-u*70, H*.92-u*46, u*140, u*36, true) {
-			g.st = stTitle
+			g.st = stPlay // back to camp
 		}
 	case stLaunch:
 		g.drawLauncher(dst)
 	case stPlay:
 		g.drawHUD(dst)
+	case stMap:
+		g.drawMap(dst)
 	case stOver:
 		g.panel(dst, W/2-u*170, H*.2, u*340, H*.6)
 		title := "Run over"
@@ -622,7 +635,7 @@ func (g *Game) drawUI(dst *ebiten.Image) {
 		g.text(dst, fmt.Sprintf("Reached %s %d-%d   Level %d", biomeNames[g.lv.biome], g.lv.biome+1, g.lv.idx%3+1, g.plv), W/2, H*.2+u*76, u*15, rgb(0xc8d8ff), 1)
 		g.text(dst, fmt.Sprintf("+%d star shards", g.shards), W/2, H*.2+u*104, u*20, gold, 1)
 		if g.button(dst, "Continue", W/2-u*90, H*.8-u*60, u*180, u*44, true) {
-			g.st = stTitle
+			g.enterCamp()
 		}
 	}
 }
@@ -634,6 +647,23 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 		rrect(dst, u*12, y, math.Max(u*14, w*v/m), u*14, u*7, c)
 		rrect(dst, u*16, y+u*2, math.Max(u*6, w*v/m-u*8), u*4, u*2, alpha(rgb(0xffffff), .3))
 		g.text(dst, label, u*18+w, y+u*7, u*12, color.White, 0)
+	}
+	if _, p := g.nearby(); p != "" {
+		g.text(dst, p, W/2, H-u*74, u*14, color.White, 1)
+	}
+	if g.bannerT > 0 && !g.picking && !g.petMenu {
+		g.text(dst, g.banner, W/2, H*.32, u*26, alpha(rgb(0xffffff), math.Min(1, g.bannerT)), 1)
+	}
+	if g.lv.kind == lkCamp {
+		g.text(dst, fmt.Sprintf("%d star shards", g.meta.Shards), W-u*14, u*22, u*16, gold, 2)
+		g.text(dst, "Walk to the portal on the right to set out", W/2, H-u*40, u*12, rgb(0xc8d8ff), 1)
+		switch {
+		case g.picking:
+			g.drawClassPick(dst)
+		case g.petMenu:
+			g.drawPetMenu(dst)
+		}
+		return
 	}
 	bar(u*12, u*180, math.Max(0, g.hp), g.maxHP, rgb(0xff5a6a), fmt.Sprintf("%d/%d", int(math.Max(0, g.hp)), int(g.maxHP)))
 	bar(u*30, u*120, g.mana, g.maxMana, rgb(0x5aa8ff), "")
@@ -685,9 +715,6 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 			rrect(dst, W/2-bw/2, u*62, bw*math.Max(0, e.HP)/m, u*12, u*6, kd.Col)
 			g.text(dst, kd.Name, W/2, u*54, u*14, color.White, 1)
 		}
-	}
-	if g.bannerT > 0 {
-		g.text(dst, g.banner, W/2, H*.32, u*26, alpha(alpha(rgb(0xffffff), 255.0/255), math.Min(1, g.bannerT)), 1)
 	}
 	if g.lv.portal && !g.lv.boss && g.pl.X < g.lv.exitX-30 {
 		g.text(dst, "Reach the portal >", W-u*12, u*58, u*12, rgb(0xb0c8ff), 2)
