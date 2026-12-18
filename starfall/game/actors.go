@@ -229,10 +229,12 @@ func (g *Game) craft() {
 	i := g.match()
 	if i < 0 {
 		g.msg = "Nothing happens..."
+		g.sound("fail")
 		return
 	}
 	r := recipes[i]
 	g.mix = [3]int{}
+	g.sound("craft")
 	if !g.give(r.Out.ID, r.Out.N) {
 		g.dropItem(g.pl.X, g.pl.Y, r.Out.ID, r.Out.N)
 	}
@@ -358,6 +360,7 @@ func (g *Game) hurtPlayer(dmg, fromX float64) {
 	}
 	g.hp -= dmg
 	g.inv0 = .8
+	g.sound("hurt")
 	g.shake = .25
 	px, py := center(&g.pl)
 	g.pl.VX = math.Copysign(9, px-fromX)
@@ -370,6 +373,7 @@ func (g *Game) hurtEnt(e *Ent, dmg, fromX float64) {
 	dmg *= g.dmgMul
 	e.HP -= dmg
 	e.Hurt = .15
+	g.sound("hit")
 	cx, cy := center(&e.Body)
 	if kinds[e.K].AI < aiBoar {
 		e.VX = math.Copysign(7, cx-fromX)
@@ -381,6 +385,7 @@ func (g *Game) hurtEnt(e *Ent, dmg, fromX float64) {
 
 func (g *Game) explode(x, y, r, dmg float64) {
 	g.shake = .4
+	g.sound("boom")
 	g.burst(x, y, 40, rgb(0xffa040), 10)
 	for i := range g.ents {
 		if cx, cy := center(&g.ents[i].Body); math.Hypot(cx-x, cy-y) < r+1 {
@@ -397,6 +402,7 @@ func (g *Game) killEnt(e *Ent) {
 	kd := kinds[e.K]
 	cx, cy := center(&e.Body)
 	g.burst(cx, cy, 24, kd.Col, 8)
+	g.sound("kill")
 	g.xp += kd.XP
 	g.meta.Kills++
 	g.dropItem(cx, cy, -1, kd.Shards)
@@ -425,6 +431,7 @@ func (g *Game) killEnt(e *Ent) {
 		g.plv++
 		g.xpNext = 10 + g.plv*8
 		g.levelUps++
+		g.sound("level")
 	}
 }
 
@@ -594,9 +601,11 @@ func (g *Game) updateDrops(dt float64) {
 			if dist < 1.3 && (d.ID < 0 || g.give(d.ID, d.N)) {
 				if d.ID < 0 {
 					g.shards += d.N
+					g.sound("coin")
 					g.popText(px, py-1.2, fmt.Sprintf("+%d shards", d.N), rgb(0xffe080))
 				} else {
 					g.popText(px, py-1.2, fmt.Sprintf("+%d %s", d.N, items[d.ID].Name), rgb(0xe0f0ff))
+					g.sound("pick")
 				}
 				g.drops = append(g.drops[:i], g.drops[i+1:]...)
 				i--
@@ -634,6 +643,7 @@ func (g *Game) updatePlayer(dt float64) {
 			g.burst(p.X+p.W/2, p.Y+p.H, 10, rgb(0xa0e0ff), 4)
 		}
 		p.VY = -14.5
+		g.sound("jump")
 	}
 	if !in.jumpHeld && p.VY < -5 {
 		p.VY = -5
@@ -670,6 +680,7 @@ func (g *Game) updatePlayer(dt float64) {
 			}
 			g.dropItem(nd.X, nd.Y-1, -1, 5+l.idx*2)
 			g.burst(nd.X, nd.Y-.5, 30, rgb(0xffd060), 7)
+			g.sound("coin")
 			l.nodes = append(l.nodes[:i], l.nodes[i+1:]...)
 			i--
 		}
@@ -699,6 +710,7 @@ func (g *Game) updatePlayer(dt float64) {
 			return
 		}
 		g.mana -= cost
+		g.sound("cast")
 		g.useCd = .3
 		g.swingAt(.15)
 		kind := 0
@@ -721,6 +733,7 @@ func (g *Game) updatePlayer(dt float64) {
 		g.useCd = 1
 		g.take(sel.ID, 1)
 		g.meta.Salves++
+		g.sound("heal")
 		heal := it.Pow * float64(1+b2i(g.is("Alchemist")))
 		g.hp = math.Min(g.maxHP, g.hp+heal)
 		g.popText(cx, cy-1, fmt.Sprintf("+%d", int(heal)), rgb(0x60ff90))
@@ -729,6 +742,7 @@ func (g *Game) updatePlayer(dt float64) {
 			return
 		}
 		g.useCd = .6
+		g.sound("eat")
 		g.take(sel.ID, 1)
 		g.food = math.Min(100, g.food+it.Pow)
 		if sel.ID == itRoast {
@@ -768,6 +782,7 @@ func (g *Game) gather(pow, reach float64) {
 		}
 		nd.HP -= (1 + pow*.5) * g.mineMul
 		nd.Shake = .15
+		g.sound(map[bool]string{true: "chop", false: "rock"}[nd.K == nTree])
 		g.burst(nd.X, in.ay, 7, nodeCol(nd), 4)
 		if nd.HP <= 0 {
 			switch nd.K {
@@ -785,6 +800,7 @@ func (g *Game) gather(pow, reach float64) {
 			}
 			l.nodes = append(l.nodes[:i], l.nodes[i+1:]...)
 			g.meta.Mined++
+			g.sound("break")
 		}
 		return
 	}
@@ -819,6 +835,7 @@ func (g *Game) strike(pow, r, cd float64) bool {
 func (g *Game) swingAt(t float64) {
 	if g.swing <= 0 {
 		g.swing, g.swingLen = t, t
+		g.sound("swing")
 		g.swingDir = math.Atan2(g.in.ay-(g.pl.Y+g.pl.H/2), g.in.ax-(g.pl.X+g.pl.W/2))
 	}
 }

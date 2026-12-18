@@ -103,12 +103,16 @@ which makes false virus alerts less likely. Code: `game/launcher.go`; the build 
 | Bag and crafting | E / Tab | Bag |
 | Talk, enter a cave | F / Enter | |
 | Pause | Esc | II |
+| Sound on/off | M (or in the pause menu) | Pause menu |
 
 ## Layout
 
 - `game/world.go`: level generation. The land is a height curve sampled 4 times per unit
   (noise plus soft terraces, with slopes capped so any cliff can be jumped). It also makes floating
   ledges, resource nodes (trees, rocks, ore, chests) and handles walking on slopes.
+- `game/sound.go`: all sound effects and music are synthesised at start-up (no audio files):
+  a music loop per biome, one for bosses and one for the title. With no sound device the game
+  restarts itself without sound (`STARFALL_NOAUDIO=1` does the same).
 - `game/actors.go`: items, recipes, gathering, creatures and bosses, shots, drops and the player.
 - `game/draw.go`: rendering, in pixel art. The world is drawn into a small buffer at 16 art pixels
   per world unit and scaled up with nearest filtering. Then a light map multiplies it: the biome's

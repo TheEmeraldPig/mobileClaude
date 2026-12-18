@@ -33,15 +33,15 @@ const (
 )
 
 type Meta struct {
-	Runs, Best, Wins         int
-	Pin                      int          // launcher: build to play, 0 = newest
-	NoAutoUpdate, Fullscreen bool         // launcher settings
-	Known                    map[int]bool // recipes discovered, by item made
-	Kills, Mined, Cooked     int          // for unlocking classes and pets
-	Punched, Salves, Bombs   int
-	Caves, Bosses            int
-	Pet                      int // pet taken along, 0 = none
-	Class, Start             int // last picks on the new-run screen
+	Runs, Best, Wins               int
+	Pin                            int          // launcher: build to play, 0 = newest
+	NoAutoUpdate, Fullscreen, Mute bool         // launcher settings
+	Known                          map[int]bool // recipes discovered, by item made
+	Kills, Mined, Cooked           int          // for unlocking classes and pets
+	Punched, Salves, Bombs         int
+	Caves, Bosses                  int
+	Pet                            int // pet taken along, 0 = none
+	Class, Start                   int // last picks on the new-run screen
 }
 
 // Stats raised by one point per level.
@@ -127,6 +127,7 @@ type Game struct {
 }
 
 func NewGame() *Game {
+	initSound()
 	g := &Game{sticks: map[ebiten.TouchID]int{}, swapSel: -1}
 	g.touch = os.Getenv("STARFALL_TOUCH") == "1"
 	if b, err := os.ReadFile(savePath()); err == nil {
@@ -303,6 +304,10 @@ func (g *Game) readInput() {
 				g.paused = !g.paused
 			}
 		}
+		if inpututil.IsKeyJustPressed(ebiten.KeyM) {
+			g.meta.Mute = !g.meta.Mute
+			g.Save()
+		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
 			ebiten.SetFullscreen(!ebiten.IsFullscreen())
 		}
@@ -399,6 +404,7 @@ func (g *Game) Update() error {
 	g.frame++
 	g.runScript()
 	g.readInput()
+	g.music()
 	dt := 1.0 / 60
 	g.time += dt
 	switch g.st {
@@ -443,6 +449,7 @@ func (g *Game) Update() error {
 		g.bannerT -= dt
 		if g.nextLevel {
 			g.nextLevel = false
+			g.sound("portal")
 			switch g.lv.kind {
 			case lkCave:
 				g.leaveCave()
@@ -451,6 +458,9 @@ func (g *Game) Update() error {
 			}
 		}
 		if g.hp <= 0 {
+			if g.deadT == 0 {
+				g.sound("die")
+			}
 			g.deadT += dt / .35
 			if g.deadT > 1.5 {
 				g.endRun()
@@ -518,7 +528,11 @@ func (g *Game) button(dst *ebiten.Image, label string, x, y, w, h float64, on bo
 		tc = rgb(0x8890a8)
 	}
 	g.text(dst, label, x+w/2, y+h/2, h*.42, tc, 1)
-	return on && g.tapped(x, y, w, h)
+	if on && g.tapped(x, y, w, h) {
+		g.sound("click")
+		return true
+	}
+	return false
 }
 
 func (g *Game) Draw(dst *ebiten.Image) {
@@ -711,7 +725,7 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 	case g.bag:
 		g.drawBag(dst)
 	case g.paused:
-		_, py := g.box(u*240, u*150)
+		_, py := g.box(u*240, u*198)
 		g.text(dst, "Paused", W/2, py+u*26, u*24, color.White, 1)
 		if g.button(dst, "Resume", W/2-u*90, py+u*50, u*180, u*40, true) {
 			g.paused = false
@@ -719,6 +733,10 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 		if g.button(dst, "Give up run", W/2-u*90, py+u*98, u*180, u*40, true) {
 			g.paused = false
 			g.endRun()
+		}
+		if g.button(dst, "Sound: "+map[bool]string{false: "On", true: "Off"}[g.meta.Mute]+" (M)", W/2-u*90, py+u*146, u*180, u*40, true) {
+			g.meta.Mute = !g.meta.Mute
+			g.Save()
 		}
 	}
 }
