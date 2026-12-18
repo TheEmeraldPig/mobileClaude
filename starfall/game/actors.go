@@ -390,7 +390,7 @@ func (g *Game) explode(x, y, r, dmg float64) {
 }
 
 func (g *Game) dropItem(x, y float64, id, n int) {
-	g.drops = append(g.drops, Drop{Body{X: x, Y: y, W: .4, H: .4, VX: rand.Float64()*6 - 3, VY: -6}, id, n})
+	g.drops = append(g.drops, Drop{Body{X: x, Y: y, W: .4, H: .4, VX: rand.Float64()*3 - 1.5, VY: -4}, id, n})
 }
 
 func (g *Game) killEnt(e *Ent) {
@@ -586,11 +586,12 @@ func (g *Game) updateDrops(dt float64) {
 		d := &g.drops[i]
 		cx, cy := center(&d.Body)
 		if dist := math.Hypot(px-cx, py-cy); dist < g.magnet() {
-			d.VX += (px - cx) / dist * 60 * dt
-			d.VY += (py - cy) / dist * 60 * dt
-			d.X += d.VX * dt
-			d.Y += d.VY * dt
-			if dist < .8 && (d.ID < 0 || g.give(d.ID, d.N)) {
+			// glide straight in, faster as it nears: no orbiting
+			step := math.Min(dist, (6+(g.magnet()-dist)*5)*dt)
+			d.X += (px - cx) / dist * step
+			d.Y += (py - cy) / dist * step
+			d.VX, d.VY = 0, 0
+			if dist < 1.3 && (d.ID < 0 || g.give(d.ID, d.N)) {
 				if d.ID < 0 {
 					g.shards += d.N
 					g.popText(px, py-1.2, fmt.Sprintf("+%d shards", d.N), rgb(0xffe080))
@@ -826,7 +827,7 @@ func (g *Game) magnet() float64 {
 	if g.hasPet("Fox") {
 		return 9
 	}
-	return 3.5
+	return 4.5
 }
 
 // dust kicks up a puff at the player's feet.
