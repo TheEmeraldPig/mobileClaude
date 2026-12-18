@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"math"
@@ -502,7 +503,7 @@ type pose struct {
 	f, walk, speed, air float64 // facing, walk phase, speed, air: 0 ground, -1 rising, 1 falling
 	aim, lookX, lookY   float64 // front arm angle; where the eyes look
 	squash              bool
-	item                int
+	item, hat           int
 	br                  float32
 	col                 color.RGBA
 }
@@ -518,6 +519,7 @@ func (g *Game) drawPlayer(dst *ebiten.Image) {
 	if !p.Ground {
 		ps.air = math.Copysign(1, p.VY)
 	}
+	ps.hat = g.cls
 	if g.inv0 > .6 {
 		ps.br = 2
 	}
@@ -623,6 +625,7 @@ func (g *Game) drawHero(dst *ebiten.Image, cx, by float64, ps pose) {
 		}
 		dot(hx-7+x, hy-7+look+2-eh, 1, eh, ol)
 	}
+	blit(dst, spr(fmt.Sprint("hat", ps.hat), cc), hx, hy-7, 1, f < 0, ps.br)
 	if math.Sin(aim) >= -.3 {
 		front()
 	}

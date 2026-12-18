@@ -6,12 +6,12 @@ A run-based action platformer in the style of Magicite, written from scratch in 
 - **Title menu:** Play (pick a class, then the map), Upgrades (spend star shards on permanent
   upgrades) and Pets (buy a pet or pick which one comes along). Every menu is a fixed-size box in the
   middle of the screen, so it fits any window shape.
-- **New run screen:** flip through classes with the arrows (a preview of the hero in that class's
-  colours, its perk and stat bars) and pick a starting item. You start with nothing but that item:
-  anything you have ever crafted can be picked, or nothing. Bare hands punch creatures and slowly
-  break trees and rocks. Knight, Ranger and Mystic are open from the start; Miner (break 100 trees,
-  rocks or ores), Hunter (defeat 150 creatures), Cook (cook 10 roasts) and Starborn (win a run)
-  unlock by playing.
+- **New run screen:** every class is shown as a row of heads, each with its own headgear (helmet,
+  hood, wizard hat, lamp hat, bandana, chef's hat, crown); click one to pick it and see its perk and
+  stat bars. Locked classes are dark, with how to unlock them. Below, click the item you start with:
+  nothing, or anything you have ever crafted. Bare hands punch creatures and slowly break trees and
+  rocks. Knight, Ranger and Mystic are open from the start; Miner (break 100 trees, rocks or ores),
+  Hunter (defeat 150 creatures), Cook (cook 10 roasts) and Starborn (win a run) unlock by playing.
 - **Map:** a run crosses Verdant Reach, Glowcap Hollow and Ember Dunes. Before each step you pick the
   next stop: a fight level, a merchant, a rest (heals and fills food) or a shrine (trade health for a
   level-up). Every third stop is the biome's boss.

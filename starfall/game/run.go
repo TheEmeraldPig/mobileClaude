@@ -312,89 +312,95 @@ func (g *Game) drawPetMenu(dst *ebiten.Image) {
 	}
 }
 
-// drawClassPick is the new-run screen: flip through classes and the item you start with.
+// classHead is a class's head and headgear, for the new-run screen.
+func (g *Game) classHead(i int) *ebiten.Image {
+	if g.heads[i] == nil {
+		g.heads[i] = ebiten.NewImage(18, 22)
+		g.drawHero(g.heads[i], 9, 32, pose{f: 1, aim: 10, br: 1, col: classCols[i], hat: i, lookX: 4})
+	}
+	return g.heads[i]
+}
+
+// drawClassPick is the new-run screen: click a class's head, then the item you start with.
 func (g *Game) drawClassPick(dst *ebiten.Image) {
 	W, u := float64(g.W), g.u()
 	pw := u * 560
-	px, py := g.box(pw, u*310)
-	g.text(dst, "New run", W/2, py+u*20, u*20, gold, 1)
+	px, py := g.box(pw, u*320)
 	m := &g.meta
 	opts := g.startOpts()
-	m.Class, m.Start = (m.Class+len(classes))%len(classes), (m.Start+len(opts))%len(opts)
-	c, start := classes[m.Class], opts[m.Start]
-	ok := c.unlocked(m)
+	m.Start = min(m.Start, len(opts)-1)
 	dim := rgb(0x8890a8)
-	// a flip-through picker: arrows either side of a framed preview
-	picker := func(label string, cx float64, n *int, draw func(cx, cy float64)) {
-		g.text(dst, label, cx, py+u*48, u*12, dim, 1)
-		rrect(dst, cx-u*56, py+u*60, u*112, u*112, u*6, color.RGBA{8, 10, 24, 200})
-		draw(cx, py+u*116)
-		if g.button(dst, "<", cx-u*96, py+u*96, u*32, u*40, true) {
-			*n--
+	g.text(dst, "Choose a class", W/2, py+u*18, u*16, gold, 1)
+	s := u * 70
+	x0 := W/2 - s*float64(len(classes))/2
+	for i, c := range classes {
+		x, y := x0+float64(i)*s, py+u*32
+		ok := c.unlocked(m)
+		bg := color.RGBA{8, 10, 24, 200}
+		if i == m.Class {
+			rrect(dst, x+u*2, y, s-u*4, s, u*6, gold)
+			bg = color.RGBA{40, 46, 90, 255}
 		}
-		if g.button(dst, ">", cx+u*64, py+u*96, u*32, u*40, true) {
-			*n++
-		}
-	}
-	lx, rx := px+u*170, px+u*430
-	picker("Class", lx, &m.Class, func(cx, cy float64) {
-		if g.heroImg == nil {
-			g.heroImg = ebiten.NewImage(48, 44)
-		}
-		g.heroImg.Clear()
-		mx, my := ebiten.CursorPosition()
-		ps := pose{f: 1, walk: g.time * 7, speed: 4, br: 1, col: classCols[m.Class], aim: 10, item: start.ID,
-			lookX: float64(mx)/g.uiK - cx, lookY: float64(my)/g.uiK - cy}
+		rrect(dst, x+u*4, y+u*2, s-u*8, s-u*4, u*5, bg)
+		var br float32 = 1
 		if !ok {
-			ps.br = .12
+			br = .15
 		}
-		if ps.item != 0 && items[ps.item].Kind > kMat && items[ps.item].Kind < kBomb {
-			ps.aim = -.5
-		} else {
-			ps.item = 0
+		blit(dst, g.classHead(i), x+s/2, y+s-u*1, int(math.Max(1, math.Floor(s/22))), false, br)
+		if g.tapped(x, y, s, s) {
+			m.Class = i
 		}
-		g.drawHero(g.heroImg, 24, 40, ps)
-		blit(dst, g.heroImg, cx, cy+u*46, int(math.Max(1, math.Round(u*3))), false, 1)
-	})
-	nameCol := color.Color(color.White)
-	if !ok {
-		nameCol = dim
 	}
-	g.text(dst, c.Name, lx, py+u*188, u*18, nameCol, 1)
-	if ok {
-		g.text(dst, c.Desc, lx, py+u*206, u*11, rgb(0xa8b8d8), 1)
+	c := classes[m.Class]
+	g.text(dst, c.Name, W/2, py+u*122, u*20, color.White, 1)
+	if c.unlocked(m) {
+		g.text(dst, c.Desc, W/2, py+u*141, u*11, rgb(0xa8b8d8), 1)
 		for i, st := range []string{"Health", "Damage", "Speed", "Magic"} {
-			y := py + u*222 + float64(i)*u*13
-			g.text(dst, st, lx-u*14, y, u*10, dim, 2)
+			x, y := W/2-u*250+float64(i)*u*128, py+u*160
+			g.text(dst, st, x+u*40, y, u*10, dim, 2)
 			for k := 0; k < 5; k++ {
 				col := color.RGBA{40, 44, 70, 255}
 				if k < c.Stats[i] {
 					col = classCols[m.Class]
 				}
-				rrect(dst, lx-u*6+float64(k)*u*14, y-u*4, u*11, u*8, 0, col)
+				rrect(dst, x+u*46+float64(k)*u*11, y-u*4, u*9, u*8, 0, col)
 			}
 		}
 	} else {
-		g.textWrap(dst, "Locked: "+c.Lock, lx, py+u*210, u*11, u*200, rgb(0xff9a8a))
+		g.text(dst, "Locked: "+c.Lock, W/2, py+u*146, u*12, rgb(0xff9a8a), 1)
 	}
-	picker("Starting item", rx, &m.Start, func(cx, cy float64) {
-		if start.ID != 0 {
-			g.drawIcon(dst, start.ID, cx, cy, u*56, 0)
+	// the item you start with: nothing, or anything you have crafted before
+	g.text(dst, "Start with", W/2, py+u*186, u*13, gold, 1)
+	is := u * 36
+	per := 12
+	for i, o := range opts {
+		x := W/2 - is*float64(min(len(opts), per))/2 + float64(i%per)*is
+		y := py + u*198 + float64(i/per)*is
+		bg := color.RGBA{8, 10, 24, 200}
+		if i == m.Start {
+			rrect(dst, x+u*1, y, is-u*2, is, u*5, gold)
+			bg = color.RGBA{40, 46, 90, 255}
 		}
-	})
-	name := "Nothing"
-	if start.ID != 0 {
-		name = items[start.ID].Name
-		if start.N > 1 {
-			name += fmt.Sprintf(" x%d", start.N)
+		rrect(dst, x+u*3, y+u*2, is-u*6, is-u*4, u*4, bg)
+		if o.ID != 0 {
+			g.drawIcon(dst, o.ID, x+is/2, y+is/2, is*.6, 0)
+		}
+		if g.tapped(x, y, is, is) {
+			m.Start = i
 		}
 	}
-	g.text(dst, name, rx, py+u*188, u*18, color.White, 1)
-	g.textWrap(dst, "Everything you craft can be picked here for later runs. You can always punch trees.", rx, py+u*210, u*10, u*200, dim)
-	if g.button(dst, "Back", px+u*16, py+u*268, u*100, u*30, true) {
+	name := "Nothing (you can always punch)"
+	if o := opts[m.Start]; o.ID != 0 {
+		name = items[o.ID].Name
+		if o.N > 1 {
+			name += fmt.Sprintf(" x%d", o.N)
+		}
+	}
+	g.text(dst, name, W/2, py+u*208+float64((len(opts)-1)/per+1)*is, u*11, rgb(0xa8b8d8), 1)
+	if g.button(dst, "Back", px+u*16, py+u*278, u*100, u*30, true) {
 		g.picking = false
 	}
-	if g.button(dst, "Start", px+pw-u*156, py+u*264, u*140, u*36, ok) {
+	if g.button(dst, "Start", px+pw-u*156, py+u*274, u*140, u*36, c.unlocked(m)) {
 		g.picking = false
 		g.Save()
 		g.newRun(m.Class)

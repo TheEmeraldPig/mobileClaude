@@ -101,7 +101,7 @@ type Game struct {
 	squash, inv0, useCd, swing  float64
 	swingLen, swingDir, face    float64
 	walkT                       float64
-	heroImg                     *ebiten.Image
+	heads                       [7]*ebiten.Image
 	cls, startItem              int
 	nextLevel, bag, paused      bool
 	banner                      string
