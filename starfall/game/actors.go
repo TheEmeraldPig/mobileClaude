@@ -38,6 +38,16 @@ const (
 	itBerry
 	itMeat
 	itRoast
+	itBandage
+	itJam
+	itStew
+	itBarkArmor
+	itStoneArmor
+	itRod
+	itBlast
+	itGSalve
+	itEmberSword
+	itEmberArmor
 	nItems
 )
 
@@ -81,7 +91,15 @@ var items = [nItems]Item{
 	{"Crystal Armor", kArmor, 10, tierCol[4]},
 	{"Berries", kFood, 15, rgb(0xd04a8a)}, {"Raw Meat", kFood, 20, rgb(0xe07070)},
 	{"Roast", kFood, 50, rgb(0xb0602a)},
+	{"Bandage", kHeal, 15, rgb(0xe8e0d0)}, {"Berry Jam", kFood, 35, rgb(0xa02a6a)},
+	{"Stew", kFood, 90, rgb(0xc07a3a)}, {"Bark Armor", kArmor, 1, tierCol[0]},
+	{"Stone Armor", kArmor, 2, tierCol[1]}, {"Spark Rod", kWand, 6, rgb(0x7ce07a)},
+	{"Blast Bomb", kBomb, 60, rgb(0x803020)}, {"Greater Salve", kHeal, 80, rgb(0xff3a9a)},
+	{"Ember Sword", kSword, 32, rgb(0xff7a2a)}, {"Ember Armor", kArmor, 14, rgb(0xff7a2a)},
 }
+
+// basicRecipes are in the recipe book from the start.
+var basicRecipes = []int{itSword0, itPick0, itRoast, itBandage}
 
 type Stack struct{ ID, N int }
 
@@ -93,6 +111,18 @@ type Recipe struct {
 // Crafting is done by putting up to three items in the crafting slots. Each recipe's set of items
 // is its own, and recipes appear in the book once you have made them.
 var recipes = []Recipe{
+	{Stack{itSword0, 1}, []int{itWood, itWood}},
+	{Stack{itPick0, 1}, []int{itWood, itWood, itStone}},
+	{Stack{itBandage, 2}, []int{itFiber, itFiber}},
+	{Stack{itJam, 1}, []int{itBerry, itBerry}},
+	{Stack{itStew, 1}, []int{itMeat, itMeat, itBerry}},
+	{Stack{itBarkArmor, 1}, []int{itWood, itWood, itFiber}},
+	{Stack{itStoneArmor, 1}, []int{itStone, itStone, itStone}},
+	{Stack{itRod, 1}, []int{itWood, itCopper, itGel}},
+	{Stack{itBlast, 2}, []int{itGel, itEmber, itStone}},
+	{Stack{itGSalve, 1}, []int{itSalve, itGel, itCrystal}},
+	{Stack{itEmberSword, 1}, []int{itFiber, itEmber, itEmber}},
+	{Stack{itEmberArmor, 1}, []int{itEmber, itEmber, itEmber}},
 	{Stack{itRoast, 1}, []int{itMeat, itWood}},
 	{Stack{itSalve, 1}, []int{itFiber, itGel, itBerry}},
 	{Stack{itBomb, 3}, []int{itGel, itStone, itStone}},

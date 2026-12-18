@@ -708,7 +708,7 @@ func (g *Game) drawIcon(dst *ebiten.Image, id int, x, y, s, a float64) {
 		c = it.Col
 		name = map[int]string{kPick: "ipick", kSword: "isword", kWand: "iwand", kArmor: "iarmor", kBomb: "ibomb", kHeal: "isalve"}[it.Kind]
 		if name == "" {
-			name = map[int]string{itBerry: "iberry", itMeat: "imeat", itRoast: "imeat", itGel: "igel", itWood: "iwood", itFiber: "ifiber"}[id]
+			name = map[int]string{itBerry: "iberry", itJam: "iberry", itMeat: "imeat", itRoast: "imeat", itStew: "imeat", itGel: "igel", itWood: "iwood", itFiber: "ifiber"}[id]
 		}
 		if name == "" {
 			name = "iore"

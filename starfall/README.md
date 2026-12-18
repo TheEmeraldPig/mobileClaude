@@ -39,7 +39,28 @@ A run-based action platformer in the style of Magicite, written from scratch in 
   Owl marks hidden caves from afar (reach Ember Dunes).
 - **Survival and crafting:** keep the food bar up with berries, meat and roasts. Crafting works by
   experiment: click bag items into the three crafting slots and press Craft. A recipe goes in the
-  recipe book the first time you make it and stays there. Right-click two bag slots to swap them.
+  recipe book the first time you make it and stays there (the book has pages). Wood Sword, Wood Pick,
+  Roast and Bandage are in the book from the start. Right-click two bag slots to swap them.
+
+  | Makes | From |
+  |---|---|
+  | Wood Sword | wood, wood |
+  | Wood Pick | wood, wood, stone |
+  | Stone / Copper / Iron / Crystal Pick | wood + 2 stone / copper / iron; iron + 2 crystal |
+  | Stone / Copper / Iron / Crystal Sword | fiber + 2 stone / copper / iron / crystal |
+  | Ember Sword | fiber, ember, ember |
+  | Bark / Stone / Copper / Iron / Crystal / Ember Armor | wood, wood, fiber / 3 stone / 3 copper / 3 iron / 3 crystal / 3 ember |
+  | Spark Rod | wood, copper, gel |
+  | Crystal Wand | wood, crystal, crystal |
+  | Ember Staff | crystal, ember, ember |
+  | Bombs x3 | gel, stone, stone |
+  | Blast Bombs x2 | gel, ember, stone |
+  | Bandages x2 | fiber, fiber |
+  | Salve | fiber, gel, berries |
+  | Greater Salve | salve, gel, crystal |
+  | Roast | meat, wood |
+  | Berry Jam | berries, berries |
+  | Stew | meat, meat, berries |
   Each level-up raises a stat. Dying ends the run.
 - **Look:** pixel art, always scaled by whole numbers so pixels stay square, with text drawn from
   hard-edged glyphs (`game/text.go`). The player is built from a head, a body and pixel limbs
@@ -114,6 +135,6 @@ DISPLAY=:99 STARFALL_SCRIPT="10:start=0,120:shot=/tmp/a.png,130:quit" /tmp/sf
 # touch layout: STARFALL_TOUCH=1 STARFALL_SIZE=1200x560
 ```
 
-Script commands: `start=CLASS`, `pick`, `mix=ID;ID;ID`, `addmix=ID`, `level=N`, `title`, `petmenu`, `node=J`, `ev=KIND` (make the next stop this kind and pick it), `cave`, `act`, `pet=N`, `goto=X`, `x=TILE`, `give=ITEM*N`, `sel=N`, `bag`, `levelup`, `shop`,
+Script commands: `start=CLASS`, `pick`, `mix=ID;ID;ID`, `addmix=ID`, `level=N`, `knowall`, `title`, `petmenu`, `node=J`, `ev=KIND` (make the next stop this kind and pick it), `cave`, `act`, `pet=N`, `goto=X`, `x=TILE`, `give=ITEM*N`, `sel=N`, `bag`, `levelup`, `shop`,
 `input=moveX;aimX;aimY;use;jump`, `tonode=KIND`, `noinput`, `state`, `fps`, `pin=N`, `play`, `shot=PATH`, `quit`. Set `STARFALL_LAUNCHER=1` to
 show the launcher on Linux.

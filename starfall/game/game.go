@@ -91,6 +91,7 @@ type Game struct {
 	swingLen, swingDir, face    float64
 	walkT                       float64
 	heads                       [16]*ebiten.Image
+	bookPage                    int
 	before, unlocks             []string // what was unlocked when the run began, and what this run unlocked
 	cls, startItem              int
 	nextLevel, bag, paused      bool
@@ -133,6 +134,9 @@ func NewGame() *Game {
 	}
 	if g.meta.Known == nil {
 		g.meta.Known = map[int]bool{}
+	}
+	for _, id := range basicRecipes {
+		g.meta.Known[id] = true
 	}
 	if s := os.Getenv("STARFALL_SCRIPT"); s != "" {
 		g.script = strings.Split(s, ",")
@@ -835,13 +839,27 @@ func (g *Game) drawBag(dst *ebiten.Image) {
 	if n == 0 {
 		g.text(dst, "Try putting things you gather together.", cx, ry+u*22, u*11, rgb(0x8898c0), 0)
 	}
-	rh, rw, i := u*22, u*170, 0
+	rh, rw, i := u*22, u*170, -1
+	per := max(2, 2*int((py+ph-u*56-ry-u*14)/rh)) // recipes on a page
+	pages := (n + per - 1) / per
+	g.bookPage = min(g.bookPage, max(0, pages-1))
+	if pages > 1 {
+		g.text(dst, fmt.Sprintf("%d/%d", g.bookPage+1, pages), cx+rw*2-u*36, ry, u*11, rgb(0xc8d8ff), 1)
+		if g.button(dst, "<", cx+rw*2-u*74, ry-u*10, u*22, u*20, g.bookPage > 0) {
+			g.bookPage--
+		}
+		if g.button(dst, ">", cx+rw*2-u*20, ry-u*10, u*22, u*20, g.bookPage < pages-1) {
+			g.bookPage++
+		}
+	}
 	for _, r := range recipes {
 		if !g.meta.Known[r.Out.ID] {
 			continue
 		}
-		x, y := cx+float64(i%2)*(rw+u*8), ry+u*14+float64(i/2)*rh
-		i++
+		if i++; i/per != g.bookPage {
+			continue
+		}
+		x, y := cx+float64(i%2)*(rw+u*8), ry+u*14+float64(i%per/2)*rh
 		rrect(dst, x, y+u*1, rw, rh-u*2, u*4, color.RGBA{30, 34, 64, 230})
 		for j, id := range r.In {
 			g.drawIcon(dst, id, x+u*12+float64(j)*u*22, y+rh/2, u*18, 0)

@@ -23,7 +23,7 @@ var classes = []Class{
 	{"Wanderer", "No strengths, no weaknesses", "", "hatwanderer", rgb(0xb89a5a), [4]int{3, 3, 3, 2}, nil},
 	{"Knight", "+40 health", "Defeat a boss", "hat0", rgb(0x5a78c8), [4]int{5, 3, 2, 1}, func(m *Meta) bool { return m.Bosses >= 1 }},
 	{"Ranger", "Faster, with an extra air jump", "Reach Glowcap Hollow", "hat1", rgb(0x4a9a50), [4]int{3, 3, 5, 1}, func(m *Meta) bool { return m.Best >= 4 }},
-	{"Mystic", "+40 mana, -20 health", "Craft a wand", "hat2", rgb(0x8a5ad0), [4]int{2, 2, 3, 5}, func(m *Meta) bool { return m.Known[itWand0] }},
+	{"Mystic", "+40 mana, -20 health", "Craft a wand or rod", "hat2", rgb(0x8a5ad0), [4]int{2, 2, 3, 5}, func(m *Meta) bool { return m.Known[itWand0] || m.Known[itRod] }},
 	{"Miner", "Gathers twice as fast", "Break 100 trees, rocks or ores", "hat3", rgb(0xd0883a), [4]int{3, 3, 3, 1}, func(m *Meta) bool { return m.Mined >= 100 }},
 	{"Hunter", "+25% damage", "Defeat 150 creatures", "hat4", rgb(0xa84a3a), [4]int{3, 5, 3, 1}, func(m *Meta) bool { return m.Kills >= 150 }},
 	{"Cook", "Gets hungry half as fast", "Cook 10 roasts", "hat5", rgb(0xe0d8c8), [4]int{4, 2, 3, 2}, func(m *Meta) bool { return m.Cooked >= 10 }},

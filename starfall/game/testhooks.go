@@ -44,6 +44,10 @@ func (g *Game) runScript() {
 			g.pickNode(0)
 		case "act":
 			g.force = &Input{interact: true}
+		case "knowall":
+			for _, r := range recipes {
+				g.meta.Known[r.Out.ID] = true
+			}
 		case "petmenu":
 			g.petMenu = true
 		case "title":
