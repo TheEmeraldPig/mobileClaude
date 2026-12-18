@@ -107,14 +107,12 @@ jobs:
             adb shell am start -n com.theemeraldpig.glowdelve/.MainActivity
             sleep 40
             adb exec-out screencap -p > shot-menu.png
-            # New delve (first button on a fresh install), then the gold button at the bottom right
-            SIZE=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); A=${SIZE%x*}; B=${SIZE#*x}
-            if [ "$A" -gt "$B" ]; then WD=$A; HT=$B; else WD=$B; HT=$A; fi
-            echo "screen ${WD}x${HT}"
-            adb shell input swipe $((WD*77/100)) $((HT*38/100)) $((WD*77/100)) $((HT*38/100)) 600
+            # New delve (first button on a fresh install), then the gold button at the bottom right.
+            # Each script line runs in its own shell, so the emulator's 640x320 screen is written out.
+            adb shell input swipe 492 123 492 123 600
             sleep 20
             adb exec-out screencap -p > shot-classes.png
-            adb shell input swipe $((WD*85/100)) $((HT*88/100)) $((WD*85/100)) $((HT*88/100)) 600
+            adb shell input swipe 560 290 560 290 600
             sleep 45
             adb exec-out screencap -p > shot-game.png
             adb logcat -d > logcat.txt
