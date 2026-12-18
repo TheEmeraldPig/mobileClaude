@@ -248,7 +248,7 @@ func (g *Game) endRun() {
 // Input
 func (g *Game) readInput() {
 	in := &g.in
-	*in = Input{ax: in.ax, ay: in.ay}
+	*in = Input{ax: in.ax, ay: in.ay, taps: in.taps, rtaps: in.rtaps}
 	if g.force != nil {
 		*in = *g.force
 		return
@@ -565,14 +565,16 @@ func (g *Game) Draw(dst *ebiten.Image) {
 		}
 	}
 	g.camX, g.camY = cam[0], cam[1]
-	for _, t := range [][][2]float64{g.in.taps, g.in.rtaps} {
-		for i := range t {
-			t[i][0] /= g.uiK
-			t[i][1] /= g.uiK
+	// clicks wait here until a frame draws the buttons they hit, however update and draw rates differ
+	for _, t := range []*[][2]float64{&g.in.taps, &g.in.rtaps} {
+		for i := range *t {
+			(*t)[i][0] /= g.uiK
+			(*t)[i][1] /= g.uiK
 		}
 	}
 	g.W, g.H, pixelArt = uw, uh, true
 	g.drawUI(g.ui)
+	g.in.taps, g.in.rtaps = nil, nil
 	g.W, g.H, pixelArt = sw, sh, false
 	op = &ebiten.DrawImageOptions{}
 	op.GeoM.Scale(g.uiK, g.uiK)

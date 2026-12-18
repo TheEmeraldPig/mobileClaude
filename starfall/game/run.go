@@ -174,8 +174,8 @@ func (g *Game) drawMap(dst *ebiten.Image) {
 	if g.event < 0 {
 		return
 	}
-	px, py, pw := W/2-u*180, H*.24, u*360
-	g.panel(dst, px, py, pw, H*.56)
+	px, py, pw := W/2-u*180, H/2-u*130, u*360
+	g.panel(dst, px, py, pw, u*272)
 	switch g.event {
 	case rShop:
 		g.text(dst, "Wandering merchant", W/2, py+u*20, u*18, gold, 1)
@@ -208,7 +208,7 @@ func (g *Game) drawMap(dst *ebiten.Image) {
 			g.event = -1
 		}
 	}
-	if g.button(dst, "Leave", W/2-u*60, py+H*.56-u*46, u*120, u*34, true) {
+	if g.button(dst, "Leave", W/2-u*60, py+u*226, u*120, u*32, true) {
 		g.event = -1
 	}
 }
@@ -219,6 +219,7 @@ func (g *Game) enterCamp() {
 	g.ents, g.shots, g.drops, g.parts, g.outside = nil, nil, nil, nil, nil
 	g.pl = Body{X: 12, Y: g.lv.ground(12) - 2.1, W: .9, H: 2}
 	g.inv, g.hp, g.maxHP, g.food, g.levelUps = [16]Stack{}, 100, 100, 100, 0
+	g.spdMul, g.maxJumps, g.paused, g.bag = 1, g.meta.Up[3], false, false
 	g.petX, g.petY = 10, g.lv.ground(10)
 	g.buildSprites()
 	g.st, g.camX, g.banner, g.bannerT = stPlay, -1e9, "Camp", 2.5

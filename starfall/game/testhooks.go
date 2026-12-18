@@ -39,8 +39,9 @@ func (g *Game) runScript() {
 			g.st = stPlay
 		case "node":
 			g.pickNode(int(num(arg)))
-		case "ev": // show a map event panel
-			g.st, g.event = stMap, int(num(arg))
+		case "ev": // make the first stop this kind and pick it
+			g.route[len(g.path)][0] = int(num(arg))
+			g.pickNode(0)
 		case "act":
 			g.force = &Input{interact: true}
 		case "camp":

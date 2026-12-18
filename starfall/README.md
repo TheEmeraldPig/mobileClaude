@@ -90,6 +90,6 @@ DISPLAY=:99 STARFALL_SCRIPT="10:start=0,120:shot=/tmp/a.png,130:quit" /tmp/sf
 # touch layout: STARFALL_TOUCH=1 STARFALL_SIZE=1200x560
 ```
 
-Script commands: `start=CLASS`, `pick`, `mix=ID;ID;ID`, `addmix=ID`, `level=N`, `camp`, `node=J`, `ev=KIND`, `cave`, `act`, `pet=N`, `goto=X`, `x=TILE`, `give=ITEM*N`, `sel=N`, `bag`, `levelup`, `shop`,
+Script commands: `start=CLASS`, `pick`, `mix=ID;ID;ID`, `addmix=ID`, `level=N`, `camp`, `node=J`, `ev=KIND` (make the next stop this kind and pick it), `cave`, `act`, `pet=N`, `goto=X`, `x=TILE`, `give=ITEM*N`, `sel=N`, `bag`, `levelup`, `shop`,
 `input=moveX;aimX;aimY;use;jump`, `tonode=KIND`, `noinput`, `state`, `fps`, `pin=N`, `play`, `shot=PATH`, `quit`. Set `STARFALL_LAUNCHER=1` to
 show the launcher on Linux.
