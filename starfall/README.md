@@ -102,7 +102,7 @@ which makes false virus alerts less likely. Code: `game/launcher.go`; the build 
   baked into strips with grass tufts, flowers, soil and pebbles.
 - `game/run.go`: classes, pets, the route map and its events, caves.
 - `game/living.go`: ambient particles, grass, butterflies, cave mouths and the cave wall.
-- `game/game.go`: the loop, input (touch and PC), HUD, bag and crafting, the upgrades shop, saves.
+- `game/game.go`: the loop, input (touch and PC), HUD, bag and crafting, title menu, saves.
 - `game/testhooks.go`: scripted runs for screenshots.
 
 ## Testing
