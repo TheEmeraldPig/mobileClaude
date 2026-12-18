@@ -3,27 +3,44 @@
 A run-based action platformer in the style of Magicite, written from scratch in Go with
 [Ebitengine](https://ebitengine.org) (it shares no code with Mote).
 
-- **Title menu:** Play (pick a class, then the map), Upgrades (spend star shards on permanent
-  upgrades) and Pets (buy a pet or pick which one comes along). Every menu is a fixed-size box in the
-  middle of the screen, so it fits any window shape.
-- **New run screen:** every class is shown as a row of heads, each with its own headgear (helmet,
-  hood, wizard hat, lamp hat, bandana, chef's hat, crown); click one to pick it and see its perk and
-  stat bars. Locked classes are dark, with how to unlock them. Below, click the item you start with:
-  nothing, or anything you have ever crafted. Bare hands punch creatures and slowly break trees and
-  rocks. Knight, Ranger and Mystic are open from the start; Miner (break 100 trees, rocks or ores),
-  Hunter (defeat 150 creatures), Cook (cook 10 roasts) and Starborn (win a run) unlock by playing.
+- **Title menu:** Play and Pets. Nothing carries over between runs except what you unlock (classes,
+  pets) and the recipes and starting items you have discovered. Star shards are spent at merchants
+  during a run.
+- **New run screen:** every class is shown as a grid of heads, each with its own headgear; click one to
+  pick it and see its perk and stat bars. Locked classes are dark, with how to unlock them. Below,
+  click the item you start with: nothing, or anything you have ever crafted. Bare hands punch
+  creatures and slowly break trees and rocks. Every run starts as a **Wanderer** until more unlock:
+
+  | Class | Perk | Unlock |
+  |---|---|---|
+  | Wanderer | none | always |
+  | Knight | +40 health | defeat a boss |
+  | Ranger | faster, extra air jump | reach Glowcap Hollow |
+  | Mystic | +40 mana, -20 health | craft a wand |
+  | Miner | gathers twice as fast | break 100 trees, rocks or ores |
+  | Hunter | +25% damage | defeat 150 creatures |
+  | Cook | hungry half as fast | cook 10 roasts |
+  | Brawler | fists hit 3x as hard | defeat 25 creatures bare-handed |
+  | Alchemist | salves heal 2x | use 10 salves |
+  | Bomber | bombs hit 2x | throw 40 bombs |
+  | Explorer | sees hidden caves from afar, a little faster | explore 5 hidden caves |
+  | Survivor | +20 health, heals 2x as fast | play 10 runs |
+  | Starborn | +30 health and mana | win a run |
+
+  The run-over screen lists anything the run unlocked.
 - **Map:** a run crosses Verdant Reach, Glowcap Hollow and Ember Dunes. Before each step you pick the
   next stop: a fight level, a merchant, a rest (heals and fills food) or a shrine (trade health for a
   level-up). Every third stop is the biome's boss.
 - **Levels:** smooth natural land that can't be destroyed, with steep rocky slopes and floating
   ledges. Hit trees, rocks and ore with your pick to gather. Most levels hide a cave entrance
   (press F): a dark cave with ore and sometimes a chest, and a portal back out.
-- **Pets:** Fox (pulls in drops from far away), Lumen (lights your way), Biter (bites nearby
-  creatures) and Owl (marks hidden caves from afar).
+- **Pets** (unlocked by playing, one at a time): Fox pulls in drops from far away (defeat 50
+  creatures), Lumen lights your way (explore 2 caves), Biter bites nearby creatures (defeat 2 bosses),
+  Owl marks hidden caves from afar (reach Ember Dunes).
 - **Survival and crafting:** keep the food bar up with berries, meat and roasts. Crafting works by
   experiment: click bag items into the three crafting slots and press Craft. A recipe goes in the
   recipe book the first time you make it and stays there. Right-click two bag slots to swap them.
-  Each level-up raises a stat. Dying ends the run; star shards carry over.
+  Each level-up raises a stat. Dying ends the run.
 - **Look:** pixel art, always scaled by whole numbers so pixels stay square, with text drawn from
   hard-edged glyphs (`game/text.go`). The player is built from a head, a body and pixel limbs
   (`drawHero`): legs swing as you walk, the front arm and held item point at the mouse, the head nods

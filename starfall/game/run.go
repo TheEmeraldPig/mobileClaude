@@ -12,20 +12,31 @@ import (
 
 // Classes: the first three are open from the start, the rest unlock by playing.
 type Class struct {
-	Name, Desc, Lock string
-	Stats            [4]int // health, damage, speed, magic, out of 5, for the new-run screen
-	ok               func(m *Meta) bool
+	Name, Desc, Lock, Hat string
+	Col                   color.RGBA
+	Stats                 [4]int // health, damage, speed, magic, out of 5, for the new-run screen
+	ok                    func(m *Meta) bool
 }
 
+// Every run starts as a Wanderer until other classes are unlocked by playing.
 var classes = []Class{
-	{"Knight", "+40 health", "", [4]int{5, 3, 2, 1}, nil},
-	{"Ranger", "Faster, with an extra air jump", "", [4]int{3, 3, 5, 1}, nil},
-	{"Mystic", "+40 mana, -20 health", "", [4]int{2, 2, 3, 5}, nil},
-	{"Miner", "Gathers twice as fast", "Break 100 trees, rocks or ores", [4]int{3, 3, 3, 1}, func(m *Meta) bool { return m.Mined >= 100 }},
-	{"Hunter", "+25% damage", "Defeat 150 creatures", [4]int{3, 5, 3, 1}, func(m *Meta) bool { return m.Kills >= 150 }},
-	{"Cook", "Gets hungry half as fast", "Cook 10 roasts", [4]int{4, 2, 3, 2}, func(m *Meta) bool { return m.Cooked >= 10 }},
-	{"Starborn", "+30 health and mana", "Win a run", [4]int{4, 3, 3, 4}, func(m *Meta) bool { return m.Wins >= 1 }},
+	{"Wanderer", "No strengths, no weaknesses", "", "hatwanderer", rgb(0xb89a5a), [4]int{3, 3, 3, 2}, nil},
+	{"Knight", "+40 health", "Defeat a boss", "hat0", rgb(0x5a78c8), [4]int{5, 3, 2, 1}, func(m *Meta) bool { return m.Bosses >= 1 }},
+	{"Ranger", "Faster, with an extra air jump", "Reach Glowcap Hollow", "hat1", rgb(0x4a9a50), [4]int{3, 3, 5, 1}, func(m *Meta) bool { return m.Best >= 4 }},
+	{"Mystic", "+40 mana, -20 health", "Craft a wand", "hat2", rgb(0x8a5ad0), [4]int{2, 2, 3, 5}, func(m *Meta) bool { return m.Known[itWand0] }},
+	{"Miner", "Gathers twice as fast", "Break 100 trees, rocks or ores", "hat3", rgb(0xd0883a), [4]int{3, 3, 3, 1}, func(m *Meta) bool { return m.Mined >= 100 }},
+	{"Hunter", "+25% damage", "Defeat 150 creatures", "hat4", rgb(0xa84a3a), [4]int{3, 5, 3, 1}, func(m *Meta) bool { return m.Kills >= 150 }},
+	{"Cook", "Gets hungry half as fast", "Cook 10 roasts", "hat5", rgb(0xe0d8c8), [4]int{4, 2, 3, 2}, func(m *Meta) bool { return m.Cooked >= 10 }},
+	{"Brawler", "Fists hit three times as hard", "Defeat 25 creatures bare-handed", "hatbrawler", rgb(0xd03c6c), [4]int{4, 4, 3, 1}, func(m *Meta) bool { return m.Punched >= 25 }},
+	{"Alchemist", "Salves heal twice as much", "Use 10 salves", "hatalchemist", rgb(0x3aa898), [4]int{3, 2, 3, 4}, func(m *Meta) bool { return m.Salves >= 10 }},
+	{"Bomber", "Bombs hit twice as hard", "Throw 40 bombs", "hatbomber", rgb(0x7a5a3a), [4]int{3, 4, 3, 1}, func(m *Meta) bool { return m.Bombs >= 40 }},
+	{"Explorer", "Spots hidden caves from afar, a little faster", "Explore 5 hidden caves", "hatexplorer", rgb(0xb8a070), [4]int{3, 2, 4, 2}, func(m *Meta) bool { return m.Caves >= 5 }},
+	{"Survivor", "+20 health, heals twice as fast", "Play 10 runs", "hatsurvivor", rgb(0x5a7a5a), [4]int{4, 2, 3, 2}, func(m *Meta) bool { return m.Runs >= 10 }},
+	{"Starborn", "+30 health and mana", "Win a run", "hat6", rgb(0xe8c040), [4]int{4, 3, 3, 4}, func(m *Meta) bool { return m.Wins >= 1 }},
 }
+
+// is says whether this run's class is the one named.
+func (g *Game) is(name string) bool { return classes[g.cls].Name == name }
 
 // startOpts are the items you may begin a run with: nothing, or one of anything you have crafted.
 func (g *Game) startOpts() []Stack {
@@ -38,19 +49,34 @@ func (g *Game) startOpts() []Stack {
 	return o
 }
 
+// unlockedNames lists the classes and pets unlocked so far.
+func (g *Game) unlockedNames() (n []string) {
+	for _, c := range classes {
+		if c.unlocked(&g.meta) {
+			n = append(n, c.Name)
+		}
+	}
+	for _, p := range pets {
+		if p.ok(&g.meta) {
+			n = append(n, p.Name+" (pet)")
+		}
+	}
+	return n
+}
+
 func (c Class) unlocked(m *Meta) bool { return c.ok == nil || c.ok(m) }
 
-// Pets are bought from the title menu and follow you through runs.
+// Pets are unlocked by playing and follow you through runs.
 var pets = []struct {
-	Name, Desc, Sprite string
-	Cost               int
-	Fly                bool
-	Col                color.RGBA
+	Name, Desc, Sprite, Lock string
+	Fly                      bool
+	Col                      color.RGBA
+	ok                       func(m *Meta) bool
 }{
-	{"Fox", "Fetches drops from far away", "fox", 40, false, rgb(0xe08848)},
-	{"Lumen", "A glowing sprite that lights your way", "lumen", 40, true, rgb(0x90ffe0)},
-	{"Biter", "A beetle that bites nearby creatures", "beetle", 60, false, rgb(0x5a8ad8)},
-	{"Owl", "Spots hidden caves from afar", "owl", 50, true, rgb(0xb08a60)},
+	{"Fox", "Fetches drops from far away", "fox", "Defeat 50 creatures", false, rgb(0xe08848), func(m *Meta) bool { return m.Kills >= 50 }},
+	{"Lumen", "A glowing sprite that lights your way", "lumen", "Explore 2 hidden caves", true, rgb(0x90ffe0), func(m *Meta) bool { return m.Caves >= 2 }},
+	{"Biter", "A beetle that bites nearby creatures", "beetle", "Defeat 2 bosses", false, rgb(0x5a8ad8), func(m *Meta) bool { return m.Bosses >= 2 }},
+	{"Owl", "Spots hidden caves from afar", "owl", "Reach Ember Dunes", true, rgb(0xb08a60), func(m *Meta) bool { return m.Best >= 7 }},
 }
 
 func (g *Game) hasPet(name string) bool { return g.meta.Pet > 0 && pets[g.meta.Pet-1].Name == name }
@@ -263,6 +289,7 @@ func (g *Game) interact() {
 		g.buildSprites()
 		g.populate()
 		g.camX, g.banner, g.bannerT = -1e9, "Hidden cave", 2.5
+		g.meta.Caves++
 	}
 }
 
@@ -284,26 +311,24 @@ func (g *Game) drawPetMenu(dst *ebiten.Image) {
 	W, u := float64(g.W), g.u()
 	pw := u * 400
 	px, py := g.box(pw, u*300)
-	g.text(dst, "Pet keeper", W/2, py+u*20, u*20, gold, 1)
-	g.text(dst, fmt.Sprintf("%d star shards", g.meta.Shards), W/2, py+u*40, u*12, gold, 1)
+	g.text(dst, "Pets", W/2, py+u*24, u*20, gold, 1)
 	for i, p := range pets {
 		y := py + u*58 + float64(i)*u*46
-		blit(dst, spr(p.Sprite+"1", p.Col), px+u*30, y+u*30, 2, false, 1)
-		g.text(dst, p.Name, px+u*58, y+u*12, u*14, color.White, 0)
-		g.text(dst, p.Desc, px+u*58, y+u*28, u*10, rgb(0xa8b8d8), 0)
-		label, on := fmt.Sprintf("%d shards", p.Cost), g.meta.Shards >= p.Cost
-		if g.meta.PetOwned[i] {
-			label, on = "Take along", g.meta.Pet != i+1
-			if !on {
-				label = "With you"
-			}
+		ok := p.ok(&g.meta)
+		var br float32 = 1
+		desc := p.Desc
+		if !ok {
+			br, desc = .15, "Locked: "+p.Lock
 		}
-		if g.button(dst, label, px+pw-u*120, y+u*6, u*104, u*30, on) {
-			if !g.meta.PetOwned[i] {
-				g.meta.Shards -= p.Cost
-				g.meta.PetOwned[i] = true
-			}
-			g.meta.Pet = i + 1
+		blit(dst, spr(p.Sprite+"1", p.Col), px+u*30, y+u*30, 2, false, br)
+		g.text(dst, p.Name, px+u*58, y+u*12, u*14, color.White, 0)
+		g.text(dst, desc, px+u*58, y+u*28, u*10, rgb(0xa8b8d8), 0)
+		label := "Take along"
+		if g.meta.Pet == i+1 {
+			label = "With you"
+		}
+		if g.button(dst, label, px+pw-u*120, y+u*6, u*104, u*30, ok) {
+			g.meta.Pet = (i + 1) * b2i(g.meta.Pet != i+1) // click again to leave it at home
 			g.Save()
 		}
 	}
@@ -316,7 +341,7 @@ func (g *Game) drawPetMenu(dst *ebiten.Image) {
 func (g *Game) classHead(i int) *ebiten.Image {
 	if g.heads[i] == nil {
 		g.heads[i] = ebiten.NewImage(18, 22)
-		g.drawHero(g.heads[i], 9, 32, pose{f: 1, aim: 10, br: 1, col: classCols[i], hat: i, lookX: 4})
+		g.drawHero(g.heads[i], 9, 32, pose{f: 1, aim: 10, br: 1, col: classes[i].Col, hat: classes[i].Hat, lookX: 4})
 	}
 	return g.heads[i]
 }
@@ -325,16 +350,16 @@ func (g *Game) classHead(i int) *ebiten.Image {
 func (g *Game) drawClassPick(dst *ebiten.Image) {
 	W, u := float64(g.W), g.u()
 	pw := u * 560
-	px, py := g.box(pw, u*320)
+	px, py := g.box(pw, u*352)
 	m := &g.meta
 	opts := g.startOpts()
 	m.Start = min(m.Start, len(opts)-1)
 	dim := rgb(0x8890a8)
 	g.text(dst, "Choose a class", W/2, py+u*18, u*16, gold, 1)
-	s := u * 70
-	x0 := W/2 - s*float64(len(classes))/2
+	s, per := u*62, 7
 	for i, c := range classes {
-		x, y := x0+float64(i)*s, py+u*32
+		n := min(per, len(classes)-i/per*per) // heads in this row
+		x, y := W/2-s*float64(n)/2+float64(i%per)*s, py+u*30+float64(i/per)*s
 		ok := c.unlocked(m)
 		bg := color.RGBA{8, 10, 24, 200}
 		if i == m.Class {
@@ -346,36 +371,36 @@ func (g *Game) drawClassPick(dst *ebiten.Image) {
 		if !ok {
 			br = .15
 		}
-		blit(dst, g.classHead(i), x+s/2, y+s-u*1, int(math.Max(1, math.Floor(s/22))), false, br)
+		blit(dst, g.classHead(i), x+s/2, y+s-u*1, int(math.Max(1, math.Round(s/20))), false, br)
 		if g.tapped(x, y, s, s) {
 			m.Class = i
 		}
 	}
 	c := classes[m.Class]
-	g.text(dst, c.Name, W/2, py+u*122, u*20, color.White, 1)
+	g.text(dst, c.Name, W/2, py+u*174, u*20, color.White, 1)
 	if c.unlocked(m) {
-		g.text(dst, c.Desc, W/2, py+u*141, u*11, rgb(0xa8b8d8), 1)
+		g.text(dst, c.Desc, W/2, py+u*193, u*11, rgb(0xa8b8d8), 1)
 		for i, st := range []string{"Health", "Damage", "Speed", "Magic"} {
-			x, y := W/2-u*250+float64(i)*u*128, py+u*160
+			x, y := W/2-u*250+float64(i)*u*128, py+u*211
 			g.text(dst, st, x+u*40, y, u*10, dim, 2)
 			for k := 0; k < 5; k++ {
 				col := color.RGBA{40, 44, 70, 255}
 				if k < c.Stats[i] {
-					col = classCols[m.Class]
+					col = c.Col
 				}
 				rrect(dst, x+u*46+float64(k)*u*11, y-u*4, u*9, u*8, 0, col)
 			}
 		}
 	} else {
-		g.text(dst, "Locked: "+c.Lock, W/2, py+u*146, u*12, rgb(0xff9a8a), 1)
+		g.text(dst, "Locked: "+c.Lock, W/2, py+u*196, u*12, rgb(0xff9a8a), 1)
 	}
 	// the item you start with: nothing, or anything you have crafted before
-	g.text(dst, "Start with", W/2, py+u*186, u*13, gold, 1)
-	is := u * 36
-	per := 12
+	g.text(dst, "Start with", W/2, py+u*234, u*13, gold, 1)
+	is := u * 34
+	per = 14
 	for i, o := range opts {
 		x := W/2 - is*float64(min(len(opts), per))/2 + float64(i%per)*is
-		y := py + u*198 + float64(i/per)*is
+		y := py + u*244 + float64(i/per)*is
 		bg := color.RGBA{8, 10, 24, 200}
 		if i == m.Start {
 			rrect(dst, x+u*1, y, is-u*2, is, u*5, gold)
@@ -396,11 +421,11 @@ func (g *Game) drawClassPick(dst *ebiten.Image) {
 			name += fmt.Sprintf(" x%d", o.N)
 		}
 	}
-	g.text(dst, name, W/2, py+u*208+float64((len(opts)-1)/per+1)*is, u*11, rgb(0xa8b8d8), 1)
-	if g.button(dst, "Back", px+u*16, py+u*278, u*100, u*30, true) {
+	g.text(dst, name, W/2, py+u*252+float64((len(opts)-1)/per+1)*is, u*11, rgb(0xa8b8d8), 1)
+	if g.button(dst, "Back", px+u*16, py+u*312, u*100, u*30, true) {
 		g.picking = false
 	}
-	if g.button(dst, "Start", px+pw-u*156, py+u*274, u*140, u*36, c.unlocked(m)) {
+	if g.button(dst, "Start", px+pw-u*156, py+u*308, u*140, u*36, c.unlocked(m)) {
 		g.picking = false
 		g.Save()
 		g.newRun(m.Class)
@@ -421,4 +446,11 @@ func (g *Game) textWrap(dst *ebiten.Image, s string, x, y, size, w float64, c co
 		}
 		line += word
 	}
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }

@@ -135,7 +135,7 @@ func (g *Game) drawCave(dst *ebiten.Image, nd *Node) {
 	x, y := g.sx(nd.X), g.sy(nd.Y)
 	blit(dst, g.mouth, x, y+3, 1, false, 1)
 	cx, _ := center(&g.pl)
-	if g.hasPet("Owl") || math.Abs(cx-nd.X) < 5 {
+	if g.hasPet("Owl") || g.is("Explorer") || math.Abs(cx-nd.X) < 5 {
 		by := y - 40 + math.Round(math.Sin(g.time*4)*2)
 		for i := 0; i < 3; i++ {
 			img(dst, whiteImg, math.Round(x)-float64(i), by-float64(i)*2, float64(i*2+1), 1, gold)

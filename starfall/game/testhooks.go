@@ -74,8 +74,6 @@ func (g *Game) runScript() {
 			g.levelUps++
 		case "pick":
 			g.picking = true
-		case "shop":
-			g.st = stShop
 		case "shot":
 			g.shotPath = arg
 		case "input": // input=moveX;aimX;aimY;use;jump  (aim in world tiles)

@@ -369,8 +369,10 @@ func (g *Game) killEnt(e *Ent) {
 	g.burst(cx, cy, 24, kd.Col, 8)
 	g.xp += kd.XP
 	g.meta.Kills++
-	sh := int(float64(kd.Shards) * (1 + .25*float64(g.meta.Up[4])))
-	g.dropItem(cx, cy, -1, sh)
+	g.dropItem(cx, cy, -1, kd.Shards)
+	if id := g.inv[g.sel].ID; id == 0 || items[id].Kind == kMat {
+		g.meta.Punched++
+	}
 	if kd.Drop != 0 {
 		g.dropItem(cx, cy, kd.Drop, 1+rand.Intn(2))
 	}
@@ -378,6 +380,7 @@ func (g *Game) killEnt(e *Ent) {
 		g.dropItem(cx, cy, itMeat, 1)
 	}
 	if kd.AI >= aiBoar {
+		g.meta.Bosses++
 		g.lv.portal = true
 		g.banner, g.bannerT = kd.Name+" defeated!", 3
 		for i := 0; i < 6; i++ {
@@ -652,7 +655,7 @@ func (g *Game) updatePlayer(dt float64) {
 	reach := 5.0
 	switch it.Kind {
 	case kMat: // bare hands: punch creatures, or slowly break trees and rocks
-		if g.useCd <= 0 && !g.strike(2, 1.8, .35) {
+		if g.useCd <= 0 && !g.strike(2*float64(1+2*b2i(g.is("Brawler"))), 1.8, .35) {
 			g.gather(-1, 2.5)
 		}
 	case kPick:
@@ -678,15 +681,18 @@ func (g *Game) updatePlayer(dt float64) {
 		}
 		g.useCd = .5
 		g.take(sel.ID, 1)
-		g.shoot(cx, cy, in.ax, in.ay-1, 13, Shot{R: .3, Dmg: it.Pow, Kind: 1, Friendly: true, Grav: 25, Col: it.Col, Life: 2})
+		g.meta.Bombs++
+		g.shoot(cx, cy, in.ax, in.ay-1, 13, Shot{R: .3, Dmg: it.Pow * float64(1+b2i(g.is("Bomber"))), Kind: 1, Friendly: true, Grav: 25, Col: it.Col, Life: 2})
 	case kHeal:
 		if g.useCd > 0 || g.hp >= g.maxHP {
 			return
 		}
 		g.useCd = 1
 		g.take(sel.ID, 1)
-		g.hp = math.Min(g.maxHP, g.hp+it.Pow)
-		g.popText(cx, cy-1, fmt.Sprintf("+%d", int(it.Pow)), rgb(0x60ff90))
+		g.meta.Salves++
+		heal := it.Pow * float64(1+b2i(g.is("Alchemist")))
+		g.hp = math.Min(g.maxHP, g.hp+heal)
+		g.popText(cx, cy-1, fmt.Sprintf("+%d", int(heal)), rgb(0x60ff90))
 	case kFood:
 		if g.useCd > 0 || g.food >= 99 {
 			return

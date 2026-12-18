@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"image"
 	"image/color"
 	"math"
@@ -503,7 +502,8 @@ type pose struct {
 	f, walk, speed, air float64 // facing, walk phase, speed, air: 0 ground, -1 rising, 1 falling
 	aim, lookX, lookY   float64 // front arm angle; where the eyes look
 	squash              bool
-	item, hat           int
+	item                int
+	hat                 string
 	br                  float32
 	col                 color.RGBA
 }
@@ -514,12 +514,12 @@ func (g *Game) drawPlayer(dst *ebiten.Image) {
 		return
 	}
 	cx, cy := center(p)
-	ps := pose{f: g.face, walk: g.walkT, speed: math.Abs(p.VX), squash: g.squash > 0, br: 1, col: classCols[g.cls],
+	ps := pose{f: g.face, walk: g.walkT, speed: math.Abs(p.VX), squash: g.squash > 0, br: 1, col: classes[g.cls].Col,
 		aim: math.Atan2(g.in.ay-cy, g.in.ax-cx), lookX: g.in.ax - cx, lookY: g.in.ay - cy}
 	if !p.Ground {
 		ps.air = math.Copysign(1, p.VY)
 	}
-	ps.hat = g.cls
+	ps.hat = classes[g.cls].Hat
 	if g.inv0 > .6 {
 		ps.br = 2
 	}
@@ -625,14 +625,11 @@ func (g *Game) drawHero(dst *ebiten.Image, cx, by float64, ps pose) {
 		}
 		dot(hx-7+x, hy-7+look+2-eh, 1, eh, ol)
 	}
-	blit(dst, spr(fmt.Sprint("hat", ps.hat), cc), hx, hy-7, 1, f < 0, ps.br)
+	blit(dst, spr(ps.hat, cc), hx, hy-7, 1, f < 0, ps.br)
 	if math.Sin(aim) >= -.3 {
 		front()
 	}
 }
-
-// classCols dress the player for each class.
-var classCols = []color.RGBA{rgb(0x5a78c8), rgb(0x4a9a50), rgb(0x8a5ad0), rgb(0xd0883a), rgb(0xa84a3a), rgb(0xe0d8c8), rgb(0xe8c040)}
 
 var entSprite = []string{"gloop1", "buzz", "tusk", "spore", "moth", "wisp", "shard", "tusk", "spore", "star"}
 

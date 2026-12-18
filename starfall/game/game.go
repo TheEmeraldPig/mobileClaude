@@ -1,5 +1,5 @@
 // Package game is Starfall: a run-based action platformer. Fight through generated open-sky
-// levels, mine and craft gear, beat each biome's boss, and spend star shards on upgrades.
+// levels, mine and craft gear, beat each biome's boss, and unlock new classes and pets as you play.
 package game
 
 import (
@@ -11,6 +11,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -25,7 +26,6 @@ var DataDir string // save folder; empty means the user config folder
 
 const (
 	stTitle = iota
-	stShop
 	stPlay
 	stOver
 	stLaunch
@@ -33,13 +33,13 @@ const (
 )
 
 type Meta struct {
-	Shards, Runs, Best, Wins int
-	Up                       [5]int
+	Runs, Best, Wins         int
 	Pin                      int          // launcher: build to play, 0 = newest
 	NoAutoUpdate, Fullscreen bool         // launcher settings
 	Known                    map[int]bool // recipes discovered, by item made
-	Kills, Mined, Cooked     int          // for unlocking classes
-	PetOwned                 [4]bool
+	Kills, Mined, Cooked     int          // for unlocking classes and pets
+	Punched, Salves, Bombs   int
+	Caves, Bosses            int
 	Pet                      int // pet taken along, 0 = none
 	Class, Start             int // last picks on the new-run screen
 }
@@ -50,17 +50,6 @@ var stats = []struct{ Name, Desc string }{
 	{"Vitality", "+20 max health"},
 	{"Agility", "+8% speed, +20% gathering"},
 	{"Wisdom", "+20 mana, faster healing"},
-}
-
-var upgrades = []struct {
-	Name, Desc string
-	Max, Cost  int
-}{
-	{"Vitality", "+15 max health", 5, 20},
-	{"Might", "+10% damage", 5, 25},
-	{"Toolkit", "Start with a better pick", 2, 60},
-	{"Rocket Boots", "+1 air jump", 1, 80},
-	{"Fortune", "+25% star shards", 4, 30},
 }
 
 type Input struct {
@@ -101,7 +90,8 @@ type Game struct {
 	squash, inv0, useCd, swing  float64
 	swingLen, swingDir, face    float64
 	walkT                       float64
-	heads                       [7]*ebiten.Image
+	heads                       [16]*ebiten.Image
+	before, unlocks             []string // what was unlocked when the run began, and what this run unlocked
 	cls, startItem              int
 	nextLevel, bag, paused      bool
 	banner                      string
@@ -178,36 +168,41 @@ func (g *Game) Save() {
 }
 
 func (g *Game) newRun(class int) {
-	m := g.meta.Up
 	g.seed = rand.Intn(1 << 30)
-	g.maxHP = 100 + 15*float64(m[0])
+	g.maxHP = 100
 	g.hp, g.maxMana, g.mana = g.maxHP, 40, 40
-	g.dmgMul, g.spdMul, g.mineMul, g.regen = 1+.1*float64(m[1]), 1, 1, .4
+	g.dmgMul, g.spdMul, g.mineMul, g.regen = 1, 1, 1, .4
 	g.xp, g.plv, g.xpNext, g.levelUps = 0, 1, 18, 0
-	g.maxJumps, g.armor, g.sel, g.shards, g.hunger = m[3], 0, 0, 0, 1
+	g.maxJumps, g.armor, g.sel, g.shards, g.hunger = 0, 0, 0, 0, 1
+	g.before = g.unlockedNames()
+	if g.meta.Pet > 0 && !pets[g.meta.Pet-1].ok(&g.meta) {
+		g.meta.Pet = 0
+	}
 	g.inv, g.stat, g.mix, g.food, g.msg = [16]Stack{}, [4]int{}, [3]int{}, 100, ""
 	g.cls = class
 	if s := g.startOpts()[min(g.meta.Start, len(g.startOpts())-1)]; s.ID != 0 { // you start with nothing but this
 		g.give(s.ID, s.N)
 	}
-	if m[2] > 0 {
-		g.give(itPick0+m[2]-1, 1)
-	}
-	switch class {
-	case 0:
+	switch classes[class].Name {
+	case "Knight":
 		g.maxHP += 40
-	case 1:
+	case "Ranger":
 		g.spdMul, g.maxJumps = 1.15, g.maxJumps+1
-	case 2:
+	case "Mystic":
 		g.maxHP -= 20
 		g.maxMana += 40
-	case 3:
+	case "Miner":
 		g.mineMul = 2
-	case 4:
+	case "Hunter":
 		g.dmgMul += .25
-	case 5:
+	case "Cook":
 		g.hunger = .5
-	case 6:
+	case "Explorer":
+		g.spdMul = 1.08
+	case "Survivor":
+		g.maxHP += 20
+		g.regen *= 2
+	case "Starborn":
 		g.maxHP += 30
 		g.maxMana += 30
 	}
@@ -233,13 +228,18 @@ func (g *Game) loadLevel(i, v int) {
 }
 
 func (g *Game) endRun() {
-	g.meta.Shards += g.shards
 	g.meta.Runs++
 	g.meta.Best = max(g.meta.Best, g.lv.idx+1)
 	if g.won {
 		g.meta.Wins++
 	}
 	g.Save()
+	g.unlocks = nil
+	for _, n := range g.unlockedNames() {
+		if !slices.Contains(g.before, n) {
+			g.unlocks = append(g.unlocks, n)
+		}
+	}
 	g.st = stOver
 }
 
@@ -585,39 +585,18 @@ func (g *Game) drawUI(dst *ebiten.Image) {
 		g.text(dst, "STARFALL", W/2, H*.2, u*64, rgb(0xfff2c0), 1)
 		g.text(dst, "a frontier roguelite", W/2, H*.2+u*44, u*18, rgb(0xc8d8ff), 1)
 		bw, bh := u*180, u*38
-		for i, b := range []string{"Play", "Upgrades", "Pets"} {
-			if g.button(dst, b, W/2-bw/2, H*.44+float64(i)*u*48, bw, bh, true) {
-				g.picking, g.petMenu, g.st = i == 0, i == 2, []int{stTitle, stShop, stTitle}[i]
+		for i, b := range []string{"Play", "Pets"} {
+			if g.button(dst, b, W/2-bw/2, H*.48+float64(i)*u*48, bw, bh, true) {
+				g.picking, g.petMenu = i == 0, i == 1
 			}
 		}
-		g.text(dst, fmt.Sprintf("%d star shards    Runs %d    Best %d/9    Wins %d", g.meta.Shards, g.meta.Runs, g.meta.Best, g.meta.Wins), W/2, H*.9, u*16, gold, 1)
+		n := 0
+		for _, c := range classes {
+			n += b2i(c.unlocked(&g.meta))
+		}
+		g.text(dst, fmt.Sprintf("Runs %d    Best %d/9    Wins %d    Classes %d/%d", g.meta.Runs, g.meta.Best, g.meta.Wins, n, len(classes)), W/2, H*.9, u*16, gold, 1)
 		if !g.touch {
 			g.text(dst, "A/D move   W/Space jump   Mouse use item   1-8 select   E bag & crafting   F interact", W/2, H*.96, u*12, rgb(0xb0c0e0), 1)
-		}
-	case stShop:
-		pw := u * 440
-		px, py := g.box(pw, u*340)
-		g.text(dst, "Upgrades", W/2, py+u*24, u*24, color.White, 1)
-		g.text(dst, fmt.Sprintf("%d star shards to spend", g.meta.Shards), W/2, py+u*48, u*14, gold, 1)
-		rowH := u * 46
-		for i, up := range upgrades {
-			y := py + u*64 + float64(i)*rowH
-			lvl := g.meta.Up[i]
-			cost := up.Cost * (lvl + 1)
-			g.text(dst, fmt.Sprintf("%s  %d/%d", up.Name, lvl, up.Max), px+u*16, y+rowH*.25, u*15, color.White, 0)
-			g.text(dst, up.Desc, px+u*16, y+rowH*.62, u*11, rgb(0xa8b8d8), 0)
-			label := fmt.Sprintf("%d shards", cost)
-			if lvl >= up.Max {
-				label = "Max"
-			}
-			if g.button(dst, label, px+pw-u*116, y+rowH*.08, u*100, rowH*.8, lvl < up.Max && g.meta.Shards >= cost) {
-				g.meta.Shards -= cost
-				g.meta.Up[i]++
-				g.Save()
-			}
-		}
-		if g.button(dst, "Back", W/2-u*60, py+u*298, u*120, u*32, true) {
-			g.st = stTitle
 		}
 	case stLaunch:
 		g.drawLauncher(dst)
@@ -633,7 +612,9 @@ func (g *Game) drawUI(dst *ebiten.Image) {
 		}
 		g.text(dst, title, W/2, py+u*32, u*28, color.White, 1)
 		g.text(dst, fmt.Sprintf("Reached %s %d-%d   Level %d", biomeNames[g.lv.biome], g.lv.biome+1, g.lv.idx%3+1, g.plv), W/2, py+u*70, u*14, rgb(0xc8d8ff), 1)
-		g.text(dst, fmt.Sprintf("+%d star shards", g.shards), W/2, py+u*100, u*20, gold, 1)
+		if len(g.unlocks) > 0 {
+			g.textWrap(dst, "Unlocked: "+strings.Join(g.unlocks, ", "), W/2, py+u*100, u*14, u*320, gold)
+		}
 		if g.button(dst, "Continue", W/2-u*90, py+u*140, u*180, u*44, true) {
 			g.toTitle()
 		}
