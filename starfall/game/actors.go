@@ -587,6 +587,10 @@ func (g *Game) updatePlayer(dt float64) {
 	if in.moveX != 0 {
 		g.face = math.Copysign(1, in.moveX)
 	}
+	if !g.touch { // face the mouse
+		g.face = math.Copysign(1, in.ax-(p.X+p.W/2))
+	}
+	g.walkT += math.Abs(p.VX) * dt * 1.7
 	if p.Ground {
 		g.jumps = g.maxJumps
 	}
@@ -613,6 +617,9 @@ func (g *Game) updatePlayer(dt float64) {
 	}
 	g.inv0 -= dt
 	g.useCd -= dt
+	for i := range l.nodes {
+		l.nodes[i].Shake = math.Max(0, l.nodes[i].Shake-dt)
+	}
 	g.swing -= dt
 	g.mana = math.Min(g.maxMana, g.mana+6*dt)
 	g.food = math.Max(0, g.food-dt*.5*g.hunger)
@@ -644,60 +651,14 @@ func (g *Game) updatePlayer(dt float64) {
 	it := items[sel.ID]
 	reach := 5.0
 	switch it.Kind {
+	case kMat: // bare hands: punch creatures, or slowly break trees and rocks
+		if g.useCd <= 0 && !g.strike(2, 1.8, .35) {
+			g.gather(-1, 2.5)
+		}
 	case kPick:
-		g.swingAt(.25)
-		// hit the tree, rock or ore deposit under the aim
-		for i := range l.nodes {
-			nd := &l.nodes[i]
-			top := nd.Y - 1.4
-			if nd.K == nTree {
-				top = nd.Y - 6
-			}
-			if nd.K >= nChest || math.Abs(in.ax-nd.X) > 1 || in.ay < top || in.ay > nd.Y+.3 || math.Abs(nd.X-cx) > reach || g.useCd > 0 {
-				continue
-			}
-			g.useCd = .3
-			if nd.K == nOre && nd.Ore-itCopper > int(it.Pow) {
-				g.popText(nd.X, nd.Y-1.5, "Needs a better pick", rgb(0xffa0a0))
-				return
-			}
-			nd.HP -= (1 + it.Pow*.5) * g.mineMul
-			g.burst(nd.X, in.ay, 7, nodeCol(nd), 4)
-			if nd.HP <= 0 {
-				switch nd.K {
-				case nTree:
-					g.dropItem(nd.X, nd.Y-2, itWood, 2+rand.Intn(2))
-					g.dropItem(nd.X, nd.Y-3, itFiber, 1)
-					if rand.Intn(2) == 0 {
-						g.dropItem(nd.X, nd.Y-4, itBerry, 1+rand.Intn(3))
-					}
-				case nRock:
-					g.dropItem(nd.X, nd.Y-1, itStone, 1+rand.Intn(2))
-				case nOre:
-					g.dropItem(nd.X, nd.Y-1, nd.Ore, 1+rand.Intn(2))
-					g.dropItem(nd.X, nd.Y-1, itStone, 1)
-				}
-				l.nodes = append(l.nodes[:i], l.nodes[i+1:]...)
-				g.meta.Mined++
-			}
-			return
-		}
+		g.gather(it.Pow, reach)
 	case kSword:
-		if g.useCd > 0 {
-			return
-		}
-		g.useCd = .38
-		g.swingAt(.3)
-		g.swingDir = math.Atan2(in.ay-cy, in.ax-cx)
-		for i := range g.ents {
-			e := &g.ents[i]
-			ex, ey := center(&e.Body)
-			a := math.Atan2(ey-cy, ex-cx) - g.swingDir
-			a = math.Atan2(math.Sin(a), math.Cos(a))
-			if math.Hypot(ex-cx, ey-cy) < 2.4+e.W/2 && math.Abs(a) < 1.3 {
-				g.hurtEnt(e, it.Pow, cx)
-			}
-		}
+		g.strike(it.Pow, 2.4, .38)
 	case kWand:
 		cost := 6 + it.Pow*.4
 		if g.useCd > 0 || g.mana < cost {
@@ -747,6 +708,75 @@ func (g *Game) updatePlayer(dt float64) {
 			g.inv[g.sel].N = 0
 		}
 	}
+}
+
+// gather hits the tree, rock or ore deposit under the aim with a pick of strength pow.
+func (g *Game) gather(pow, reach float64) {
+	in, l := &g.in, g.lv
+	cx, _ := center(&g.pl)
+	g.swingAt(.25)
+	for i := range l.nodes {
+		nd := &l.nodes[i]
+		top := nd.Y - 1.4
+		if nd.K == nTree {
+			top = nd.Y - 6
+		}
+		if nd.K >= nChest || math.Abs(in.ax-nd.X) > 1 || in.ay < top || in.ay > nd.Y+.3 || math.Abs(nd.X-cx) > reach || g.useCd > 0 {
+			continue
+		}
+		g.useCd = .3
+		if nd.K == nOre && nd.Ore-itCopper > int(pow) {
+			g.popText(nd.X, nd.Y-1.5, "Needs a better pick", rgb(0xffa0a0))
+			return
+		}
+		nd.HP -= (1 + pow*.5) * g.mineMul
+		nd.Shake = .15
+		g.burst(nd.X, in.ay, 7, nodeCol(nd), 4)
+		if nd.HP <= 0 {
+			switch nd.K {
+			case nTree:
+				g.dropItem(nd.X, nd.Y-2, itWood, 2+rand.Intn(2))
+				g.dropItem(nd.X, nd.Y-3, itFiber, 1)
+				if rand.Intn(2) == 0 {
+					g.dropItem(nd.X, nd.Y-4, itBerry, 1+rand.Intn(3))
+				}
+			case nRock:
+				g.dropItem(nd.X, nd.Y-1, itStone, 1+rand.Intn(2))
+			case nOre:
+				g.dropItem(nd.X, nd.Y-1, nd.Ore, 1+rand.Intn(2))
+				g.dropItem(nd.X, nd.Y-1, itStone, 1)
+			}
+			l.nodes = append(l.nodes[:i], l.nodes[i+1:]...)
+			g.meta.Mined++
+		}
+		return
+	}
+}
+
+// strike swings at the creatures in front within r tiles; it says whether it hit any.
+func (g *Game) strike(pow, r, cd float64) bool {
+	if g.useCd > 0 {
+		return false
+	}
+	in := &g.in
+	cx, cy := center(&g.pl)
+	g.swingDir = math.Atan2(in.ay-cy, in.ax-cx)
+	hit := false
+	for i := range g.ents {
+		e := &g.ents[i]
+		ex, ey := center(&e.Body)
+		a := math.Atan2(ey-cy, ex-cx) - g.swingDir
+		a = math.Atan2(math.Sin(a), math.Cos(a))
+		if math.Hypot(ex-cx, ey-cy) < r+e.W/2 && math.Abs(a) < 1.3 {
+			g.hurtEnt(e, pow, cx)
+			hit = true
+		}
+	}
+	if hit || r > 2 {
+		g.useCd = cd
+		g.swingAt(.3)
+	}
+	return hit
 }
 
 func (g *Game) swingAt(t float64) {

@@ -242,7 +242,7 @@ func (g *Game) drawWorld(dst *ebiten.Image) {
 			if hash(int(nd.X*10), 1, 1) > .5 {
 				op.GeoM.Scale(-1, 1)
 			}
-			op.GeoM.Skew(math.Sin(g.time*1.3+nd.X)*.035, 0)
+			op.GeoM.Skew(math.Sin(g.time*1.3+nd.X)*.035+math.Sin(g.time*50)*nd.Shake*.4, 0)
 			op.GeoM.Translate(math.Round(g.sx(nd.X)), math.Round(g.sy(nd.Y)+2))
 			dst.DrawImage(im, op)
 		}
@@ -398,26 +398,8 @@ func (g *Game) light(dst *ebiten.Image) {
 		amb = rgb(0x403a4c)
 	}
 	g.lit.Fill(amb)
-	// shade under floating ledges
 	var vs []ebiten.Vertex
 	var is []uint16
-	for _, le := range l.ledges {
-		y0, y1 := le.Y+1.2, l.ground((le.X0+le.X1)/2)
-		if y1 < y0+1 {
-			continue
-		}
-		k := []float32{.55, .55, .9, .9}
-		for j, p := range [][2]float64{{le.X0 + .3, y0}, {le.X1 - .3, y0}, {le.X0 - .5, y1}, {le.X1 + .5, y1}} {
-			vs = append(vs, ebiten.Vertex{DstX: float32(g.sx(p[0])), DstY: float32(g.sy(p[1])), SrcX: 1.5, SrcY: 1.5,
-				ColorR: float32(amb.R) / 255 * k[j], ColorG: float32(amb.G) / 255 * k[j], ColorB: float32(amb.B) / 255 * k[j], ColorA: 1})
-		}
-		a := uint16(len(vs) - 4)
-		is = append(is, a, a+1, a+2, a+1, a+3, a+2)
-	}
-	if len(is) > 0 {
-		g.lit.DrawTriangles(vs, is, whiteImg, &ebiten.DrawTrianglesOptions{Blend: ebiten.BlendCopy})
-	}
-	vs, is = vs[:0], is[:0]
 	i0 := max(0, int(g.camX*res)-2)
 	i1 := min(len(l.hs)-1, int((g.camX+float64(g.W)/ts)*res)+3)
 	bot := g.camY + float64(g.H)/ts + 1
@@ -436,6 +418,18 @@ func (g *Game) light(dst *ebiten.Image) {
 		}
 	}
 	g.lit.DrawTriangles(vs, is, whiteImg, &ebiten.DrawTrianglesOptions{Blend: ebiten.BlendCopy})
+	// a soft shadow on the ground under each floating ledge
+	for _, le := range l.ledges {
+		mx := (le.X0 + le.X1) / 2
+		if gy := l.ground(mx); gy-le.Y < 12 {
+			op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+			op.GeoM.Translate(-32, -32)
+			op.GeoM.Scale((le.X1-le.X0)*.6*ts/32, ts*1.6/32)
+			op.GeoM.Translate(g.sx(mx), g.sy(gy))
+			op.ColorScale.Scale(0, 0, 0, float32(.55*(1-(gy-le.Y)/12)))
+			g.lit.DrawImage(glowImg, op)
+		}
+	}
 	cx, cy := center(&g.pl)
 	pr := 7.0
 	if g.hasPet("Lumen") {
@@ -483,7 +477,7 @@ func (g *Game) light(dst *ebiten.Image) {
 
 func (g *Game) drawNode(dst *ebiten.Image, nd *Node) {
 	ts := g.ts
-	x, y := g.sx(nd.X), g.sy(nd.Y)
+	x, y := g.sx(nd.X)+math.Round(math.Sin(g.time*50)*nd.Shake*8), g.sy(nd.Y)
 	switch nd.K {
 	case nCave:
 		g.drawCave(dst, nd)
@@ -503,55 +497,139 @@ func (g *Game) drawNode(dst *ebiten.Image, nd *Node) {
 }
 
 // The wanderer: a red-scarfed traveller in a green tunic.
+// pose says how to draw the hero.
+type pose struct {
+	f, walk, speed, air float64 // facing, walk phase, speed, air: 0 ground, -1 rising, 1 falling
+	aim, lookX, lookY   float64 // front arm angle; where the eyes look
+	squash              bool
+	item                int
+	br                  float32
+	col                 color.RGBA
+}
+
 func (g *Game) drawPlayer(dst *ebiten.Image) {
 	p := &g.pl
 	if g.inv0 > 0 && int(g.time*20)%2 == 0 {
 		return
 	}
-	f := g.face
-	cx, by := g.sx(p.X+p.W/2), g.sy(p.Y+p.H)
-	legs, top, bob := "hstand", "htop", float64(int(g.time*1.5)%2) // breathing
-	switch {
-	case !p.Ground:
-		legs, bob = "hjump", 0
-	case math.Abs(p.VX) > .5:
-		k := int(g.time*10) % 4
-		legs, bob = []string{"hwalk1", "hstand", "hwalk2", "hstand"}[k], float64(k%2)
+	cx, cy := center(p)
+	ps := pose{f: g.face, walk: g.walkT, speed: math.Abs(p.VX), squash: g.squash > 0, br: 1, col: classCols[g.cls],
+		aim: math.Atan2(g.in.ay-cy, g.in.ax-cx), lookX: g.in.ax - cx, lookY: g.in.ay - cy}
+	if !p.Ground {
+		ps.air = math.Copysign(1, p.VY)
 	}
-	if g.swing > 0 {
-		top = "hatk"
-	}
-	var br float32 = 1
 	if g.inv0 > .6 {
-		br = 2
+		ps.br = 2
 	}
-	blit(dst, spr(legs, color.RGBA{}), cx, by, 1, f < 0, br)
-	blit(dst, spr(top, color.RGBA{}), cx, by-10+bob, 1, f < 0, br)
-	// held item
-	id := g.inv[g.sel].ID
-	hx, hy := cx+6.5*f, by-15+bob
-	if id == 0 || items[id].Kind == kMat {
-		return
-	}
-	ang := -.6 * f
-	if f < 0 {
-		ang += math.Pi
+	if id := g.inv[g.sel].ID; id != 0 && items[id].Kind != kMat {
+		ps.item = id
 	}
 	if g.swing > 0 {
-		k := 1 - g.swing/g.swingLen
-		ang = g.swingDir + (k*2.2-1.1)*f
-		if items[id].Kind == kSword {
-			ox, oy := g.sx(p.X+p.W/2), g.sy(p.Y+p.H/2)
-			a0 := g.swingDir - 1.1*f
-			for i := 0; i < 8; i++ {
-				t0, t1 := a0+(ang-a0)*float64(i)/8, a0+(ang-a0)*float64(i+1)/8
-				poly(dst, alpha(items[id].Col, .06+.04*float64(i)), ox+math.Cos(t0)*g.ts*1.2, oy+math.Sin(t0)*g.ts*1.2, ox+math.Cos(t0)*g.ts*2.3, oy+math.Sin(t0)*g.ts*2.3,
-					ox+math.Cos(t1)*g.ts*2.3, oy+math.Sin(t1)*g.ts*2.3, ox+math.Cos(t1)*g.ts*1.2, oy+math.Sin(t1)*g.ts*1.2)
-			}
+		ps.aim = g.swingDir + ((1-g.swing/g.swingLen)*2.2-1.1)*ps.f
+	} else if ps.item == 0 && !g.in.use {
+		ps.aim = 10 // hanging
+	}
+	g.drawHero(dst, math.Round(g.sx(cx)), math.Round(g.sy(p.Y+p.H)), ps)
+	if id := ps.item; g.swing > 0 && id != 0 && items[id].Kind == kSword { // sword trail
+		ox, oy := g.sx(cx), g.sy(cy)
+		a0 := g.swingDir - 1.1*ps.f
+		for i := 0; i < 8; i++ {
+			t0, t1 := a0+(ps.aim-a0)*float64(i)/8, a0+(ps.aim-a0)*float64(i+1)/8
+			poly(dst, alpha(items[id].Col, .06+.04*float64(i)), ox+math.Cos(t0)*g.ts*1.2, oy+math.Sin(t0)*g.ts*1.2, ox+math.Cos(t0)*g.ts*2.3, oy+math.Sin(t0)*g.ts*2.3,
+				ox+math.Cos(t1)*g.ts*2.3, oy+math.Sin(t1)*g.ts*2.3, ox+math.Cos(t1)*g.ts*1.2, oy+math.Sin(t1)*g.ts*1.2)
 		}
 	}
-	g.drawIcon(dst, id, hx+math.Cos(ang)*5, hy+math.Sin(ang)*5, 10, ang+math.Pi/4)
 }
+
+// drawHero draws the player with feet at (cx, by), built from a head, a body and pixel limbs.
+func (g *Game) drawHero(dst *ebiten.Image, cx, by float64, ps pose) {
+	f, ph := ps.f, ps.walk
+	dot := func(x, y, w, h float64, c color.RGBA) {
+		img(dst, whiteImg, math.Round(x), math.Round(y), w, h, shade(c, float64(ps.br)))
+	}
+	ol, skin, cc := palette['o'], palette['s'], ps.col
+	// legs swing with the walk, tuck on the way up and spread on the way down
+	mv := math.Min(1, ps.speed/3)
+	fl, fy, bl, bly, bob := 0.0, 0.0, 0.0, 0.0, 0.0
+	switch {
+	case ps.air < 0:
+		fl, fy, bl, bly = 1, -2, -1, -1
+	case ps.air > 0:
+		fl, bl = 2, -2
+	case ps.speed > .5:
+		fl, bl = math.Round(math.Sin(ph)*2.5), -math.Round(math.Sin(ph)*2.5)
+		fy, bly = -math.Round(math.Max(0, math.Cos(ph))*1.5), -math.Round(math.Max(0, -math.Cos(ph))*1.5)
+		bob = -math.Round(math.Abs(math.Cos(ph)))
+	default:
+		bob = math.Round(math.Sin(g.time*2.5)*.5 + .5)
+	}
+	if ps.squash {
+		bob += 2
+	}
+	leg := func(dx, dy float64, c color.RGBA) { // shaded, no black outline, so legs stay readable
+		x, y := cx+dx*f-1, by-7+dy
+		dot(x, y, 3, 5, shade(c, .6))
+		dot(x+(1-f)/2, y, 2, 5, c)
+		dot(x+f, y+4, 3, 3, palette['K'])
+		dot(x+f+(1-f)/2, y+4, 2, 2, palette['k'])
+	}
+	bodyTop := by - 13 + bob
+	arm := func(sx, sy, a float64, c color.RGBA) (float64, float64) {
+		ex, ey := sx+math.Cos(a)*5, sy+math.Sin(a)*5
+		for pass := 0; pass < 2; pass++ { // a 2px sleeve with a darker underside, then the hand
+			for t := 0.0; t < .75; t += .15 {
+				x, y := sx+(ex-sx)*t-.5, sy+(ey-sy)*t-.5
+				if pass == 0 {
+					dot(x, y+1, 2, 2, shade(c, .55))
+				} else {
+					dot(x, y, 2, 2, c)
+				}
+			}
+		}
+		dot(ex-1, ey-.5, 2, 2, palette['S'])
+		dot(ex-1, ey-1, 2, 1, skin)
+		return ex, ey
+	}
+	aim := ps.aim
+	if aim == 10 { // the front arm hangs and swings with the walk
+		aim = math.Pi/2 - f*(.25+math.Sin(ph)*.5*mv)
+	}
+	arm(cx-2*f, bodyTop+3, math.Pi/2+f*math.Sin(ph)*.6*mv, shade(cc, .7))
+	leg(bl, bly, palette['P'])
+	leg(fl, fy, palette['p'])
+	blit(dst, spr("pbody", cc), cx, bodyTop+8, 1, f < 0, ps.br)
+	front := func() {
+		hx, hy := arm(cx+f, bodyTop+3, aim, cc)
+		if ps.item != 0 {
+			g.drawIcon(dst, ps.item, hx+math.Cos(aim)*3, hy+math.Sin(aim)*3, 10, aim+math.Pi/4)
+		}
+	}
+	if math.Sin(aim) < -.3 { // reaching up: the arm goes behind the head
+		front()
+	}
+	// head, nodding toward what it looks at, with eyes that follow it and blink now and then
+	look := math.Max(-1, math.Min(1, math.Round(ps.lookY/3)))
+	hx, hy := cx+f, bodyTop+2+math.Max(0, look)
+	blit(dst, spr("phead", color.RGBA{}), hx, hy, 1, f < 0, ps.br)
+	ex := math.Round(math.Max(-1, math.Min(1, ps.lookX*f/4)))
+	eh := 2.0
+	if math.Mod(g.time, 3.7) < .12 {
+		eh = 1
+	}
+	for _, col := range []float64{7, 10} {
+		x := col + ex
+		if f < 0 {
+			x = 13 - x
+		}
+		dot(hx-7+x, hy-7+look+2-eh, 1, eh, ol)
+	}
+	if math.Sin(aim) >= -.3 {
+		front()
+	}
+}
+
+// classCols dress the player for each class.
+var classCols = []color.RGBA{rgb(0x5a78c8), rgb(0x4a9a50), rgb(0x8a5ad0), rgb(0xd0883a), rgb(0xa84a3a), rgb(0xe0d8c8), rgb(0xe8c040)}
 
 var entSprite = []string{"gloop1", "buzz", "tusk", "spore", "moth", "wisp", "shard", "tusk", "spore", "star"}
 
@@ -582,10 +660,39 @@ func (g *Game) drawEnt(dst *ebiten.Image, e *Ent) {
 		br = 2.5
 	}
 	x, by := g.sx(e.X+e.W/2), g.sy(e.Y+e.H)
-	if kd.AI == aiFly || kd.AI == aiShoot || kd.AI == aiStar {
+	// squash and stretch: breathe when still, bob and lean when walking, stretch in the air
+	ph := g.time*11 + e.X*3
+	sx, sy, rot := 1.0, 1+math.Sin(g.time*3+e.X)*.05, 0.0
+	switch {
+	case kd.AI == aiFly || kd.AI == aiShoot || kd.AI == aiStar || kd.AI == aiQueen:
 		by += math.Round(math.Sin(g.time*5+e.X) * 1.5)
+		rot = math.Max(-.3, math.Min(.3, e.VX*.05))
+	case !e.Ground:
+		sx, sy = .85, 1.2
+	case kd.AI == aiHop:
+		k := math.Max(0, math.Sin(g.time*4+e.X))
+		sx, sy = 1+k*.18, 1-k*.18
+	case math.Abs(e.VX) > .5:
+		by -= math.Round(math.Abs(math.Sin(ph)) * 1.5)
+		rot = math.Sin(ph) * .07
 	}
-	blit(dst, spr(name, kd.Col), x, by, sc, e.Dir < 0, br)
+	if e.Hurt > 0 {
+		sx, sy = sx*1.2, sy*.82
+	}
+	sx *= float64(sc)
+	sy *= float64(sc)
+	if e.Dir < 0 {
+		sx = -sx
+	}
+	im := spr(name, kd.Col)
+	b := im.Bounds()
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Translate(-float64(b.Dx())/2, -float64(b.Dy()))
+	op.GeoM.Scale(sx, sy)
+	op.GeoM.Rotate(rot)
+	op.GeoM.Translate(math.Round(x), math.Round(by))
+	op.ColorScale.Scale(br, br, br, 1)
+	dst.DrawImage(im, op)
 	if m := kd.HP * (1 + .12*float64(g.lv.idx)); kd.AI < aiBoar && e.HP < m {
 		w := e.W * ts
 		rrect(dst, x-w/2, g.sy(e.Y)-4, w, 2, 0, color.RGBA{0, 0, 0, 150})

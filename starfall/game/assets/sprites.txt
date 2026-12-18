@@ -547,3 +547,30 @@ xcx
 .x.
 xcx
 x.x
+
+# The player is drawn from parts (drawPlayer): head, body, then arms and legs drawn as pixels.
+# Eyes are added by code so they can look at the mouse. a/c/d are the class colour.
+@phead
+....oooooo....
+..ooHHHHHHoo..
+.oHHHhhhhhHHo.
+.oHhhhhhhhhhho
+ohhhhhhhhhhhho
+ohhhhhssssshho
+ohhhhsssssssso
+ohhhhsssssssso
+ohhhSsssssssso
+.ohhSssssssSo.
+.ohhSSsssSSSo.
+..ooSSSSSSoo..
+....oooooo....
+
+@pbody
+..oooooo..
+.oaacccco.
+oacacccdo.
+oacccccdo.
+.obbbybbo.
+.occccddo.
+.oddddddo.
+..oooooo..

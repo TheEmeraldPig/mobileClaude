@@ -13,18 +13,29 @@ import (
 // Classes: the first three are open from the start, the rest unlock by playing.
 type Class struct {
 	Name, Desc, Lock string
-	Weapon           int
+	Stats            [4]int // health, damage, speed, magic, out of 5, for the new-run screen
 	ok               func(m *Meta) bool
 }
 
 var classes = []Class{
-	{"Knight", "+40 health, stone sword", "", itSword1, nil},
-	{"Ranger", "Faster, extra air jump, bombs", "", itSword0, nil},
-	{"Mystic", "+40 mana, crystal wand, -20 health", "", itWand0, nil},
-	{"Miner", "Gathers twice as fast, stone pick", "Break 100 trees, rocks or ores", itSword0, func(m *Meta) bool { return m.Mined >= 100 }},
-	{"Hunter", "+25% damage, 6 bombs", "Defeat 150 creatures", itSword1, func(m *Meta) bool { return m.Kills >= 150 }},
-	{"Cook", "Hunger drains half as fast, 3 roasts", "Cook 10 roasts", itSword0, func(m *Meta) bool { return m.Cooked >= 10 }},
-	{"Starborn", "+30 health and mana, ember staff", "Win a run", itWand1, func(m *Meta) bool { return m.Wins >= 1 }},
+	{"Knight", "+40 health", "", [4]int{5, 3, 2, 1}, nil},
+	{"Ranger", "Faster, with an extra air jump", "", [4]int{3, 3, 5, 1}, nil},
+	{"Mystic", "+40 mana, -20 health", "", [4]int{2, 2, 3, 5}, nil},
+	{"Miner", "Gathers twice as fast", "Break 100 trees, rocks or ores", [4]int{3, 3, 3, 1}, func(m *Meta) bool { return m.Mined >= 100 }},
+	{"Hunter", "+25% damage", "Defeat 150 creatures", [4]int{3, 5, 3, 1}, func(m *Meta) bool { return m.Kills >= 150 }},
+	{"Cook", "Gets hungry half as fast", "Cook 10 roasts", [4]int{4, 2, 3, 2}, func(m *Meta) bool { return m.Cooked >= 10 }},
+	{"Starborn", "+30 health and mana", "Win a run", [4]int{4, 3, 3, 4}, func(m *Meta) bool { return m.Wins >= 1 }},
+}
+
+// startOpts are the items you may begin a run with: nothing, or one of anything you have crafted.
+func (g *Game) startOpts() []Stack {
+	o := []Stack{{}}
+	for _, r := range recipes {
+		if g.meta.Known[r.Out.ID] {
+			o = append(o, r.Out)
+		}
+	}
+	return o
 }
 
 func (c Class) unlocked(m *Meta) bool { return c.ok == nil || c.ok(m) }
@@ -301,26 +312,92 @@ func (g *Game) drawPetMenu(dst *ebiten.Image) {
 	}
 }
 
+// drawClassPick is the new-run screen: flip through classes and the item you start with.
 func (g *Game) drawClassPick(dst *ebiten.Image) {
 	W, u := float64(g.W), g.u()
-	pw := u * 580
-	px, py := g.box(pw, u*290)
-	g.text(dst, "Choose your class", W/2, py+u*20, u*18, gold, 1)
-	for i, c := range classes {
-		x, y := px+u*12+float64(i%4)*u*141, py+u*44+float64(i/4)*u*110
-		ok := c.unlocked(&g.meta)
-		if g.button(dst, c.Name, x, y, u*133, u*40, ok) {
-			g.picking = false
-			g.newRun(i)
+	pw := u * 560
+	px, py := g.box(pw, u*310)
+	g.text(dst, "New run", W/2, py+u*20, u*20, gold, 1)
+	m := &g.meta
+	opts := g.startOpts()
+	m.Class, m.Start = (m.Class+len(classes))%len(classes), (m.Start+len(opts))%len(opts)
+	c, start := classes[m.Class], opts[m.Start]
+	ok := c.unlocked(m)
+	dim := rgb(0x8890a8)
+	// a flip-through picker: arrows either side of a framed preview
+	picker := func(label string, cx float64, n *int, draw func(cx, cy float64)) {
+		g.text(dst, label, cx, py+u*48, u*12, dim, 1)
+		rrect(dst, cx-u*56, py+u*60, u*112, u*112, u*6, color.RGBA{8, 10, 24, 200})
+		draw(cx, py+u*116)
+		if g.button(dst, "<", cx-u*96, py+u*96, u*32, u*40, true) {
+			*n--
 		}
-		desc := c.Desc
-		if !ok {
-			desc = "Locked: " + c.Lock
+		if g.button(dst, ">", cx+u*64, py+u*96, u*32, u*40, true) {
+			*n++
 		}
-		g.textWrap(dst, desc, x+u*66, y+u*54, u*10, u*128, rgb(0xa8b8d8))
 	}
-	if g.button(dst, "Back", W/2-u*50, py+u*250, u*100, u*30, true) {
+	lx, rx := px+u*170, px+u*430
+	picker("Class", lx, &m.Class, func(cx, cy float64) {
+		if g.heroImg == nil {
+			g.heroImg = ebiten.NewImage(48, 44)
+		}
+		g.heroImg.Clear()
+		mx, my := ebiten.CursorPosition()
+		ps := pose{f: 1, walk: g.time * 7, speed: 4, br: 1, col: classCols[m.Class], aim: 10, item: start.ID,
+			lookX: float64(mx)/g.uiK - cx, lookY: float64(my)/g.uiK - cy}
+		if !ok {
+			ps.br = .12
+		}
+		if ps.item != 0 && items[ps.item].Kind > kMat && items[ps.item].Kind < kBomb {
+			ps.aim = -.5
+		} else {
+			ps.item = 0
+		}
+		g.drawHero(g.heroImg, 24, 40, ps)
+		blit(dst, g.heroImg, cx, cy+u*46, int(math.Max(1, math.Round(u*3))), false, 1)
+	})
+	nameCol := color.Color(color.White)
+	if !ok {
+		nameCol = dim
+	}
+	g.text(dst, c.Name, lx, py+u*188, u*18, nameCol, 1)
+	if ok {
+		g.text(dst, c.Desc, lx, py+u*206, u*11, rgb(0xa8b8d8), 1)
+		for i, st := range []string{"Health", "Damage", "Speed", "Magic"} {
+			y := py + u*222 + float64(i)*u*13
+			g.text(dst, st, lx-u*14, y, u*10, dim, 2)
+			for k := 0; k < 5; k++ {
+				col := color.RGBA{40, 44, 70, 255}
+				if k < c.Stats[i] {
+					col = classCols[m.Class]
+				}
+				rrect(dst, lx-u*6+float64(k)*u*14, y-u*4, u*11, u*8, 0, col)
+			}
+		}
+	} else {
+		g.textWrap(dst, "Locked: "+c.Lock, lx, py+u*210, u*11, u*200, rgb(0xff9a8a))
+	}
+	picker("Starting item", rx, &m.Start, func(cx, cy float64) {
+		if start.ID != 0 {
+			g.drawIcon(dst, start.ID, cx, cy, u*56, 0)
+		}
+	})
+	name := "Nothing"
+	if start.ID != 0 {
+		name = items[start.ID].Name
+		if start.N > 1 {
+			name += fmt.Sprintf(" x%d", start.N)
+		}
+	}
+	g.text(dst, name, rx, py+u*188, u*18, color.White, 1)
+	g.textWrap(dst, "Everything you craft can be picked here for later runs. You can always punch trees.", rx, py+u*210, u*10, u*200, dim)
+	if g.button(dst, "Back", px+u*16, py+u*268, u*100, u*30, true) {
 		g.picking = false
+	}
+	if g.button(dst, "Start", px+pw-u*156, py+u*264, u*140, u*36, ok) {
+		g.picking = false
+		g.Save()
+		g.newRun(m.Class)
 	}
 }
 

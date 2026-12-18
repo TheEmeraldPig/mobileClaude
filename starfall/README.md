@@ -6,8 +6,12 @@ A run-based action platformer in the style of Magicite, written from scratch in 
 - **Title menu:** Play (pick a class, then the map), Upgrades (spend star shards on permanent
   upgrades) and Pets (buy a pet or pick which one comes along). Every menu is a fixed-size box in the
   middle of the screen, so it fits any window shape.
-- **Classes:** Knight, Ranger and Mystic are open from the start. Miner (break 100 trees, rocks or
-  ores), Hunter (defeat 150 creatures), Cook (cook 10 roasts) and Starborn (win a run) unlock by playing.
+- **New run screen:** flip through classes with the arrows (a preview of the hero in that class's
+  colours, its perk and stat bars) and pick a starting item. You start with nothing but that item:
+  anything you have ever crafted can be picked, or nothing. Bare hands punch creatures and slowly
+  break trees and rocks. Knight, Ranger and Mystic are open from the start; Miner (break 100 trees,
+  rocks or ores), Hunter (defeat 150 creatures), Cook (cook 10 roasts) and Starborn (win a run)
+  unlock by playing.
 - **Map:** a run crosses Verdant Reach, Glowcap Hollow and Ember Dunes. Before each step you pick the
   next stop: a fight level, a merchant, a rest (heals and fills food) or a shrine (trade health for a
   level-up). Every third stop is the biome's boss.
@@ -20,7 +24,10 @@ A run-based action platformer in the style of Magicite, written from scratch in 
   experiment: click bag items into the three crafting slots and press Craft. A recipe goes in the
   recipe book the first time you make it and stays there. Right-click two bag slots to swap them.
   Each level-up raises a stat. Dying ends the run; star shards carry over.
-- **Look:** pixel art lit by a coloured light map (sky light, darker ground, shade under ledges,
+- **Look:** pixel art, always scaled by whole numbers so pixels stay square, with text drawn from
+  hard-edged glyphs (`game/text.go`). The player is built from a head, a body and pixel limbs
+  (`drawHero`): legs swing as you walk, the front arm and held item point at the mouse, the head nods
+  toward it and the eyes follow it. Creatures squash, stretch, bob and lean. It is lit by a coloured light map (sky light, darker ground, shade under ledges,
   glows from the player, ore, spells and pets), swaying grass that bends as you walk through,
   falling leaves, pollen, spores, embers, cave dust, birds, butterflies and fireflies.
 

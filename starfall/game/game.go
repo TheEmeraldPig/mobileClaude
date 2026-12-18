@@ -3,7 +3,6 @@
 package game
 
 import (
-	"bytes"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -17,7 +16,6 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 //go:embed assets/PixelifySans.ttf
@@ -43,6 +41,7 @@ type Meta struct {
 	Kills, Mined, Cooked     int          // for unlocking classes
 	PetOwned                 [4]bool
 	Pet                      int // pet taken along, 0 = none
+	Class, Start             int // last picks on the new-run screen
 }
 
 // Stats raised by one point per level.
@@ -79,7 +78,6 @@ type Game struct {
 	in              Input
 	sticks          map[ebiten.TouchID]int // 1 joystick, 2 jump, 3 aim
 	stickO, stickP  [2]float64
-	font            *text.GoTextFaceSource
 	stickUp         bool
 	shotPath        string
 	force           *Input // scripted input for tests
@@ -102,6 +100,9 @@ type Game struct {
 	camX, camY, shake           float64
 	squash, inv0, useCd, swing  float64
 	swingLen, swingDir, face    float64
+	walkT                       float64
+	heroImg                     *ebiten.Image
+	cls, startItem              int
 	nextLevel, bag, paused      bool
 	banner                      string
 	bannerT, endT, deadT        float64
@@ -137,7 +138,6 @@ type Game struct {
 func NewGame() *Game {
 	g := &Game{sticks: map[ebiten.TouchID]int{}, swapSel: -1}
 	g.touch = os.Getenv("STARFALL_TOUCH") == "1"
-	g.font, _ = text.NewGoTextFaceSource(bytes.NewReader(pixelFont))
 	if b, err := os.ReadFile(savePath()); err == nil {
 		json.Unmarshal(b, &g.meta)
 	}
@@ -186,28 +186,27 @@ func (g *Game) newRun(class int) {
 	g.xp, g.plv, g.xpNext, g.levelUps = 0, 1, 18, 0
 	g.maxJumps, g.armor, g.sel, g.shards, g.hunger = m[3], 0, 0, 0, 1
 	g.inv, g.stat, g.mix, g.food, g.msg = [16]Stack{}, [4]int{}, [3]int{}, 100, ""
-	g.give(classes[class].Weapon, 1)
-	g.give(itPick0+m[2], 1)
-	g.give(itSalve, 2)
-	g.give(itBerry, 3)
+	g.cls = class
+	if s := g.startOpts()[min(g.meta.Start, len(g.startOpts())-1)]; s.ID != 0 { // you start with nothing but this
+		g.give(s.ID, s.N)
+	}
+	if m[2] > 0 {
+		g.give(itPick0+m[2]-1, 1)
+	}
 	switch class {
 	case 0:
 		g.maxHP += 40
 	case 1:
 		g.spdMul, g.maxJumps = 1.15, g.maxJumps+1
-		g.give(itBomb, 4)
 	case 2:
 		g.maxHP -= 20
 		g.maxMana += 40
 	case 3:
 		g.mineMul = 2
-		g.give(itPick1, 1)
 	case 4:
 		g.dmgMul += .25
-		g.give(itBomb, 6)
 	case 5:
 		g.hunger = .5
-		g.give(itRoast, 3)
 	case 6:
 		g.maxHP += 30
 		g.maxMana += 30
@@ -477,27 +476,11 @@ func (g *Game) Update() error {
 func (g *Game) Layout(w, h int) (int, int) {
 	s := ebiten.Monitor().DeviceScaleFactor()
 	g.W, g.H = int(float64(w)*s), int(float64(h)*s)
-	g.ts = float64(g.H) / 17
+	g.ts = artPx * math.Max(1, math.Round(float64(g.H)/270)) // whole art pixels, so they stay square
 	return g.W, g.H
 }
 
-// Drawing helpers for text and buttons
-func (g *Game) text(dst *ebiten.Image, s string, x, y, size float64, c color.Color, align int) {
-	f := &text.GoTextFace{Source: g.font, Size: size}
-	op := &text.DrawOptions{}
-	op.PrimaryAlign = text.Align(align)
-	op.SecondaryAlign = text.AlignCenter
-	sh := math.Max(1, math.Round(size*.08))
-	op.GeoM.Translate(math.Round(x)+sh, math.Round(y)+sh)
-	op.ColorScale.ScaleWithColor(color.RGBA{0, 0, 0, 255})
-	_, _, _, a := c.RGBA()
-	op.ColorScale.ScaleAlpha(float32(a) / 0xffff * .5)
-	text.Draw(dst, s, f, op)
-	op.GeoM.Translate(-sh, -sh)
-	op.ColorScale.Reset()
-	op.ColorScale.ScaleWithColor(c)
-	text.Draw(dst, s, f, op)
-}
+// Drawing helpers for buttons
 
 var (
 	panelCol = color.RGBA{14, 16, 34, 215}
@@ -557,7 +540,7 @@ func (g *Game) Draw(dst *ebiten.Image) {
 	op.GeoM.Scale(k, k)
 	dst.DrawImage(g.pix, op)
 	// the HUD and menus are pixel art too, a little finer than the world
-	g.uiK = k * .75
+	g.uiK = math.Max(1, math.Round(H/360))
 	uw, uh := int(W/g.uiK)+1, int(H/g.uiK)+1
 	if g.ui == nil || g.ui.Bounds().Dx() != uw || g.ui.Bounds().Dy() != uh {
 		g.ui = ebiten.NewImage(uw, uh)

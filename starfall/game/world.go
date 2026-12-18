@@ -29,6 +29,7 @@ type Node struct {
 	X, Y    float64 // base, on the ground
 	K, Ore  int     // kind; ore item for nOre
 	HP, Max float64
+	Shake   float64 // wobbles for a moment after a hit
 }
 
 type Ledge struct{ X0, X1, Y float64 }
