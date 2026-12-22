@@ -19,3 +19,8 @@
 - Building tools (shapes, walls, paint, rotate/flip, holograms) are in `build.go`; keep the build bar usable on phones.
 - Every push to `mote/` builds and releases `Mote.exe`, `Mote-steam.exe` and `Mote.apk` through `.github/workflows/mote.yml`.
 - Check layouts by running under Xvfb with the test hooks in `game/testhooks.go` (`MOTE_SCRIPT`, `MOTE_TOUCH=1`, `MOTE_NOAUDIO=1`).
+
+## roblox/ (Bonk City, a Roblox game)
+
+- Run people over for points. See `roblox/README.md`. Luau source built into `BonkCity.rbxl` with Rojo; `lune run tests/run.luau` must pass.
+- Every push to `roblox/` releases `bonkcity-build-N` through `.github/workflows/bonkcity.yml`. Keep `--latest=false`: Mote's updater uses the "latest" release.

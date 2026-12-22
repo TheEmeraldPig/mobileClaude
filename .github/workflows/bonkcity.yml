@@ -1,0 +1,44 @@
+name: Build Bonk City
+
+# Tests and builds the Roblox place file on every push that changes it,
+# then publishes it as a GitHub release named bonkcity-build-<number>.
+on:
+  push:
+    paths:
+      - 'roblox/**'
+      - '.github/workflows/bonkcity.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: roblox
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Rojo and Lune
+        run: |
+          curl -fsSLo rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.5.1/rojo-7.5.1-linux-x86_64.zip
+          curl -fsSLo lune.zip https://github.com/lune-org/lune/releases/download/v0.10.2/lune-0.10.2-linux-x86_64.zip
+          mkdir -p "$RUNNER_TEMP/bin"
+          unzip -q rojo.zip -d "$RUNNER_TEMP/bin"
+          unzip -q lune.zip -d "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP"/bin/*
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Test
+        run: lune run tests/run.luau
+      - name: Build
+        run: rojo build -o BonkCity.rbxl
+      # Never --latest: Mote's updater downloads from the "latest" release
+      - name: Publish release bonkcity-build-${{ github.run_number }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "bonkcity-build-${{ github.run_number }}" BonkCity.rbxl \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
+            --title "Bonk City build ${{ github.run_number }}" \
+            --notes "Download BonkCity.rbxl, open it in Roblox Studio and press Play (F5)."

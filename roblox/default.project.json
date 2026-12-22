@@ -1,0 +1,33 @@
+{
+  "name": "BonkCity",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false, "Gravity": 150 }
+    },
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Remotes": {
+        "$className": "Folder",
+        "PedMove": { "$className": "RemoteEvent" },
+        "PedHit": { "$className": "RemoteEvent" },
+        "Scored": { "$className": "RemoteEvent" },
+        "RoundOver": { "$className": "RemoteEvent" },
+        "ChooseCar": { "$className": "RemoteEvent" },
+        "ResetCar": { "$className": "RemoteEvent" },
+        "Ready": { "$className": "RemoteEvent" }
+      }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "Players": {
+      "$properties": { "CharacterAutoLoads": true, "RespawnTime": 1 }
+    }
+  }
+}
