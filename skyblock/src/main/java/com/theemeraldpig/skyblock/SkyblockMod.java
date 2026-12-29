@@ -1,0 +1,192 @@
+package com.theemeraldpig.skyblock;
+
+import java.util.ArrayDeque;
+import java.util.Queue;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CactusBlock;
+import net.minecraft.world.level.block.CocoaBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.StemBlock;
+import net.minecraft.world.level.block.SugarCaneBlock;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class SkyblockMod implements ModInitializer {
+    public static final String ID = "soloskyblock";
+    public static final Logger LOG = LoggerFactory.getLogger(ID);
+    private static final Queue<Runnable> LATER = new ArrayDeque<>();
+
+    /** Runs something at the end of the current server tick. */
+    public static void later(Runnable r) {
+        LATER.add(r);
+    }
+
+    @Override
+    public void onInitialize() {
+        Config.load();
+        MobStacks.init();
+
+        CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> Commands.register(dispatcher));
+        ServerLifecycleEvents.SERVER_STARTED.register(Island::createIfNeeded);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            LATER.clear();
+            PlacedBlocks.reset();
+        });
+        ServerTickEvents.END_SERVER_TICK.register(SkyblockMod::tick);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> later(() -> onJoin(handler.player)));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Sidebar.forget(handler.player));
+
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> PlacedBlocks.onEntityLoad(entity));
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (entity instanceof Mob m) MobStacks.onDeath(m, source);
+        });
+        ServerLivingEntityEvents.MOB_CONVERSION.register((from, to, keepEquipment) -> MobStacks.onConversion(from, to));
+
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (player instanceof ServerPlayer p && !p.isSpectator() && entity instanceof Mob m) MobStacks.splitForUse(p, p.getItemInHand(hand), m);
+            return InteractionResult.PASS;
+        });
+        UseBlockCallback.EVENT.register(SkyblockMod::useBlock);
+        UseItemCallback.EVENT.register((player, level, hand) -> {
+            ItemStack stack = player.getItemInHand(hand);
+            if (player.isSpectator() || Text.tag(stack, "key").isEmpty()) return InteractionResultHolder.pass(stack);
+            if (player instanceof ServerPlayer p) useKey(p, stack);
+            return InteractionResultHolder.success(stack);
+        });
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> {
+            if (!(level instanceof ServerLevel sl) || !(player instanceof ServerPlayer p)) return true;
+            if (!state.is(Blocks.SPAWNER) && !state.is(Blocks.ENDER_CHEST)) return true;
+            // Sneaking takes the whole stack.
+            if (PlacedBlocks.take(p, sl, pos, p.isShiftKeyDown() ? Integer.MAX_VALUE : 1)) return false;
+            return !PlacedBlocks.silkTouch(p, sl, pos, be);
+        });
+        PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> {
+            if (player instanceof ServerPlayer p) Rewards.onMined(p, state);
+        });
+    }
+
+    private static void onJoin(ServerPlayer p) {
+        if (p.hasDisconnected()) return;
+        PlayerData d = PlayerData.of(p);
+        if (!d.joined) {
+            d.joined = true;
+            if (Island.isSkyblock(p.server)) {
+                Island.goHome(p);
+                Text.send(p, "Welcome to your island! Look in the chest to get started.");
+            } else {
+                Text.send(p, "§eThis isn't a skyblock world. For the island, make a new world and set World > World Type to §fSkyblock Island§e.");
+            }
+            Text.send(p, "Press §eM§7 or type §e/menu§7 for the shop, crates, upgrades and challenges.");
+        }
+        Crates.deliverPending(p);
+    }
+
+    private static void useKey(ServerPlayer p, ItemStack stack) {
+        Config.Crate c = Config.crate(Text.tag(stack, "key"));
+        if (c != null) later(() -> Crates.open(p, c));
+    }
+
+    private static InteractionResult useBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
+        if (player.isSpectator()) return InteractionResult.PASS;
+        ItemStack stack = player.getItemInHand(hand);
+        BlockPos pos = hit.getBlockPos();
+        BlockState state = level.getBlockState(pos);
+        boolean special = Text.special(stack), sneaking = player.isShiftKeyDown();
+        if (level.isClientSide) {
+            // Don't guess on the client; the server decides.
+            return special || state.is(Blocks.SPAWNER) && !sneaking ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        }
+        ServerPlayer p = (ServerPlayer) player;
+        ServerLevel sl = (ServerLevel) level;
+        Placed placed = PlacedBlocks.at(sl, pos);
+        if (!Text.tag(stack, "spawner").isEmpty()) return PlacedBlocks.place(p, hand, hit);
+        if (placed != null && placed.crate && !sneaking) {
+            Config.Crate c = Config.crate(placed.type);
+            if (c != null) {
+                later(() -> {
+                    if (Crates.keys(p, c) > 0) Crates.open(p, c);
+                    else Gui.open(p, new Menus.CratePage(c));
+                });
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if (!Text.tag(stack, "crate").isEmpty()) return PlacedBlocks.place(p, hand, hit);
+        if (!Text.tag(stack, "key").isEmpty()) {
+            useKey(p, stack);
+            return InteractionResult.SUCCESS;
+        }
+        if (!Text.tag(stack, "wand").isEmpty()) {
+            Container c = HopperBlockEntity.getContainerAt(level, pos);
+            if (c != null) Economy.sellContainer(p, c);
+            else Text.send(p, "Right-click a chest to sell what's inside.");
+            return InteractionResult.SUCCESS;
+        }
+        if (placed != null && !placed.crate && !sneaking) {
+            later(() -> Gui.open(p, new Menus.SpawnerPage(sl, pos)));
+            return InteractionResult.SUCCESS;
+        }
+        return InteractionResult.PASS;
+    }
+
+    private static void tick(MinecraftServer server) {
+        SkyData data = SkyData.get(server);
+        int now = server.getTickCount();
+        OreGenerator.level = data.upgrade(Upgrade.GENERATOR);
+        for (int n = LATER.size(); n > 0; n--) {
+            Runnable r = LATER.poll();
+            if (r != null) r.run();
+        }
+        PlacedBlocks.tick(server);
+        if (now % Math.max(1, Config.general.mobMergeIntervalTicks) == 0) server.getAllLevels().forEach(MobStacks::mergeAll);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            Rewards.tick(p);
+            Island.rescue(p);
+            growCrops(p, data.upgrade(Upgrade.CROPS));
+            if (p.containerMenu instanceof Gui g) g.page().tick(g);
+            if (now % 20 == 0) Sidebar.update(p);
+        }
+    }
+
+    /** Extra random ticks for plants near the player; 4 per level adds about half the normal speed. */
+    private static void growCrops(ServerPlayer p, int upgrade) {
+        ServerLevel level = p.serverLevel();
+        RandomSource r = level.random;
+        for (int i = 0; i < upgrade * 4; i++) {
+            BlockPos pos = p.blockPosition().offset(r.nextInt(33) - 16, r.nextInt(9) - 4, r.nextInt(33) - 16);
+            if (!level.isLoaded(pos)) continue;
+            BlockState s = level.getBlockState(pos);
+            Block b = s.getBlock();
+            if (b instanceof CropBlock || b instanceof StemBlock || b instanceof NetherWartBlock || b instanceof CocoaBlock
+                || b instanceof SugarCaneBlock || b instanceof CactusBlock) s.randomTick(level, pos, r);
+        }
+    }
+}

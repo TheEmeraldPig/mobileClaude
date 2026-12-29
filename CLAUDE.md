@@ -19,3 +19,10 @@
 - Building tools (shapes, walls, paint, rotate/flip, holograms) are in `build.go`; keep the build bar usable on phones.
 - Every push to `mote/` builds and releases `Mote.exe`, `Mote-steam.exe` and `Mote.apk` through `.github/workflows/mote.yml`.
 - Check layouts by running under Xvfb with the test hooks in `game/testhooks.go` (`MOTE_SCRIPT`, `MOTE_TOUCH=1`, `MOTE_NOAUDIO=1`).
+
+## skyblock/ (Minecraft mod "Solo Skyblock")
+
+- A Fabric mod for Minecraft 1.21.1 (Java 21, Mojang mappings). See `skyblock/README.md`.
+- Everything runs on the server side with vanilla chest menus; keep it working without custom assets.
+- `gradle runGametest` must pass, including the check that no recipe makes infinite money.
+- `.github/workflows/skyblock.yml` releases the `.jar`. Keep `--latest=false`: Mote's updater uses the latest release.

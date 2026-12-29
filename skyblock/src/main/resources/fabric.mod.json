@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "soloskyblock",
+  "version": "${version}",
+  "name": "Solo Skyblock",
+  "description": "A skyblock server in single player: shop, merging spawners and mobs, crates, island upgrades and challenges.",
+  "authors": ["TheEmeraldPig"],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.theemeraldpig.skyblock.SkyblockMod"],
+    "client": ["com.theemeraldpig.skyblock.SkyblockClient"]
+  },
+  "mixins": ["soloskyblock.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

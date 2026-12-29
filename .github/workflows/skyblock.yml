@@ -1,0 +1,43 @@
+name: Build Solo Skyblock
+
+# Builds and tests the Minecraft mod on every push that changes it, then publishes the .jar
+# as a release named skyblock-build-<number>. Never marked "latest": Mote's updater reads that one.
+on:
+  push:
+    paths:
+      - 'skyblock/**'
+      - '.github/workflows/skyblock.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: skyblock
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build
+        run: gradle build --console=plain
+      - name: Run the game tests
+        run: |
+          mkdir -p build/gametest && echo eula=true > build/gametest/eula.txt
+          gradle runGametest --console=plain
+      - name: Publish release skyblock-build-${{ github.run_number }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "skyblock-build-${{ github.run_number }}" build/libs/solo-skyblock-*.jar \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
+            --title "Solo Skyblock build ${{ github.run_number }}" \
+            --notes "Minecraft Java 1.21.1 with Fabric. Put this .jar and Fabric API (https://modrinth.com/mod/fabric-api) in your mods folder, then make a new world with World > World Type > Skyblock Island."

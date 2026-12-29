@@ -1,0 +1,121 @@
+package com.theemeraldpig.skyblock;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+import static net.minecraft.commands.Commands.argument;
+import static net.minecraft.commands.Commands.literal;
+
+public final class Commands {
+    private Commands() {}
+
+    private static LiteralArgumentBuilder<CommandSourceStack> simple(String name, Consumer<ServerPlayer> run) {
+        return literal(name).executes(c -> {
+            run.accept(c.getSource().getPlayerOrException());
+            return 1;
+        });
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> page(String name, Supplier<Gui.Page> page) {
+        return simple(name, p -> Gui.open(p, page.get()));
+    }
+
+    public static void register(CommandDispatcher<CommandSourceStack> d) {
+        d.register(page("menu", Menus.MainPage::new));
+        d.register(page("crates", Menus.CratesPage::new));
+        d.register(page("upgrades", Menus.UpgradesPage::new));
+        d.register(page("challenges", Menus.ChallengesPage::new));
+        d.register(page("shop", Menus.ShopPage::new)
+            .then(argument("category", StringArgumentType.word())
+                .suggests((c, b) -> SharedSuggestionProvider.suggest(Config.shop.stream().map(x -> x.id), b))
+                .executes(c -> {
+                    String id = StringArgumentType.getString(c, "category");
+                    Gui.Page page = Config.shop.stream().filter(x -> x.id.equals(id)).findFirst()
+                        .<Gui.Page>map(Menus.CategoryPage::new).orElseGet(Menus.ShopPage::new);
+                    Gui.open(c.getSource().getPlayerOrException(), page);
+                    return 1;
+                })));
+        d.register(simple("sellall", p -> Economy.sellInventory(p, null, Integer.MAX_VALUE)));
+        d.register(simple("sell", p -> {
+            ItemStack held = p.getMainHandItem();
+            if (Economy.sellable(held)) Economy.sellInventory(p, held.getItem(), Integer.MAX_VALUE);
+            else Text.send(p, "§cThe shop doesn't buy what you are holding.");
+        }));
+        d.register(simple("daily", Rewards::daily));
+        for (String name : List.of("balance", "bal")) {
+            d.register(simple(name, p -> Text.send(p, "Balance: §a" + Text.money(PlayerData.of(p).balance))));
+        }
+        d.register(simple("sidebar", p -> PlayerData.of(p).sidebar ^= true));
+        for (String name : List.of("is", "island")) {
+            d.register(simple(name, Island::goHome)
+                .then(simple("home", Island::goHome))
+                .then(simple("level", Menus::islandLevel))
+                .then(simple("sethome", p -> {
+                    if (p.level() != p.server.overworld() || !p.onGround()) {
+                        Text.send(p, "§cStand on solid ground on your island first.");
+                        return;
+                    }
+                    SkyData.get(p.server).home = p.blockPosition();
+                    Text.send(p, "§aHome set.");
+                })));
+        }
+        d.register(literal("pay").then(argument("player", EntityArgument.player())
+            .then(argument("amount", DoubleArgumentType.doubleArg(0.01)).executes(c -> {
+                ServerPlayer from = c.getSource().getPlayerOrException(), to = EntityArgument.getPlayer(c, "player");
+                double amount = Math.floor(DoubleArgumentType.getDouble(c, "amount") * 100) / 100;
+                if (from == to || !Economy.charge(from, amount)) return 0;
+                PlayerData.of(to).pay(amount);
+                Text.send(from, "Sent §a" + Text.money(amount) + "§7 to " + to.getScoreboardName());
+                Text.send(to, "Got §a" + Text.money(amount) + "§7 from " + from.getScoreboardName());
+                return 1;
+            }))));
+
+        // Needs cheats (operator level 2).
+        d.register(literal("ssb").requires(s -> s.hasPermission(2))
+            .then(literal("reload").executes(c -> {
+                List<String> problems = Config.load();
+                c.getSource().sendSuccess(() -> Text.of(problems.isEmpty() ? "§aConfig reloaded." : "§eReloaded with problems:\n§7" + String.join("\n", problems)), true);
+                return 1;
+            }))
+            .then(literal("money").then(argument("player", EntityArgument.player())
+                .then(argument("amount", DoubleArgumentType.doubleArg(0)).executes(c -> {
+                    PlayerData.of(EntityArgument.getPlayer(c, "player")).balance = DoubleArgumentType.getDouble(c, "amount");
+                    return done(c, "Balance set.");
+                }))))
+            .then(literal("key").then(argument("player", EntityArgument.player())
+                .then(argument("crate", StringArgumentType.word())
+                    .suggests((c, b) -> SharedSuggestionProvider.suggest(Config.crates.stream().map(x -> x.id), b))
+                    .then(argument("count", IntegerArgumentType.integer(1, 1000)).executes(c -> {
+                        Rewards.giveKey(EntityArgument.getPlayer(c, "player"), StringArgumentType.getString(c, "crate"), IntegerArgumentType.getInteger(c, "count"));
+                        return done(c, "Done.");
+                    })))))
+            .then(literal("spawner").then(argument("player", EntityArgument.player())
+                .then(argument("mob", ResourceLocationArgument.id())
+                    .suggests((c, b) -> SharedSuggestionProvider.suggestResource(BuiltInRegistries.ENTITY_TYPE.keySet(), b))
+                    .then(argument("count", IntegerArgumentType.integer(1, 1000)).executes(c -> {
+                        String mob = ResourceLocationArgument.getId(c, "mob").toString();
+                        if (Text.entity(mob) == null) return done(c, "§cNo such mob.");
+                        Economy.give(EntityArgument.getPlayer(c, "player"), Special.spawner(mob, 1), IntegerArgumentType.getInteger(c, "count"));
+                        return done(c, "Done.");
+                    }))))));
+    }
+
+    private static int done(CommandContext<CommandSourceStack> c, String text) {
+        c.getSource().sendSuccess(() -> Text.of(text), true);
+        return 1;
+    }
+}

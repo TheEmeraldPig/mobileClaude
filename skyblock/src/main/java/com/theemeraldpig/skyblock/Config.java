@@ -1,0 +1,196 @@
+package com.theemeraldpig.skyblock;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
+import java.lang.reflect.Type;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+
+/** Settings, shop, crates and challenges. All are JSON files in config/soloskyblock/ and can be edited. */
+public final class Config {
+    public static class General {
+        public double startingMoney = 250;
+        public int spawnerIntervalTicks = 300;
+        public int spawnerPlayerRange = 32;
+        public int spawnerMergeRadius = 5;
+        public int spawnerMaxStack = 500;
+        public int mobMergeIntervalTicks = 20;
+        public double mobMergeRadius = 6;
+        public int mobMaxStack = 1000;
+        /** Falling, drowning and other deaths without an attacker drop loot for the whole stack. */
+        public boolean grinderKillsWholeStack = true;
+        public boolean voidRescue = true;
+        public int commonKeyMinutes = 30;
+        public double miningKeyChance = 0.0025;
+        public double mobKeyChance = 0.004;
+        public int islandLevelChunkRadius = 5;
+        public List<String> unstackableMobs = new ArrayList<>(List.of("minecraft:villager", "minecraft:wandering_trader",
+            "minecraft:ender_dragon", "minecraft:wither", "minecraft:warden", "minecraft:elder_guardian", "minecraft:shulker",
+            "minecraft:zombie_villager", "minecraft:axolotl", "minecraft:fox", "minecraft:panda", "minecraft:frog",
+            "minecraft:bee", "minecraft:rabbit", "minecraft:mooshroom", "minecraft:allay", "minecraft:sniffer",
+            "minecraft:goat", "minecraft:tropical_fish", "minecraft:snow_golem"));
+    }
+
+    public static class ShopItem {
+        public String item;
+        /** Set instead of item for a spawner of this mob. */
+        public String spawner;
+        /** 0 means it can't be bought, or can't be sold. */
+        public double buy, sell;
+
+        ShopItem(String item, String spawner, double buy, double sell) {
+            this.item = item;
+            this.spawner = spawner;
+            this.buy = buy;
+            this.sell = sell;
+        }
+    }
+
+    public static class Category {
+        public String id, name, icon;
+        public List<ShopItem> items = new ArrayList<>();
+    }
+
+    public static class Reward {
+        public double weight;
+        /** One of: item, money, spawner, key, wand, booster. */
+        public String type = "item";
+        /** The item, the mob, or the crate a key is for. */
+        public String id;
+        public int count = 1;
+        public double money;
+        public double boost;
+        public int minutes;
+        public String name;
+        public Map<String, Integer> enchants;
+    }
+
+    public static class Crate {
+        public String id, name, color, icon;
+        /** Price of one key; 0 means keys can't be bought. */
+        public double keyPrice;
+        public List<Reward> rewards = new ArrayList<>();
+
+        public double totalWeight() {
+            return rewards.stream().mapToDouble(r -> r.weight).sum();
+        }
+
+        public String title() {
+            return color + "§l" + name + " Crate";
+        }
+    }
+
+    public static class Challenge {
+        public String id, name, icon, stat;
+        public long target;
+        public double money;
+        public String key;
+
+        Challenge(String id, String name, String icon, String stat, long target, double money, String key) {
+            this.id = id;
+            this.name = name;
+            this.icon = icon;
+            this.stat = stat;
+            this.target = target;
+            this.money = money;
+            this.key = key;
+        }
+    }
+
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+
+    public static General general = new General();
+    public static List<Category> shop = new ArrayList<>();
+    public static List<Crate> crates = new ArrayList<>();
+    public static List<Challenge> challenges = new ArrayList<>();
+    private static final Map<Item, ShopItem> BY_ITEM = new HashMap<>();
+
+    private Config() {}
+
+    /** Reads every file, writing the defaults for ones that don't exist. Returns the problems found. */
+    public static List<String> load() {
+        List<String> problems = new ArrayList<>();
+        general = read("general.json", General.class, new General(), problems);
+        shop = read("shop.json", new TypeToken<List<Category>>() {}.getType(), Defaults.shop(), problems);
+        crates = read("crates.json", new TypeToken<List<Crate>>() {}.getType(), Defaults.crates(), problems);
+        challenges = read("challenges.json", new TypeToken<List<Challenge>>() {}.getType(), Defaults.challenges(), problems);
+        check(problems);
+        problems.forEach(p -> SkyblockMod.LOG.warn("Config: {}", p));
+        return problems;
+    }
+
+    private static <T> T read(String name, Type type, T defaults, List<String> problems) {
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("soloskyblock").resolve(name);
+        try {
+            if (Files.exists(file)) {
+                T value = GSON.fromJson(Files.readString(file), type);
+                if (value != null) return value;
+                problems.add(name + " is empty; using the defaults");
+            } else {
+                Files.createDirectories(file.getParent());
+                Files.writeString(file, GSON.toJson(defaults));
+            }
+        } catch (Exception e) {
+            problems.add(name + " could not be read, using the defaults: " + e.getMessage());
+        }
+        return defaults;
+    }
+
+    /** Drops entries that name things that don't exist, so a typo can't break a menu. */
+    private static void check(List<String> problems) {
+        BY_ITEM.clear();
+        shop.removeIf(Objects::isNull);
+        for (Category c : shop) {
+            c.items.removeIf(i -> {
+                boolean bad = i == null || (i.spawner != null ? Text.entity(i.spawner) == null
+                    : i.item == null || Text.item(i.item) == Items.AIR);
+                if (bad) problems.add("shop.json: unknown entry in " + c.id + ": " + (i == null ? "null" : i.item + i.spawner));
+                return bad;
+            });
+            for (ShopItem i : c.items) if (i.spawner == null) BY_ITEM.putIfAbsent(Text.item(i.item), i);
+        }
+        crates.removeIf(c -> c == null || c.id == null);
+        for (Crate c : crates) {
+            c.rewards.removeIf(r -> {
+                boolean bad = r == null || r.weight <= 0 || switch (String.valueOf(r.type)) {
+                    case "item" -> r.id == null || Text.item(r.id) == Items.AIR;
+                    case "spawner" -> r.id == null || Text.entity(r.id) == null;
+                    case "key" -> crate(r.id) == null;
+                    case "money", "wand", "booster" -> false;
+                    default -> true;
+                };
+                if (bad) problems.add("crates.json: bad reward in " + c.id + ": " + (r == null ? "null" : r.type + " " + r.id));
+                return bad;
+            });
+        }
+        crates.removeIf(c -> {
+            if (c.rewards.isEmpty()) problems.add("crates.json: " + c.id + " has no rewards");
+            return c.rewards.isEmpty();
+        });
+        challenges.removeIf(c -> c == null || c.id == null || c.stat == null);
+    }
+
+    public static Crate crate(String id) {
+        for (Crate c : crates) if (c.id.equals(id)) return c;
+        return null;
+    }
+
+    public static ShopItem shopItem(Item item) {
+        return BY_ITEM.get(item);
+    }
+
+    /** Base sell price before bonuses; 0 when the shop doesn't take it. */
+    public static double sellPrice(Item item) {
+        ShopItem i = BY_ITEM.get(item);
+        return i == null ? 0 : Math.max(0, i.sell);
+    }
+}
