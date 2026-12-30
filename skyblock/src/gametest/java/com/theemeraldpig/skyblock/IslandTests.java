@@ -50,6 +50,13 @@ public class IslandTests implements FabricGameTest {
             BlockPos chest = x.center().offset(-4, 1, 0), grass = x.center().offset(1, 0, 1);
             h.assertTrue(level.getBlockEntity(chest) instanceof ChestBlockEntity c && c.countItem(Items.LAVA_BUCKET) == 1 && level.getBlockState(grass).is(Blocks.GRASS_BLOCK), "island not built");
 
+            // The save was lost: the island is still there and can be given back.
+            data.islands.remove(x.id);
+            var lost = Islands.lost(level, data);
+            h.assertTrue(lost.stream().anyMatch(l -> l.id == x.id) && lost.stream().noneMatch(l -> l.id == y.id), "lost island not found");
+            data.islands.put(x.id, x);
+            h.assertTrue(Islands.give(a.server, b.getUUID(), PlayerData.of(b), x.home).contains("belongs to") && Islands.of(b) == y, "took somebody's island");
+
             // The owner can do everything.
             Island.goHome(a);
             h.assertTrue(!Islands.visiting(a) && a.blockPosition().equals(x.home), "not at home");

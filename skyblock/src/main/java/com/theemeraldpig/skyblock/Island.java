@@ -37,7 +37,8 @@ public final class Island {
         Islands.Plot main = data.main();
         if (main.made || !isSkyblock(server)) return;
         ServerLevel level = server.overworld();
-        IslandType.build(level, main.center(), null);
+        // Never on top of what somebody built, if their data got lost.
+        if (Islands.free(level, main.center())) IslandType.build(level, main.center(), null);
         level.setDefaultSpawnPos(main.home, 0);
         level.getGameRules().getRule(GameRules.RULE_SPAWN_RADIUS).set(0, server);
         main.made = true;

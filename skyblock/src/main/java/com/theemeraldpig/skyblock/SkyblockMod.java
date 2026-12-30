@@ -60,6 +60,9 @@ public class SkyblockMod implements ModInitializer {
     }
 
     /** Runs something at the end of the current server tick. */
+    public static final int SAVE_EVERY = 1200;
+    private static int saveIn = SAVE_EVERY;
+
     public static void later(Runnable r) {
         LATER.add(r);
     }
@@ -78,6 +81,7 @@ public class SkyblockMod implements ModInitializer {
             SkyData.backup(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("soloskyblock.dat")));
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             Island.createIfNeeded(server);
+            saveSoon();
             SkyData data = SkyData.get(server);
             OreGenerator.level = pos -> {
                 Islands.Plot x = Islands.at(data, server.overworld(), pos);
@@ -232,6 +236,11 @@ public class SkyblockMod implements ModInitializer {
         else if (!Text.tag(stack, "addon").isEmpty()) Text.send(p, "Right-click a placed spawner to install this.");
     }
 
+    /** Saves the world at the next tick. */
+    static void saveSoon() {
+        saveIn = Math.min(saveIn, 1);
+    }
+
     public static void swung(ServerPlayer p) {
         Projection.click(p);
     }
@@ -307,6 +316,11 @@ public class SkyblockMod implements ModInitializer {
         Robots.tick(server);
         Dungeon.tickAll();
         Social.tick(server);
+        // Minecraft does this every five minutes only, and whoever closes the window loses everything since. /save-off still counts.
+        if (--saveIn <= 0) {
+            saveIn = SAVE_EVERY;
+            server.saveEverything(true, false, false);
+        }
         Attacks.tick();
         if (now % Math.max(1, Config.general.mobMergeIntervalTicks) == 0) server.getAllLevels().forEach(MobStacks::mergeAll);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {

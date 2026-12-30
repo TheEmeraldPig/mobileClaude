@@ -106,6 +106,8 @@ public final class Islands {
         if (x == null) x = data.main().owner == null ? data.main() : create(p.server.overworld(), data);
         x.owner = p.getUUID();
         d.island = x.id;
+        // Kept from now on, whatever happens to the server.
+        SkyblockMod.saveSoon();
         return x;
     }
 
@@ -118,7 +120,7 @@ public final class Islands {
                     if (Math.max(Math.abs(x), Math.abs(z)) != ring || data.islands.containsKey(id)) continue;
                     Plot plot = new Plot(id);
                     // Somebody may have built out here before there were islands.
-                    if (!BlockPos.betweenClosedStream(plot.center().offset(-9, -9, -9), plot.center().offset(9, 9, 9)).allMatch(level::isEmptyBlock)) continue;
+                    if (!free(level, plot.center())) continue;
                     IslandType.build(level, plot.center(), null);
                     plot.made = true;
                     data.islands.put(id, plot);
@@ -126,6 +128,50 @@ public final class Islands {
                 }
             }
         }
+    }
+
+    static boolean free(ServerLevel level, BlockPos center) {
+        return BlockPos.betweenClosedStream(center.offset(-9, -9, -9), center.offset(9, 9, 9)).allMatch(level::isEmptyBlock);
+    }
+
+    /** Islands in the world that belong to nobody any more, because the save was lost. */
+    static List<Plot> lost(ServerLevel level, SkyData data) {
+        List<Plot> all = new ArrayList<>();
+        // New islands fill the rings from the inside, so after a ring without any there are no more.
+        for (int ring = 0, empty = 0; empty < 1 && ring < 12; ring++) {
+            empty++;
+            for (int x = -ring; x <= ring; x++) for (int z = -ring; z <= ring; z++) {
+                if (Math.max(Math.abs(x), Math.abs(z)) != ring) continue;
+                long id = ChunkPos.asLong(x, z);
+                Plot known = data.islands.get(id);
+                if (known != null && known.owner != null) empty = 0;
+                else {
+                    Plot plot = known == null ? new Plot(id) : known;
+                    if (free(level, plot.center())) continue;
+                    empty = 0;
+                    all.add(plot);
+                }
+            }
+        }
+        return all;
+    }
+
+    /** Makes the land around this spot somebody's island. What they had is left where it is. */
+    static String give(MinecraftServer server, UUID to, PlayerData d, BlockPos pos) {
+        SkyData data = SkyData.get(server);
+        Plot x = at(data, server.overworld(), pos);
+        if (x != null && x.owner != null && !x.owner.equals(to)) return "§cThis island belongs to " + name(data, x.owner) + ".";
+        if (x == null) {
+            x = new Plot(ChunkPos.asLong(Math.floorDiv(pos.getX() + SIZE / 2, SIZE), Math.floorDiv(pos.getZ() + SIZE / 2, SIZE)));
+            data.islands.put(x.id, x);
+        }
+        for (Plot other : data.islands.values()) if (other != x && to.equals(other.owner)) other.owner = null;
+        x.owner = to;
+        x.made = true;
+        x.home = pos.immutable();
+        d.island = x.id;
+        SkyblockMod.saveSoon();
+        return "This island now belongs to " + name(data, to) + ", with their home where you stand.";
     }
 
     /** The island whose land this is, or null. */

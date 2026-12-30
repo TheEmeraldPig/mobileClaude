@@ -1,5 +1,6 @@
 package com.theemeraldpig.skyblock;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,6 +20,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -129,8 +131,10 @@ public class SkyData extends SavedData {
         CompoundTag ps = t.getCompound("players");
         for (String k : ps.getAllKeys()) entry("player " + k, () -> d.players.put(UUID.fromString(k), PlayerData.load(ps.getCompound(k))));
         for (Tag e : t.getList("islands", Tag.TAG_COMPOUND)) {
-            Islands.Plot x = Islands.Plot.load((CompoundTag) e);
-            d.islands.put(x.id, x);
+            entry("island " + e, () -> {
+                Islands.Plot x = Islands.Plot.load((CompoundTag) e);
+                d.islands.put(x.id, x);
+            });
         }
         if (!t.contains("islands")) d.shareOldIsland(t);
         for (Tag e : t.getList("placed", Tag.TAG_COMPOUND)) {
@@ -189,27 +193,83 @@ public class SkyData extends SavedData {
         }
     }
 
-    /** Copies the save before a different version of the mod touches it. Runs before the world loads. */
-    static void backup(Path file) {
-        if (!Files.exists(file)) return;
-        String from;
+    /**
+     * Minecraft writes over the old file, so closing the server at that moment leaves half a file, and it would start over with nothing.
+     * This writes beside it and then swaps the two, and keeps the one from before.
+     */
+    @Override
+    public void save(File file, HolderLookup.Provider registries) {
+        CompoundTag t = new CompoundTag();
+        t.put("data", save(new CompoundTag(), registries));
+        NbtUtils.addCurrentDataVersion(t);
+        Path to = file.toPath(), fresh = to.resolveSibling(to.getFileName() + "_new"), old = previous(to);
         try {
-            CompoundTag data = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompound("data");
-            from = data.contains("modVersion") ? data.getString("modVersion") : "1.0.0";
+            NbtIo.writeCompressed(t, fresh);
+            read(fresh);
+            if (Files.exists(to)) Files.copy(to, old, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(fresh, to, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            SkyblockMod.LOG.error("Could not save {}", file, e);
+        }
+    }
+
+    private static Path previous(Path file) {
+        return file.resolveSibling(file.getFileName() + "_old");
+    }
+
+    private static CompoundTag read(Path file) throws IOException {
+        try {
+            CompoundTag t = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+            if (!t.contains("data")) throw new IOException("Nothing in " + file);
+            return t.getCompound("data");
+        } catch (RuntimeException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /** Runs before the world loads. Goes back to the newest good copy if the save is damaged, and copies it before a different version of the mod touches it. */
+    static void backup(Path file) {
+        try {
+            if (!Files.exists(file) && !Files.exists(previous(file))) return;
+            CompoundTag data;
+            try {
+                data = read(file);
+            } catch (IOException e) {
+                SkyblockMod.LOG.error("{} is damaged; looking for a good copy", file, e);
+                if (Files.exists(file)) Files.copy(file, file.resolveSibling("soloskyblock-damaged-" + System.currentTimeMillis() + ".bak"));
+                data = restore(file);
+                if (data == null) return;
+            }
+            String from = data.contains("modVersion") ? data.getString("modVersion") : "1.0.0";
             if (from.equals(SkyblockMod.version())) return;
             if (data.getInt("version") > VERSION) {
                 SkyblockMod.LOG.warn("This world was last played with a newer Solo Skyblock ({}); newer things may be lost", from);
             }
-        } catch (Exception e) {
-            SkyblockMod.LOG.error("{} is damaged; keeping a copy", file, e);
-            from = "damaged-" + System.currentTimeMillis();
-        }
-        try {
             Path copy = file.resolveSibling("soloskyblock-" + from.replaceAll("[^A-Za-z0-9._-]", "_") + ".bak");
             Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
             SkyblockMod.LOG.info("Updating the save from {}; the old one is {}", from, copy);
         } catch (IOException e) {
             SkyblockMod.LOG.error("Could not back up {}", file, e);
         }
+    }
+
+    private static CompoundTag restore(Path file) throws IOException {
+        List<Path> copies;
+        try (var all = Files.list(file.getParent())) {
+            copies = new ArrayList<>(all.filter(f -> f.getFileName().toString().matches("soloskyblock.*\\.bak|soloskyblock\\.dat_(old|new)")).toList());
+        }
+        copies.sort(java.util.Comparator.comparingLong(f -> -f.toFile().lastModified()));
+        for (Path copy : copies) {
+            try {
+                CompoundTag data = read(copy);
+                Files.copy(copy, file, StandardCopyOption.REPLACE_EXISTING);
+                SkyblockMod.LOG.warn("Went back to the copy {}", copy);
+                return data;
+            } catch (IOException e) {
+                SkyblockMod.LOG.warn("{} is no good either", copy);
+            }
+        }
+        SkyblockMod.LOG.error("There is no good copy. Islands are still in the world: an operator can use /admin island lost and /admin island give");
+        return null;
     }
 }

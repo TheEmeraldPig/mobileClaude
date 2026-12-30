@@ -102,6 +102,10 @@ Replace the old `.jar` with the new one. Worlds and config files carry over:
 - New shop items, crates and quests are added to your config files. Your prices stay, and things you deleted stay
   deleted. The files from before are in `config/soloskyblock/backup/`.
 
+The world is saved every minute. If the skyblock save (`data/soloskyblock.dat`) is ever damaged, the newest good copy beside it is
+used by itself. Islands that lost their owner are still in the world: `/admin island lost` lists them, and `/admin island give
+<player>` gives the one you stand on to somebody.
+
 Going back to an older version is not supported: it doesn't know the newer things and drops them.
 
 ## Changing it

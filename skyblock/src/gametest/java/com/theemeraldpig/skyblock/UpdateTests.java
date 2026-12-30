@@ -114,4 +114,30 @@ public class UpdateTests implements FabricGameTest {
         h.assertFalse(Files.exists(copy), "needless backup");
         h.succeed();
     }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void damagedSavesComeBack(GameTestHelper h) throws java.io.IOException {
+        var registries = h.getLevel().registryAccess();
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("ssb"), file = dir.resolve("soloskyblock.dat"), old = dir.resolve("soloskyblock.dat_old");
+        SkyData d = new SkyData();
+        java.util.UUID id = java.util.UUID.randomUUID();
+        d.main().owner = id;
+        d.main().made = true;
+        PlayerData p = new PlayerData();
+        p.balance = 77;
+        d.players.put(id, p);
+        d.save(file.toFile(), registries);
+        d.save(file.toFile(), registries);
+        h.assertTrue(java.nio.file.Files.exists(old) && !java.nio.file.Files.exists(dir.resolve("soloskyblock.dat_new")), "no copy kept");
+        byte[] all = java.nio.file.Files.readAllBytes(file);
+        // Half a file, an empty one and none at all.
+        for (byte[] left : new byte[][] {java.util.Arrays.copyOf(all, all.length / 2), new byte[0], null}) {
+            if (left == null) java.nio.file.Files.delete(file);
+            else java.nio.file.Files.write(file, left);
+            SkyData.backup(file);
+            SkyData back = SkyData.load(net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap()).getCompound("data"), registries);
+            h.assertTrue(id.equals(back.main().owner) && back.main().made && back.players.get(id).balance == 77, "islands lost");
+        }
+        h.succeed();
+    }
 }

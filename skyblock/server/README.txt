@@ -29,6 +29,8 @@ FOR ADMINS
   /admin mute <player> 10m                 and /admin unmute <player>
   /rank set <player> <rank>    member vip mvp elite legend helper mod admin owner
                                The last four are only titles. For real powers use op.
+  /admin island lost                       Islands that lost their owner.
+  /admin island give <player>              Gives the island you stand on to them.
   /npc add "&aName" shop       An NPC where you stand. Clicking it runs /shop.
   /npc remove                  Takes away the nearest NPC.
   /gamemode creative           Lets you change the hub. Others can't break it.
@@ -52,6 +54,10 @@ SETTINGS
   config/soloskyblock/ranks.json    ranks, prices and perks
   config/soloskyblock/general.json  the rest, such as alwaysJoinInHub
   server.properties                 the name in the server list, player limit...
+
+STOP IT
+  Type stop in the server window and wait until it says you can press a key.
+  The world is also saved every minute, in case the window gets closed.
 
 UPDATE IT
   Stop the server and replace the solo-skyblock .jar in the mods folder.
