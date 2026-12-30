@@ -110,6 +110,7 @@ public class SkyblockMod implements ModInitializer {
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             InteractionResult result = useBlock(player, level, hand, hit);
             if (result != InteractionResult.PASS && player instanceof ServerPlayer p) Guests.clicked(p);
+            if (player instanceof ServerPlayer p) Guests.touched(p, hit.getBlockPos().relative(hit.getDirection()));
             return result;
         });
         UseItemCallback.EVENT.register((player, level, hand) -> {
@@ -137,6 +138,7 @@ public class SkyblockMod implements ModInitializer {
         });
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> {
             if (player instanceof ServerPlayer p) {
+                Guests.touched(p, pos);
                 Rewards.onMined(p, state);
                 Enchants.onMined(p, p.serverLevel(), pos, state);
             }

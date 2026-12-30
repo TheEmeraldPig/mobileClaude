@@ -19,6 +19,6 @@ public class AddEntityMixin {
     @ModifyExpressionValue(method = "write", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
         target = "Lnet/minecraft/network/protocol/game/ClientboundAddEntityPacket;type:Lnet/minecraft/world/entity/EntityType;"))
     private EntityType<?> soloskyblock$monster(EntityType<?> type) {
-        return Guests.writing() ? Guests.monster(type, data) : type;
+        return Guests.writing() == Guests.View.MOD ? type : Guests.monster(type, data);
     }
 }

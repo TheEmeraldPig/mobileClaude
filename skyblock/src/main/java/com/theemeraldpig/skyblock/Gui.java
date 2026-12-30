@@ -52,10 +52,15 @@ public class Gui extends ChestMenu {
 
     public static void open(ServerPlayer player, Page page) {
         player.openMenu(new SimpleMenuProvider(
-            (id, inv, p) -> new Gui(id, inv, new SimpleContainer(SIZE), player, page), title(page, page.tab() == null ? "" : page.tab())));
+            (id, inv, p) -> new Gui(id, inv, new SimpleContainer(SIZE), player, page), title(player, page, page.tab() == null ? "" : page.tab())));
     }
 
-    private static Component title(Page page, String tab) {
+    private static Component title(ServerPlayer player, Page page, String tab) {
+        // The pack has the window as a letter as big as the chest, with others that move back over it.
+        if (Guests.view(player) == Guests.View.PACK) {
+            return Component.empty().append(Component.literal("\ue001\ue000\ue002").withStyle(s -> s.withFont(DungeonBlocks.id("menu")).withColor(0xFFFFFF)))
+                .append(Component.literal(page.title().replace("§8", "§b")));
+        }
         return Component.literal(page.title()).withStyle(s -> s.withInsertion(MARK + tab));
     }
 
@@ -66,7 +71,7 @@ public class Gui extends ChestMenu {
         if (next.tab() != null) tab = next.tab();
         old.closed(this);
         redraw();
-        player.connection.send(new ClientboundOpenScreenPacket(containerId, getType(), title(next, tab)));
+        player.connection.send(new ClientboundOpenScreenPacket(containerId, getType(), title(player, next, tab)));
         sendAllDataToRemote();
     }
 

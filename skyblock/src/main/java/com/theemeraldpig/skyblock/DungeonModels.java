@@ -50,7 +50,7 @@ final class DungeonModels {
         PartDefinition root = mesh.getRoot();
         switch (k) {
             case BRUTE, BOSS -> {
-                PartDefinition head = root.addOrReplaceChild("head", box(0, 0, -4, -8, -4, 8, 8, 8), PartPose.offset(0, 0, -1));
+                PartDefinition head = root.addOrReplaceChild("head", box(0, 0, -4, -8, -4, 8, 8, 8), PartPose.offset(0, 2, -1));
                 head.addOrReplaceChild("horn_right", box(32, 0, -1, -5, -1, 2, 5, 2), PartPose.offsetAndRotation(-3.5f, -6, 0, 0, 0, -0.5f));
                 head.addOrReplaceChild("horn_left", box(32, 0, -1, -5, -1, 2, 5, 2).mirror(), PartPose.offsetAndRotation(3.5f, -6, 0, 0, 0, 0.5f));
                 PartDefinition body = root.addOrReplaceChild("body", box(0, 16, -6, 0, -3.5f, 12, 12, 7), PartPose.offset(0, 2, 0));

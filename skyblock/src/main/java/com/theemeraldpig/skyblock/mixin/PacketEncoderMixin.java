@@ -16,11 +16,11 @@ public class PacketEncoderMixin {
 
     @Inject(method = ENCODE, at = @At("HEAD"))
     private void soloskyblock$start(ChannelHandlerContext ctx, Packet<?> packet, ByteBuf out, CallbackInfo info) {
-        Guests.writing(ctx.pipeline().get("packet_handler") instanceof Guests.Flag f && f.soloskyblock$guest());
+        Guests.writing(ctx.pipeline().get("packet_handler") instanceof Guests.Flag f ? f.soloskyblock$view() : Guests.View.MOD);
     }
 
     @Inject(method = ENCODE, at = @At("RETURN"))
     private void soloskyblock$end(ChannelHandlerContext ctx, Packet<?> packet, ByteBuf out, CallbackInfo info) {
-        Guests.writing(false);
+        Guests.writing(Guests.View.MOD);
     }
 }

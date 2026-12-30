@@ -58,8 +58,9 @@ public class MarketTests implements FabricGameTest {
     public void guestsGetOnlyVanillaThings(GameTestHelper h) {
         boolean any = Guests.any;
         Guests.any = true;
-        Guests.writing(true);
         try {
+            for (Guests.View view : List.of(Guests.View.PLAIN, Guests.View.PACK)) {
+            Guests.writing(view);
             for (Registry<?> r : List.of(BuiltInRegistries.BLOCK, BuiltInRegistries.ITEM, BuiltInRegistries.ENTITY_TYPE)) {
                 for (var e : r.entrySet()) if (e.getKey().location().getNamespace().equals(SkyblockMod.ID)) vanilla(h, r, e.getValue());
             }
@@ -75,15 +76,35 @@ public class MarketTests implements FabricGameTest {
                 RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), h.getLevel().registryAccess());
                 ItemStack.STREAM_CODEC.encode(buf, helmet);
                 ItemStack seen = ItemStack.STREAM_CODEC.decode(buf);
-                h.assertTrue(seen.is(Items.LEATHER_HELMET) && seen.has(DataComponents.DYED_COLOR) && seen.getHoverName().getString().contains(t.word), "seen as " + seen.getHoverName().getString());
+                h.assertTrue((view == Guests.View.PLAIN ? seen.is(Items.LEATHER_HELMET) && seen.has(DataComponents.DYED_COLOR) : seen.is(Items.NETHERITE_HELMET) && seen.has(DataComponents.TRIM)) && seen.getHoverName().getString().contains(t.word), "seen as " + seen.getHoverName().getString());
                 h.assertTrue(ItemStack.matches(Guests.real(seen), helmet), "did not turn back into " + helmet);
                 for (var type : DungeonBlocks.MOBS.values()) {
                     h.assertTrue(BuiltInRegistries.ENTITY_TYPE.getKey(Guests.monster(type, t.ordinal())).getNamespace().equals("minecraft"), "no stand-in for " + type);
                 }
             }
+            }
         } finally {
-            Guests.writing(false);
+            Guests.writing(Guests.View.MOD);
             Guests.any = any;
+        }
+        h.succeed();
+    }
+
+    /** Each of the mod's own items must be in the pack, and come back unchanged from a guest in creative mode. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void packHasEveryItem(GameTestHelper h) {
+        for (Config.Category c : Config.shop) for (Config.ShopItem i : c.items) {
+            if (i.special == null) continue;
+            ItemStack real = Special.byId(i.special, h.getLevel().registryAccess()), seen = Guests.packStack(real, h.getLevel().registryAccess());
+            if (Text.look(real).isEmpty()) continue;
+            h.assertTrue(seen.has(DataComponents.CUSTOM_MODEL_DATA) && seen.getHoverName().getString().equals(real.getHoverName().getString()), i.special + " is not in the pack");
+            h.assertTrue(ItemStack.matches(Guests.real(seen), real), i.special + " does not come back as it was");
+        }
+        for (var type : DungeonBlocks.MOBS.values()) for (Theme t : Theme.values()) {
+            DungeonMob m = type.create(h.getLevel());
+            m.theme(t);
+            h.assertTrue(Guests.number("mob/" + Puppet.name(m) + "_head") > 0, "no head for " + Puppet.name(m));
+            new Puppet(m).tick();
         }
         h.succeed();
     }

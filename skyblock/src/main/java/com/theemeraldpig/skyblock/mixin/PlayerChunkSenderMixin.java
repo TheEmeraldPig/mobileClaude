@@ -15,11 +15,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class PlayerChunkSenderMixin {
     @Inject(method = "sendChunk", at = @At("HEAD"))
     private static void soloskyblock$start(ServerGamePacketListenerImpl to, ServerLevel level, LevelChunk chunk, CallbackInfo info) {
-        Guests.writing(Guests.is(to));
+        Guests.writing(Guests.view(to));
     }
 
     @Inject(method = "sendChunk", at = @At("RETURN"))
     private static void soloskyblock$end(ServerGamePacketListenerImpl to, ServerLevel level, LevelChunk chunk, CallbackInfo info) {
-        Guests.writing(false);
+        Guests.writing(Guests.View.MOD);
     }
 }

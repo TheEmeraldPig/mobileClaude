@@ -28,17 +28,21 @@ jobs:
         with:
           gradle-version: '8.14.3'
       - name: Build
-        run: gradle build --console=plain
+        run: |
+          # Servers offer this pack to players without the mod, from the release made below.
+          tools/guestpack.sh build/solo-skyblock-server-pack.zip
+          echo "PACK=-PpackUrl=https://github.com/${{ github.repository }}/releases/download/skyblock-build-${{ github.run_number }}/solo-skyblock-server-pack.zip -PpackSha=$(sha1sum build/solo-skyblock-server-pack.zip | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          gradle build --console=plain $(sed -n 's/^PACK=//p' "$GITHUB_ENV")
       - name: Run the game tests
         run: |
           mkdir -p build/gametest && echo eula=true > build/gametest/eula.txt
-          gradle runGametest --console=plain
+          gradle runGametest --console=plain $PACK
       - name: Publish release skyblock-build-${{ github.run_number }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd src/main/resources/resourcepacks/skyblock_icons && zip -qr "$GITHUB_WORKSPACE/skyblock/build/solo-skyblock-icons.zip" .)
-          gh release create "skyblock-build-${{ github.run_number }}" build/libs/solo-skyblock-*.jar build/solo-skyblock-icons.zip \
+          gh release create "skyblock-build-${{ github.run_number }}" build/libs/solo-skyblock-*.jar build/solo-skyblock-icons.zip build/solo-skyblock-server-pack.zip \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
             --title "Solo Skyblock build ${{ github.run_number }}" \
-            --notes "Minecraft Java 1.21.1 with Fabric. Put the .jar and Fabric API (https://modrinth.com/mod/fabric-api) in your mods folder, then make a new world with World > World Type > Skyblock Island. On a server only the server needs the mod; see skyblock/README.md. Updating: replace the old .jar; worlds and settings carry over. The icons are already in the .jar; the .zip is only for changing them."
+            --notes "Minecraft Java 1.21.1 with Fabric. Put the .jar and Fabric API (https://modrinth.com/mod/fabric-api) in your mods folder, then make a new world with World > World Type > Skyblock Island. On a server only the server needs the mod; see skyblock/README.md. Updating: replace the old .jar; worlds and settings carry over. The icons are already in the .jar; the .zip files are only for changing them, and for servers, which offer the server pack to players without the mod by themselves."

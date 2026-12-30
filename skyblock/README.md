@@ -23,8 +23,10 @@ everything. Other keys: **B** shop, **J** quests, **K** stats, **G** dungeons. C
 3. Friends join with normal Minecraft 1.21.1. Opening a single player world to LAN works for them as well.
 
 Everybody shares one island. Players without the mod open the menu with **Sneak + F** (swap hands) or `/menu` and see
-chest menus with normal items, vanilla blocks and monsters in dungeons, and dyed leather for dungeon armor. Everything
-works the same.
+chest menus. When they join, the game offers them a **resource pack** (about 0.4 MB, downloaded from this project's release
+page): with it they get the custom icons, blocks, armor, monsters and menu window too. Without it dungeons are made of normal
+blocks and monsters, and dungeon armor is dyed leather. Everything works the same either way. `guestResourcePack: false` in
+`general.json` turns the offer off.
 
 ## What's in it
 
@@ -107,6 +109,10 @@ With the built-in pack off, menus are ordinary chests with Minecraft's own items
   for vanilla ones. Whatever new thing is registered needs a stand-in there (`MarketTests` checks this), solid stand-ins
   must not be smaller than the real block, and nothing may depend on client code. Clients say that they have the mod by
   knowing the `hello_1` channel; raise the number when an older mod on the client would no longer fit.
+- Their resource pack: `tools/guestpack.py` makes the extra parts from our pictures and shapes, `tools/guestpack.sh` zips it. The
+  release workflow gives its address to the build (`-PpackUrl`, `-PpackSha`); a jar built without them offers no pack. With the
+  pack, blocks are sent as unused states of vanilla blocks and icons as numbered models on paper. `Puppet` builds monsters
+  from item displays riding an invisible animal; its shapes and movement must follow `DungeonModels`.
 - Old worlds and configs must keep working. `UpdateTests` loads files written by 1.0.0 (`src/gametest/resources/v1`).
   Never rename or remove saved names: item tags (`ssb_...`), `Addon`, `Relic`, `Dungeon.Rank`, `Leveling.Job`/`Stat`, `Robot.Kind` and `Upgrade` names, the `stack`
   attachment, and enchantment ids. New default shop entries, crates and challenges reach old configs through

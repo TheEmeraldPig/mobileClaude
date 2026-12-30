@@ -72,7 +72,10 @@ public class DungeonMob extends Monster {
     }
     private static final EntityDataAccessor<Integer> THEME = SynchedEntityData.defineId(DungeonMob.class, OURS);
     private static final EntityDataAccessor<Integer> WINDUP = SynchedEntityData.defineId(DungeonMob.class, OURS);
+    /** A flag that all entities have and Minecraft doesn't use. Marks our monsters for EntityDataMixin. */
+    public static final int MARK = 2;
     final Kind kind;
+    private Puppet puppet;
     Affix affix;
     private Attack next;
     private int windup, rest = 40, dashing;
@@ -83,6 +86,7 @@ public class DungeonMob extends Monster {
         Kind found = Kind.BRUTE;
         for (Kind k : Kind.values()) if (DungeonBlocks.MOBS.get(k) == type) found = k;
         kind = found;
+        setSharedFlag(MARK, true);
         // Goals are made before the kind is known.
         if (!level.isClientSide && kind != Kind.WISP) goalSelector.addGoal(2, new MeleeAttackGoal(this, 1, true));
     }
@@ -117,6 +121,28 @@ public class DungeonMob extends Monster {
 
     public boolean windingUp() {
         return entityData.get(WINDUP) != 0;
+    }
+
+    @Override
+    public void startSeenByPlayer(ServerPlayer p) {
+        super.startSeenByPlayer(p);
+        if (Guests.view(p) != Guests.View.PACK) return;
+        if (puppet == null) puppet = new Puppet(this);
+        puppet.show(p);
+    }
+
+    @Override
+    public void stopSeenByPlayer(ServerPlayer p) {
+        super.stopSeenByPlayer(p);
+        if (puppet == null) return;
+        puppet.hide(p);
+        if (puppet.unseen()) puppet = null;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (puppet != null) puppet.tick();
     }
 
     /** The theme goes along for Guests. */

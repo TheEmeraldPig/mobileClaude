@@ -37,6 +37,10 @@ loom {
 processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') { expand 'version': project.version }
+    // Where players without the mod get their resource pack. Set by the release workflow; without it servers offer none.
+    def pack = [packUrl: findProperty('packUrl') ?: '', packSha: findProperty('packSha') ?: '']
+    inputs.properties pack
+    filesMatching('guest_pack.properties') { expand pack }
 }
 
 tasks.withType(JavaCompile).configureEach { it.options.release = 21 }

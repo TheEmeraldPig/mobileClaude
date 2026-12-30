@@ -8,15 +8,15 @@ import org.spongepowered.asm.mixin.Unique;
 @Mixin(Connection.class)
 public class ConnectionMixin implements Guests.Flag {
     @Unique
-    private volatile boolean soloskyblock$guest;
+    private volatile Guests.View soloskyblock$view = Guests.View.MOD;
 
     @Override
-    public boolean soloskyblock$guest() {
-        return soloskyblock$guest;
+    public Guests.View soloskyblock$view() {
+        return soloskyblock$view;
     }
 
     @Override
-    public void soloskyblock$guest(boolean guest) {
-        soloskyblock$guest = guest;
+    public void soloskyblock$view(Guests.View view) {
+        soloskyblock$view = view;
     }
 }

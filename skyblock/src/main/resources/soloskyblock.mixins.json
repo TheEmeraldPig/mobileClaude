@@ -2,7 +2,7 @@
   "required": true,
   "package": "com.theemeraldpig.skyblock.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["AddEntityMixin", "AttackChargeAccessor", "CommonListenerAccessor", "ConnectionMixin", "EntityDataMixin", "GameListenerMixin", "IdMixin", "ItemCodecMixin", "ItemStackMixin",
+  "mixins": ["AddEntityMixin", "AttackChargeAccessor", "CommonListenerAccessor", "ConfigurationListenerMixin", "ConnectionMixin", "EntityDataMixin", "GameListenerMixin", "IdMixin", "ItemCodecMixin", "ItemStackMixin",
     "PacketEncoderMixin", "PlayerChunkSenderMixin", "RegistrySyncMixin", "LivingEntityMixin", "WorldDimensionsMixin", "LiquidBlockMixin", "MobMixin"],
   "client": ["ItemRendererMixin", "MenuScreensMixin"],
   "server": ["DedicatedServerMixin"],

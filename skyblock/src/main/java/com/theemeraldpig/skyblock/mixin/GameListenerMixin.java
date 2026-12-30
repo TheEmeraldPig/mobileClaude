@@ -22,7 +22,7 @@ public class GameListenerMixin {
     @Inject(method = "handlePlayerAction", cancellable = true, at = @At(value = "INVOKE", shift = At.Shift.AFTER,
         target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V"))
     private void soloskyblock$menu(ServerboundPlayerActionPacket packet, CallbackInfo info) {
-        if (packet.getAction() == ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND && player.isShiftKeyDown() && Guests.is(player.connection)) {
+        if (packet.getAction() == ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND && player.isShiftKeyDown() && Guests.view(player.connection) != Guests.View.MOD) {
             SkyblockMod.openMenu(player);
             info.cancel();
         }

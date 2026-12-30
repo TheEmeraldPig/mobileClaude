@@ -33,6 +33,8 @@ public final class Config {
         public int maxRobots = 25;
         /** Killing one mob of a stack recharges your attack at once. */
         public boolean noCooldownOnStackKill = true;
+        /** Offers players without the mod a resource pack when they join. */
+        public boolean guestResourcePack = true;
         /** How many percent selling a full stack takes off that item's price and adds to every other. 0 turns it off. */
         public double marketDrop = 1, marketRise = 0.1;
         public List<String> unstackableMobs = new ArrayList<>(List.of("minecraft:villager", "minecraft:wandering_trader",
