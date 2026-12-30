@@ -4,8 +4,10 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -32,6 +34,26 @@ public final class Commands {
 
     private static LiteralArgumentBuilder<CommandSourceStack> page(String name, Supplier<Gui.Page> page) {
         return simple(name, p -> Gui.open(p, page.get()));
+    }
+
+    private static int open(CommandContext<CommandSourceStack> c, Gui.Page page) throws CommandSyntaxException {
+        Gui.open(c.getSource().getPlayerOrException(), page);
+        return 1;
+    }
+
+    private interface Paying {
+        void run(ServerPlayer p, CommandContext<CommandSourceStack> c, Currency m, double amount) throws CommandSyntaxException;
+    }
+
+    /** An amount of cash, or of gems with that word behind it. */
+    private static ArgumentBuilder<CommandSourceStack, ?> amount(Paying run) {
+        return argument("amount", DoubleArgumentType.doubleArg(0.01, 1e12)).executes(c -> {
+            run.run(c.getSource().getPlayerOrException(), c, Currency.CASH, DoubleArgumentType.getDouble(c, "amount"));
+            return 1;
+        }).then(literal("gems").executes(c -> {
+            run.run(c.getSource().getPlayerOrException(), c, Currency.GEMS, DoubleArgumentType.getDouble(c, "amount"));
+            return 1;
+        }));
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> d) {
@@ -115,19 +137,42 @@ public final class Commands {
                 near.get(0).discard();
                 return done(c, "Removed " + near.get(0).getScoreboardName() + ".");
             })));
-        d.register(literal("pay").then(argument("player", EntityArgument.player())
-            .then(argument("amount", DoubleArgumentType.doubleArg(0.01)).executes(c -> {
-                ServerPlayer from = c.getSource().getPlayerOrException(), to = EntityArgument.getPlayer(c, "player");
-                double amount = Math.floor(DoubleArgumentType.getDouble(c, "amount") * 100) / 100;
-                if (from == to || !Economy.charge(from, amount)) return 0;
-                PlayerData.of(to).pay(amount);
-                Text.send(from, "Sent §a" + Text.money(amount) + "§7 to " + to.getScoreboardName());
-                Text.send(to, "Got §a" + Text.money(amount) + "§7 from " + from.getScoreboardName());
+        d.register(literal("pay").executes(c -> open(c, new Social.CommunityPage())).then(argument("player", EntityArgument.player())
+            .then(amount((p, c, m, n) -> Currency.send(p, EntityArgument.getPlayer(c, "player"), m, n)))));
+        d.register(page("community", Social.CommunityPage::new));
+        for (String name : List.of("guide", "islandtypes")) d.register(simple(name, Projection::open));
+        d.register(page("baltop", Social.TopPage::new));
+        d.register(literal("gems").executes(c -> open(c, Social.gems(c.getSource().getPlayerOrException())))
+            .then(literal("buy").then(argument("gems", IntegerArgumentType.integer(1)).executes(c -> {
+                Currency.buyGems(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "gems"));
                 return 1;
             }))));
+        for (String name : List.of("playershop", "ah", "gemshop")) {
+            Currency m = name.equals("gemshop") ? Currency.GEMS : Currency.CASH;
+            d.register(page(name, () -> new PlayerShop.ShopPage(m)).then(literal("sell").then(argument("price", DoubleArgumentType.doubleArg(0.01, 1e12)).executes(c -> {
+                ServerPlayer p = c.getSource().getPlayerOrException();
+                PlayerShop.sell(p, p.getInventory().selected, m, DoubleArgumentType.getDouble(c, "price"));
+                return 1;
+            }))));
+        }
+        d.register(literal("trade").executes(c -> open(c, Social.trade())).then(simple("accept", Trade::accept)).then(argument("player", EntityArgument.player()).executes(c -> {
+            Trade.ask(c.getSource().getPlayerOrException(), EntityArgument.getPlayer(c, "player"));
+            return 1;
+        })));
+        for (String name : List.of("cf", "coinflip")) {
+            d.register(page(name, Social.FlipPage::new).then(amount((p, c, m, n) -> Social.offer(p, m, n)))
+                .then(literal("house").then(argument("amount", DoubleArgumentType.doubleArg(0.01, 1e12)).executes(c -> {
+                    Social.house(c.getSource().getPlayerOrException(), DoubleArgumentType.getDouble(c, "amount"));
+                    return 1;
+                }))));
+        }
+        d.register(page("lottery", Social.CommunityPage::new).then(literal("buy").then(argument("tickets", IntegerArgumentType.integer(1, Social.MAX_TICKETS)).executes(c -> {
+            Social.ticket(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "tickets"));
+            return 1;
+        }))));
 
         // Needs cheats (operator level 2).
-        d.register(literal("ssb").requires(s -> s.hasPermission(2))
+        var ssb = d.register(literal("ssb").requires(s -> s.hasPermission(2))
             .then(literal("reload").executes(c -> {
                 List<String> problems = Config.load();
                 c.getSource().sendSuccess(() -> Text.of(problems.isEmpty() ? "§aConfig reloaded." : "§eReloaded with problems:\n§7" + String.join("\n", problems)), true);
@@ -176,6 +221,7 @@ public final class Commands {
                         Economy.give(EntityArgument.getPlayer(c, "player"), Special.spawner(mob, 1), IntegerArgumentType.getInteger(c, "count"));
                         return done(c, "Done.");
                     }))))));
+        Admin.register(d, ssb);
     }
 
     private static int done(CommandContext<CommandSourceStack> c, String text) {

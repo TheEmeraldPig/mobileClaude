@@ -136,7 +136,7 @@ public final class Leveling {
         apply(p);
     }
 
-    private static void apply(ServerPlayer p) {
+    static void apply(ServerPlayer p) {
         for (Stat s : Stat.values()) {
             if (s.attribute == null) continue;
             var a = p.getAttribute(s.attribute);

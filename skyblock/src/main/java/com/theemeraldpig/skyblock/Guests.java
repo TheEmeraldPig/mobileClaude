@@ -111,6 +111,10 @@ public final class Guests {
                 BlockState note = Blocks.NOTE_BLOCK.defaultBlockState().setValue(NoteBlock.INSTRUMENT, NoteBlockInstrument.CUSTOM_HEAD).setValue(NoteBlock.NOTE, i);
                 packed(BuiltInRegistries.BLOCK.get(DungeonBlocks.id(json.getAsJsonArray("note").get(i).getAsString())), note.setValue(NoteBlock.POWERED, true), note);
             }
+            for (int i = 0; i < json.getAsJsonArray("cane").size(); i++) {
+                BlockState cane = Blocks.SUGAR_CANE.defaultBlockState();
+                packed(BuiltInRegistries.BLOCK.get(DungeonBlocks.id(json.getAsJsonArray("cane").get(i).getAsString())), cane.setValue(SugarCaneBlock.AGE, 14 - i), cane);
+            }
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -118,7 +122,8 @@ public final class Guests {
         packed(DungeonBlocks.SEAL, leaves.setValue(LeavesBlock.DISTANCE, 1), leaves);
         packed(DungeonBlocks.POT, leaves.setValue(LeavesBlock.DISTANCE, 2), leaves);
         packed(DungeonBlocks.ALTAR, leaves.setValue(LeavesBlock.DISTANCE, 3), leaves);
-        for (int i = 1; i <= 3; i++) PACK_SWAPS.put(leaves.setValue(LeavesBlock.DISTANCE, i).setValue(LeavesBlock.WATERLOGGED, true), leaves.setValue(LeavesBlock.WATERLOGGED, true));
+        packed(DungeonBlocks.DECOR.get("sky_leaves"), leaves.setValue(LeavesBlock.DISTANCE, 4), leaves);
+        for (int i = 1; i <= 4; i++) PACK_SWAPS.put(leaves.setValue(LeavesBlock.DISTANCE, i).setValue(LeavesBlock.WATERLOGGED, true), leaves.setValue(LeavesBlock.WATERLOGGED, true));
         packed(DungeonBlocks.SPIKES, Blocks.SUGAR_CANE.defaultBlockState().setValue(SugarCaneBlock.AGE, 15), Blocks.SUGAR_CANE.defaultBlockState());
         String url = pack.getProperty("url", ""), sha1 = pack.getProperty("sha1", "");
         ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
@@ -127,6 +132,9 @@ public final class Guests {
                     Text.of("Shows the dungeons, monsters, armor, icons and menus the way they are meant to look."))));
             }
         });
+        DungeonBlocks.CUBES.forEach((n, b) -> block(DungeonBlocks.DECOR.get(n), b));
+        DungeonBlocks.PLANTS.forEach((n, b) -> block(DungeonBlocks.DECOR.get(n), b));
+        block(DungeonBlocks.DECOR.get("sky_leaves"), Blocks.FLOWERING_AZALEA_LEAVES);
         block(DungeonBlocks.SEAL, Blocks.PURPLE_STAINED_GLASS);
         // Thorny, and players know that it hurts. It doesn't block the way, like the spikes.
         SWAPS.put(DungeonBlocks.SPIKES.defaultBlockState(), Blocks.SWEET_BERRY_BUSH.defaultBlockState().setValue(SweetBerryBushBlock.AGE, 1));

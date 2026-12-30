@@ -69,5 +69,18 @@
   "block.soloskyblock.frost_rock": "Frost Rock",
   "block.soloskyblock.overgrown_rock": "Thorn Rock",
   "block.soloskyblock.inferno_rock": "Ember Rock",
-  "block.soloskyblock.void_rock": "Void Rock"
+  "block.soloskyblock.void_rock": "Void Rock",
+  "block.soloskyblock.sky_stone": "Sky Stone",
+  "block.soloskyblock.mossy_sky_stone": "Mossy Sky Stone",
+  "block.soloskyblock.sky_bricks": "Sky Bricks",
+  "block.soloskyblock.rune_stone": "Rune Stone",
+  "block.soloskyblock.sky_path": "Sky Path",
+  "block.soloskyblock.star_lantern": "Star Lantern",
+  "block.soloskyblock.market_crate": "Market Crate",
+  "block.soloskyblock.sky_leaves": "Sky Leaves",
+  "block.soloskyblock.sky_bloom": "Sky Bloom",
+  "block.soloskyblock.star_grass": "Star Grass",
+  "block.soloskyblock.glowcap": "Glowcap",
+  "block.soloskyblock.sky_crystal": "Sky Crystal",
+  "block.soloskyblock.glow_vine": "Glow Vine"
 }

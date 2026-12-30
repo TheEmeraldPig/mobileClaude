@@ -4,8 +4,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,6 +40,15 @@ public class SkyData extends SavedData {
     /** What Market remembers: how much everything rose, and how far each item is from that. */
     public double marketRise;
     public final Map<String, Double> market = new HashMap<>();
+
+    /** What players sell to each other, newest first. */
+    public final List<PlayerShop.Offer> offers = new ArrayList<>();
+    /** Tickets of the running lottery. */
+    public final Map<UUID, Integer> lottery = new LinkedHashMap<>();
+    public double lotteryPot;
+    public long lotteryTicks;
+    /** The hub of 1.8.0 stands beside the first one, which people may have changed. */
+    public boolean newHub;
 
     /** Raise this when old saves need converting, and convert them in load. */
     static final int VERSION = 3;
@@ -98,6 +109,15 @@ public class SkyData extends SavedData {
         market.forEach(prices::putDouble);
         t.put("market", prices);
         t.putDouble("marketRise", marketRise);
+        ListTag shop = new ListTag();
+        offers.forEach(o -> shop.add(o.save(registries)));
+        t.put("offers", shop);
+        CompoundTag tickets = new CompoundTag();
+        lottery.forEach((id, n) -> tickets.putInt(id.toString(), n));
+        t.put("lottery", tickets);
+        t.putDouble("lotteryPot", lotteryPot);
+        t.putLong("lotteryTicks", lotteryTicks);
+        t.putBoolean("newHub", newHub);
         t.putInt("version", VERSION);
         t.putString("modVersion", SkyblockMod.version());
         return t;
@@ -129,6 +149,12 @@ public class SkyData extends SavedData {
             entry("robot " + c, () -> d.robots.put(position(c), Robot.load(c, registries)));
         }
         d.hubMade = t.getBoolean("hubMade");
+        for (Tag e : t.getList("offers", Tag.TAG_COMPOUND)) entry("offer " + e, () -> d.offers.add(PlayerShop.Offer.load((CompoundTag) e, registries)));
+        CompoundTag tickets = t.getCompound("lottery");
+        for (String k : tickets.getAllKeys()) entry("ticket " + k, () -> d.lottery.put(UUID.fromString(k), tickets.getInt(k)));
+        d.lotteryPot = t.getDouble("lotteryPot");
+        d.lotteryTicks = t.getLong("lotteryTicks");
+        d.newHub = t.getBoolean("newHub");
         d.marketRise = t.getDouble("marketRise");
         CompoundTag prices = t.getCompound("market");
         for (String k : prices.getAllKeys()) d.market.put(k, prices.getDouble(k));

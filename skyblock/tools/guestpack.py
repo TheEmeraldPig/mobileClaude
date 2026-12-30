@@ -97,7 +97,9 @@ write("assets/minecraft/atlases/blocks.json", {"sources": [{"type": "single", "r
 
 # ---- Items ----
 icons = sorted(f[:-4] for f in os.listdir(ICONS) if f.endswith(".png"))
-blocks = [f"{t}_{k}" for t in THEMES for k in ("bricks", "rock", "lamp")]
+CUBES = ["sky_stone", "mossy_sky_stone", "sky_bricks", "rune_stone", "sky_path", "star_lantern", "market_crate"]
+PLANTS = ["sky_bloom", "star_grass", "glowcap", "sky_crystal", "glow_vine"]
+blocks = [f"{t}_{k}" for t in THEMES for k in ("bricks", "rock", "lamp")] + CUBES + PLANTS + ["sky_leaves"]
 for i in icons + blocks + ["filler"] + LINES: number(i)
 write("assets/soloskyblock/models/item/filler.json", {"textures": {}, "elements": []})
 for m in range(32):
@@ -149,16 +151,16 @@ write("data/soloskyblock/trim_material/dungeon.json", {"asset_name": "dungeon", 
 write("assets/minecraft/atlases/armor_trims.json", {"sources": trims})
 
 # ---- Blocks: states that Minecraft never uses, or that look like another one ----
-note = [f"{t}_{k}" for t in THEMES for k in ("bricks", "rock", "lamp")]
+note = [f"{t}_{k}" for t in THEMES for k in ("bricks", "rock", "lamp")] + CUBES
 write("assets/minecraft/blockstates/note_block.json", {"multipart": [
     {"when": {"OR": [{"instrument": "|".join(("harp", "basedrum", "snare", "hat", "bass", "flute", "bell", "guitar", "chime", "xylophone", "iron_xylophone", "cow_bell",
         "didgeridoo", "bit", "banjo", "pling", "zombie", "skeleton", "creeper", "dragon", "wither_skeleton", "piglin"))},
         {"powered": "false"}, {"note": "|".join(str(i) for i in range(len(note), 25))}]}, "apply": {"model": "minecraft:block/note_block"}}]
     + [{"when": {"instrument": "custom_head", "powered": "true", "note": str(i)}, "apply": {"model": "soloskyblock:block/" + n}} for i, n in enumerate(note)]})
-ours = {1: "dungeon_seal", 2: "dungeon_pot", 3: "blessing_altar"}
+ours = {1: "dungeon_seal", 2: "dungeon_pot", 3: "blessing_altar", 4: "sky_leaves"}
 write("assets/minecraft/blockstates/azalea_leaves.json", {"variants": {f"distance={d},persistent={p}": {"model": f"soloskyblock:block/{ours[d]}" if d in ours and p == "false" else "minecraft:block/azalea_leaves"}
     for d in range(1, 8) for p in ("true", "false")}})
-write("assets/minecraft/blockstates/sugar_cane.json", {"variants": {f"age={a}": {"model": "soloskyblock:block/dungeon_spikes" if a == 15 else "minecraft:block/sugar_cane"} for a in range(16)}})
+write("assets/minecraft/blockstates/sugar_cane.json", {"variants": {f"age={a}": {"model": "soloskyblock:block/dungeon_spikes" if a == 15 else "soloskyblock:block/" + PLANTS[14 - a] if a > 14 - len(PLANTS) else "minecraft:block/sugar_cane"} for a in range(16)}})
 
 # ---- The menu window: a letter of a font as big as the chest window ----
 panel = Image.new("RGBA", (176, 222), (12, 18, 36, 255))
@@ -177,5 +179,5 @@ write("assets/soloskyblock/font/menu.json", {"providers": [
     {"type": "bitmap", "file": "soloskyblock:font/menu.png", "ascent": 13, "height": 222, "chars": ["\ue000"]},
     {"type": "space", "advances": {"\ue001": -8, "\ue002": -169}}]})
 write("pack.mcmeta", {"pack": {"pack_format": 34, "description": "Solo Skyblock for players without the mod"}})
-write("guest_pack.json", {"numbers": numbers, "held": ["minecraft:" + i for i in HELD], "note": note}, RES)
+write("guest_pack.json", {"numbers": numbers, "held": ["minecraft:" + i for i in HELD], "note": note, "cane": PLANTS}, RES)
 print(len(numbers), "models")

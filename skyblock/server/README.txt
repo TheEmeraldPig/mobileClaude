@@ -22,6 +22,11 @@ MAKE YOURSELF THE BOSS
     rank set YourName owner
 
 FOR ADMINS
+  /admin                       A menu to control everything: money, gems, ranks,
+                               bans, mutes, crates, inventories, islands.
+  /admin money give <player> <amount>      also take and set, also gems
+  /admin ban <player> 7d <reason>          and /admin unban <player>
+  /admin mute <player> 10m                 and /admin unmute <player>
   /rank set <player> <rank>    member vip mvp elite legend helper mod admin owner
                                The last four are only titles. For real powers use op.
   /npc add "&aName" shop       An NPC where you stand. Clicking it runs /shop.
@@ -37,6 +42,11 @@ FOR PLAYERS
   /is visit                    All islands, the best first.
   /is lock                     Keeps visitors out, or lets them in again.
   /is leave                    Moves you off a shared island, to your own.
+
+  /guide                       More island types, for gems. /gems buys gems.
+  /playershop  /gemshop        Buy from other players. To sell what you hold:
+                               /playershop sell 500
+  /pay <player> <amount>       /trade <player>   /cf <amount>   /lottery
 
 SETTINGS
   config/soloskyblock/ranks.json    ranks, prices and perks

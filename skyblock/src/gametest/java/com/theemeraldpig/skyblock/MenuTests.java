@@ -64,6 +64,17 @@ public class MenuTests implements FabricGameTest {
         pages.add(new Ranks.RanksPage());
         pages.add(new Islands.TeamPage());
         pages.add(new Islands.VisitPage());
+        pages.add(new Social.CommunityPage());
+        pages.add(new Social.FlipPage());
+        pages.add(new Social.TopPage());
+        pages.add(Social.gems(p));
+        pages.add(Social.trade());
+        pages.add(new Social.Choice("Pay with", c -> Social.trade()));
+        for (Currency c : Currency.values()) pages.add(new PlayerShop.ShopPage(c));
+        pages.add(new Picker.Item("Choose", (g, i) -> {}, Social.CommunityPage::new));
+        pages.add(Admin.page());
+        pages.add(new Admin.PlayerPage(new Admin.Target(p.server, p.getUUID(), PlayerData.of(p))));
+        pages.add(new Admin.InventoryPage(p));
         for (Config.Crate c : Config.crates) pages.add(new Menus.CratePage(c));
         for (Gui.Page page : pages) {
             Gui.open(p, page);

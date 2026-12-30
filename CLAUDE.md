@@ -32,4 +32,5 @@
 - `gradle runGametest` must pass, including the check that no recipe makes infinite money.
 - Every player has their own island (`Islands.java`); visitors may not change anything, so new interactions must check `Hub.guarded(player)`.
 - The server zip comes from `skyblock/server/` and must keep starting with a double click (the workflow tests this); the hub and its NPCs are in `Hub.java`, ranks in `Ranks.java`.
+- Islands and the hub are planned by `Nature` (natural shapes, seeded) and shown by `Projection`. Money goes through `Currency` (cash and gems). Operator commands are in `Admin.java`; anything players can earn or own needs a way to control it there.
 - `.github/workflows/skyblock.yml` releases the `.jar`. Keep `--latest=false`: Mote's updater uses the latest release.

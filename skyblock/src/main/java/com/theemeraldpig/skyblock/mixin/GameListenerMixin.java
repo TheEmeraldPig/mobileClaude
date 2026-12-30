@@ -28,6 +28,11 @@ public class GameListenerMixin {
         }
     }
 
+    @Inject(method = "handleAnimate", at = @At("TAIL"))
+    private void soloskyblock$swing(net.minecraft.network.protocol.game.ServerboundSwingPacket packet, CallbackInfo info) {
+        SkyblockMod.swung(player);
+    }
+
     @ModifyExpressionValue(method = "handleSetCreativeModeSlot", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/network/protocol/game/ServerboundSetCreativeModeSlotPacket;itemStack()Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack soloskyblock$real(ItemStack stack) {

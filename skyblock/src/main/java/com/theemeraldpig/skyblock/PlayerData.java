@@ -1,7 +1,9 @@
 package com.theemeraldpig.skyblock;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
@@ -26,6 +28,9 @@ public class PlayerData {
     public boolean fly;
     /** The id of the island this player lives on, or null before they have one. See Islands.of. */
     public Long island;
+    public long gems, mutedUntil;
+    /** Messages from while the player was away. */
+    public final List<String> mail = new ArrayList<>();
     public String name = "";
     public final Map<String, Long> stats = new HashMap<>();
     public final Set<String> claimed = new HashSet<>();
@@ -80,6 +85,11 @@ public class PlayerData {
         t.putBoolean("fly", fly);
         if (island != null) t.putLong("island", island);
         t.putString("name", name);
+        t.putLong("gems", gems);
+        t.putLong("mutedUntil", mutedUntil);
+        ListTag m = new ListTag();
+        mail.forEach(s -> m.add(StringTag.valueOf(s)));
+        t.put("mail", m);
         CompoundTag s = new CompoundTag();
         stats.forEach(s::putLong);
         t.put("stats", s);
@@ -105,6 +115,9 @@ public class PlayerData {
         d.fly = t.getBoolean("fly");
         if (t.contains("island")) d.island = t.getLong("island");
         d.name = t.getString("name");
+        d.gems = t.getLong("gems");
+        d.mutedUntil = t.getLong("mutedUntil");
+        for (Tag m : t.getList("mail", Tag.TAG_STRING)) d.mail.add(m.getAsString());
         CompoundTag s = t.getCompound("stats");
         for (String k : s.getAllKeys()) d.stats.put(k, s.getLong(k));
         for (Tag c : t.getList("claimed", Tag.TAG_STRING)) d.claimed.add(c.getAsString());

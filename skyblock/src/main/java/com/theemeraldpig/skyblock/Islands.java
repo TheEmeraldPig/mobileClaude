@@ -40,6 +40,8 @@ public final class Islands {
         public boolean made, open = true;
         public int level, bestLevel;
         public final Map<String, Integer> upgrades = new ConcurrentHashMap<>();
+        /** Bought island types, and where the middle of each is. */
+        public final Map<String, BlockPos> types = new HashMap<>();
 
         Plot(long id) {
             this.id = id;
@@ -66,6 +68,9 @@ public final class Islands {
             t.putInt("bestLevel", bestLevel);
             upgrades.forEach(us::putInt);
             t.put("upgrades", us);
+            CompoundTag ts = new CompoundTag();
+            types.forEach((k, at) -> ts.putLong(k, at.asLong()));
+            t.put("types", ts);
             return t;
         }
 
@@ -79,6 +84,8 @@ public final class Islands {
             x.bestLevel = t.getInt("bestLevel");
             CompoundTag us = t.getCompound("upgrades");
             for (String k : us.getAllKeys()) x.upgrades.put(k, us.getInt(k));
+            CompoundTag ts = t.getCompound("types");
+            for (String k : ts.getAllKeys()) x.types.put(k, BlockPos.of(ts.getLong(k)));
             return x;
         }
     }
@@ -112,7 +119,7 @@ public final class Islands {
                     Plot plot = new Plot(id);
                     // Somebody may have built out here before there were islands.
                     if (!BlockPos.betweenClosedStream(plot.center().offset(-9, -9, -9), plot.center().offset(9, 9, 9)).allMatch(level::isEmptyBlock)) continue;
-                    Island.build(level, plot.center());
+                    IslandType.build(level, plot.center(), null);
                     plot.made = true;
                     data.islands.put(id, plot);
                     return plot;
@@ -239,7 +246,7 @@ public final class Islands {
         INVITES.clear();
     }
 
-    private static ItemStack head(SkyData data, UUID id, String... lore) {
+    static ItemStack head(SkyData data, UUID id, String... lore) {
         ItemStack s = Text.icon(Items.PLAYER_HEAD, "§b§l" + name(data, id), lore);
         s.set(DataComponents.PROFILE, new ResolvableProfile(new GameProfile(id, name(data, id))));
         return s;

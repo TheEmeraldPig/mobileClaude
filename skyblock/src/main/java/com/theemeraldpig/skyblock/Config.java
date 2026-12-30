@@ -18,6 +18,14 @@ public final class Config {
         /** Everybody gets their own island. Turned off, all live on the first one. */
         public boolean ownIslands = true;
         public int maxIslandMembers = 5;
+        /** What one gem costs, and what the prices of island types are multiplied by. */
+        public double gemPrice = 1000, islandTypePrice = 1;
+        /** How many things one player can offer in the player shops. */
+        public int maxListings = 10;
+        public double lotteryTicket = 1000;
+        public int lotteryMinutes = 30;
+        /** Coin flips against the house, in percent. At most 50. */
+        public double houseWinChance = 48;
         public double startingMoney = 250;
         public int spawnerIntervalTicks = 300;
         public int spawnerPlayerRange = 32;

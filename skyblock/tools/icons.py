@@ -49,6 +49,10 @@ ICONS = {
     "hub": "r 1 11 14 14 gray; r 3 5 4 10 tan; r 11 5 12 10 tan; p 7.5 1 14 5 1 5 red; r 6 7 9 10 sky", "ranks": "r 2 5 13 11 tan; e 3 7 5 9 black; r 7 7 11 7 brown; r 7 9 10 9 brown",
     "rank_member": "e 5 1 10 6 gray; e 2 8 13 18 gray", **{"rank_" + n: f"p 1 4 4 8 7.5 2 11 8 14 4 12 13 3 13 {c}; r 3 12 12 13 {c}; e 6 8 9 11 white" for n, c in (("vip", "lime"), ("mvp", "sky"), ("elite", "pink"), ("legend", "gold"))},
     "team": "e 2 3 6 7 sky; e 0 8 8 18 sky; e 9 3 13 7 pink; e 7 8 15 18 pink", "visit": "e 1 1 10 10 brown; e 3 3 8 8 sky; l 9 9 13 13 brown 2",
+    "gems": "p 7.5 1 13 5 11 13 7.5 15 4 13 2 5 purple; p 7.5 3 10 6 7.5 12 5 6 pink; r 6 5 7 6 white", "types": "p 1 6 7 6 4 9 brown; e 1 3 7 6 green; p 8 8 14 8 11 11 orange; e 8 5 14 8 y; p 2 13 8 13 5 15 gray; e 2 10 8 13 white",
+    "pshop": "r 2 7 13 13 tan; r 1 2 14 6 lime; r 4 2 5 6 white; r 9 2 10 6 white; e 5 7 10 12 gold; e 7 9 8 10 y", "gshop": "r 2 7 13 13 tan; r 1 2 14 6 purple; r 4 2 5 6 white; r 9 2 10 6 white; p 7.5 7 10 9 7.5 13 5 9 pink",
+    "trade": "r 2 4 9 6 lime; p 9 1 14 5 9 9 lime; r 6 10 13 12 sky; p 6 7 1 11 6 15 sky", "coinflip": "e 1 5 9 13 gold; e 3 7 7 11 y; l 10 9 13 5 white 1; l 9 3 12 2 white 1; e 11 9 14 12 orange",
+    "lottery": "r 1 4 14 11 y; r 4 4 4 11 orange; r 7 6 12 6 brown; r 7 9 11 9 brown", "admin": "r 6 1 9 9 red; r 3 4 12 6 red; r 7 2 8 5 gold; p 2 10 13 10 11 14 4 14 dark; r 6 11 9 12 gold",
     # Quest trees
     "tree_mining": PICK.format("sky"), "tree_nature": "r 6 9 9 14 brown; e 1 4 14 11 green; e 4 1 11 7 lime",
     "tree_combat": SWORD.format("white", "gold"), "tree_hunter": GATE.format("blue", "sky"), "tree_machines": BOT.format("orange", "y"),

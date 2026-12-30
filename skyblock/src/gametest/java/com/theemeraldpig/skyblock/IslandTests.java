@@ -48,7 +48,7 @@ public class IslandTests implements FabricGameTest {
             h.assertTrue(x != y && x.id != 0 && y.id != 0 && Islands.of(a) == x, "not two islands");
             var level = a.server.overworld();
             BlockPos chest = x.center().offset(-4, 1, 0), grass = x.center().offset(1, 0, 1);
-            h.assertTrue(level.getBlockEntity(chest) instanceof ChestBlockEntity c && c.getItem(0).is(Items.LAVA_BUCKET) && level.getBlockState(grass).is(Blocks.GRASS_BLOCK), "island not built");
+            h.assertTrue(level.getBlockEntity(chest) instanceof ChestBlockEntity c && c.countItem(Items.LAVA_BUCKET) == 1 && level.getBlockState(grass).is(Blocks.GRASS_BLOCK), "island not built");
 
             // The owner can do everything.
             Island.goHome(a);
@@ -76,7 +76,7 @@ public class IslandTests implements FabricGameTest {
                 use(b, held, chest);
                 h.assertTrue(b.containerMenu == b.inventoryMenu, "a visitor opened the chest with " + held);
             }
-            h.assertTrue(level.getBlockEntity(chest) instanceof ChestBlockEntity c && c.getItem(8).getCount() == 16, "a visitor emptied the chest");
+            h.assertTrue(level.getBlockEntity(chest) instanceof ChestBlockEntity c && c.getItem(9).getCount() == 16, "a visitor emptied the chest");
             h.assertTrue(!b.hurt(level.damageSources().generic(), 4), "a visitor was hurt");
             Cow cow = EntityType.COW.create(level);
             cow.moveTo(Vec3.atBottomCenterOf(x.home));

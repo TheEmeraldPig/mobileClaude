@@ -76,8 +76,21 @@ blocks and monsters, and dungeon armor is dyed leather. Everything works the sam
 - **Relics**: items with a right-click power (dash, leap, storm, heal, shadow wolves...), from the shop and dungeons.
 - **Upgrades**: ore generator, spawner speed, Reaper (more kills per blow), sell bonus, crop growth, crate luck.
 - **Quests** (`/quests`): six trees (Mining, Nature, Combat, Hunter, Machines, Wealth). Claiming one opens the next.
+- **Gems**: a second currency, bought with cash (`/gems`, `gemPrice` in `general.json`) and never sold back.
+- **Island types** (`/guide`, or the Island Guide in the hub): a small copy of the island spins in front of you. Scroll for the
+  next, left-click to buy or go there, sneak to close. Each of the seven (Desert to End) is built once beside your island, with its
+  own biome, a spawner and supplies. What you built is never touched.
+- **Player shops**: `/playershop` (also `/ah`) for cash and `/gemshop` for gems. Sell what you hold with `sell <price>` behind it.
+- **Other players** (`/community`): `/pay <player> <amount> [gems]`, `/trade <player>`, `/cf <amount> [gems]` or `/cf house <amount>`,
+  `/lottery`, `/baltop`.
 - Daily rewards, island level (`/is level`), a sidebar, and rescue from the void.
 - `/is` goes home and `/is sethome` moves home.
+
+For operators: **`/admin`** opens a list of everybody who ever played, with buttons to give or take cash and gems, set ranks, give
+crates, ban, kick, mute, teleport and look into inventories. As commands: `/admin money|gems give|take|set <player> <amount>`,
+`ban <player> [7d] [reason]`, `unban`, `kick`, `mute`, `unmute`, `level`, `goto`, `bring`, `heal`, `inventory`, `resetgates`,
+`island visit|lock|removemember|makeowner|upgrade|type`, `prices reset`, `lottery draw`, `broadcast`. Banning and kicking need operator
+level 3. Operators can't be banned or muted. It also has everything from `/ssb`:
 
 With cheats on: `/ssb reload`, `/ssb money`, `/ssb crate`, `/ssb xp`, `/ssb den` (jump to the next den), `/ssb spawner`, `/ssb item`.
 
@@ -117,7 +130,11 @@ With the built-in pack off, menus are ordinary chests with Minecraft's own items
 - `Islands` hands out cells of a 2048 block grid in the overworld; cell 0 is the island from before 1.7.0, still shared by whoever
   played there. Upgrades and level belong to a `Plot`; ask `Islands.of(player)`, or `island` of a spawner or robot. Anything new that
   changes the world must respect `Hub.guarded(player)`, which is true for visitors too.
-- `Hub` builds the hub once (`SkyData.hubMade`), so changes that players make there stay. NPCs are villagers with a tag that holds
+- `Nature` plans islands as a list of blocks: `HubLand` (the hub) and `IslandType` use it, and `Projection` shows such a plan in packets
+  before it is built. The same seed must give the same plan, so take all chance from `Nature.r` and `Nature.noise`.
+- Money goes through `Currency`. A `Trade` leaves everything in the inventories until both agree and then checks it again.
+- `HubLand` builds the hub once (`SkyData.newHub`), so changes that players make there stay. The hub from before 1.8.0 still stands
+  around 0, 0 of the hub dimension; the new one is around 512, 0. NPCs are villagers with a tag that holds
   their command. `Ranks` shows ranks through scoreboard teams.
 - `server/` is what goes into the server zip (`tools/serverzip.sh`). The workflow starts it on Windows and Linux before releasing.
 - `Market` moves the prices; every sale and purchase has to go through it. Buy and sell move together so that buying to

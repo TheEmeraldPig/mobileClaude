@@ -30,6 +30,8 @@ final class DungeonModels {
     static void init() {
         BlockRenderLayerMap.INSTANCE.putBlock(DungeonBlocks.SPIKES, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(DungeonBlocks.SEAL, RenderType.translucent());
+        DungeonBlocks.PLANTS.keySet().forEach(n -> BlockRenderLayerMap.INSTANCE.putBlock(DungeonBlocks.DECOR.get(n), RenderType.cutout()));
+        BlockRenderLayerMap.INSTANCE.putBlock(DungeonBlocks.DECOR.get("sky_leaves"), RenderType.cutoutMipped());
         for (DungeonMob.Kind k : DungeonMob.Kind.values()) {
             ModelLayerLocation layer = new ModelLayerLocation(DungeonBlocks.id("dungeon_" + name(k)), "main");
             EntityModelLayerRegistry.registerModelLayer(layer, () -> shape(k));

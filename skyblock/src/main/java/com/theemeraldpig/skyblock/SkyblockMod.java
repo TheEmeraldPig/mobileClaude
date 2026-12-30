@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
@@ -89,6 +90,8 @@ public class SkyblockMod implements ModInitializer {
             Attacks.clear();
             PlacedBlocks.reset();
             Islands.forget();
+            Social.FLIPS.clear();
+            Projection.forget();
             OreGenerator.level = b -> 0;
         });
         ServerTickEvents.END_SERVER_TICK.register(SkyblockMod::tick);
@@ -96,8 +99,13 @@ public class SkyblockMod implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             Sidebar.forget(handler.player);
             Guests.forget(handler.player);
+            Social.FLIPS.remove(handler.player.getUUID());
+            Trade.forget(handler.player.getUUID());
+            Projection.close(handler.player.getUUID());
         });
 
+        ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, p, type) -> Admin.mayTalk(p));
+        ServerMessageEvents.ALLOW_COMMAND_MESSAGE.register((message, source, type) -> source.getPlayer() == null || Admin.mayTalk(source.getPlayer()));
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> PlacedBlocks.onEntityLoad(entity));
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> !(entity instanceof ServerPlayer p && Dungeon.saved(p)));
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
@@ -203,6 +211,10 @@ public class SkyblockMod implements ModInitializer {
         if (hub) Hub.go(p);
         else if (Dungeon.lost(p)) Island.goHome(p);
         Crates.deliverPending(p);
+        // Those who left in the hub from before 1.8.0.
+        if (Hub.inside(p) && p.getX() < Hub.CENTER.getX() - 150) Hub.go(p);
+        d.mail.forEach(s -> Text.send(p, s));
+        d.mail.clear();
     }
 
     /** Right-clicking with one of the mod's items when the block doesn't matter. */
@@ -218,6 +230,10 @@ public class SkyblockMod implements ModInitializer {
         });
         else if (!Text.tag(stack, "use").isEmpty()) Enchants.useItem(p, stack);
         else if (!Text.tag(stack, "addon").isEmpty()) Text.send(p, "Right-click a placed spawner to install this.");
+    }
+
+    public static void swung(ServerPlayer p) {
+        Projection.click(p);
     }
 
     private static InteractionResult useBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
@@ -290,12 +306,14 @@ public class SkyblockMod implements ModInitializer {
         PlacedBlocks.tick(server);
         Robots.tick(server);
         Dungeon.tickAll();
+        Social.tick(server);
         Attacks.tick();
         if (now % Math.max(1, Config.general.mobMergeIntervalTicks) == 0) server.getAllLevels().forEach(MobStacks::mergeAll);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             Rewards.tick(p);
             Island.rescue(p);
             Hub.tick(p);
+            Projection.tick(p);
             growCrops(p, Islands.of(p).upgrade(Upgrade.CROPS));
             if (p.containerMenu instanceof Gui g) g.page().tick(g);
             if (now % 20 == 0) {

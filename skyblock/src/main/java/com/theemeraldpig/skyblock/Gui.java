@@ -26,6 +26,8 @@ public class Gui extends ChestMenu {
 
     /** One screen of the menu. */
     public abstract static class Page {
+        /** The trade this screen is a part of, if any. */
+        Trade about;
         public abstract String title();
         public abstract void draw(Gui g);
         /** The tab this page belongs to; null stays on the one it was opened from. */

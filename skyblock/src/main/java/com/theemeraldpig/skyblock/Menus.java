@@ -32,7 +32,7 @@ public final class Menus {
         new Tab("island", Items.GRASS_BLOCK, "Island", IslandPage::new));
 
     static ItemStack balance(ServerPlayer p) {
-        return Text.look(Text.icon(Items.SUNFLOWER, "§a" + Text.money(PlayerData.of(p).balance)), "wallet");
+        return Text.look(Text.icon(Items.SUNFLOWER, "§a" + Text.money(PlayerData.of(p).balance) + " §7| " + Currency.GEMS.text(PlayerData.of(p).gems)), "wallet");
     }
 
     static String bar(double part) {
@@ -127,6 +127,7 @@ public final class Menus {
                 Hub.go(p);
             });
             g.set(47, Text.look(Text.icon(Items.NAME_TAG, "§6§lRanks", "§7Yours: " + Ranks.shown(d).title(), "§7A title, more money and flying"), "ranks"), c -> g.show(new Ranks.RanksPage()));
+            g.set(51, Text.look(Text.icon(Items.EMERALD, "§a§lPlayers and Money", "§7Player shops, gems, trading,", "§7paying, coin flips and more"), "team"), c -> g.show(new Social.CommunityPage()));
             g.set(49, Text.icon(Items.OAK_SIGN, "§7Sidebar: " + (d.sidebar ? "§aon" : "§coff"), "§7Click to change"), c -> {
                 d.sidebar = !d.sidebar;
                 g.redraw();
@@ -162,6 +163,7 @@ public final class Menus {
                 islandLevel(p);
                 g.redraw();
             });
+            g.set(13, Text.look(Text.icon(Items.FILLED_MAP, "§2§lIsland Types", "§7More islands for your land,", "§7each with its own biome"), "types"), c -> Projection.open(g.player));
             if (Islands.own(p.server)) {
                 Islands.Plot x = Islands.of(p);
                 g.set(29, Text.look(Text.icon(Items.PLAYER_HEAD, "§d§lTeam", "§7Live here: §f" + Islands.members(data, x).size() + "/" + Config.general.maxIslandMembers,
