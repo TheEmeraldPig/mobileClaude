@@ -15,13 +15,14 @@ import java.util.Set;
 final class Defaults {
     private Defaults() {}
 
-    private static final Set<String> NEW_CATEGORIES = Set.of("robots", "addons", "enchants");
+    private static final Set<String> NEW_CATEGORIES = Set.of("robots", "addons", "enchants", "relics");
     private static final Set<String> NEW_IDS = Set.of("crate:gadget", "challenge:robot1", "challenge:robot2",
+        "challenge:gate1", "challenge:gate2", "challenge:gate3", "challenge:hunter1", "challenge:hunter2", "challenge:hunter3", "challenge:fish1",
         "challenge:addon1", "challenge:enchant1", "challenge:enchant2");
 
     /**
-     * What was added after 1.0.0. Only for players coming from that version: later ones have known.json,
-     * so new defaults don't have to be listed here.
+     * What was added after 1.0.0, for players coming straight from that version: it had no known.json yet.
+     * List every new shop category, crate and challenge here, or they won't get it.
      */
     static boolean addedSinceFirstVersion(String key) {
         if (!key.startsWith("shop:")) return NEW_IDS.contains(key);
@@ -352,6 +353,15 @@ final class Defaults {
             book:springs:1 8000
             book:vitality:1 25000
             """));
+        all.add(specials("relics", "§6§lRelics", "echo_shard", """
+            relic:home 1500
+            relic:feather 4000
+            elixir 5000
+            relic:heart 10000
+            relic:dagger 15000
+            relic:staff 30000
+            relic:whistle 50000
+            """));
         return all;
     }
 
@@ -504,6 +514,13 @@ final class Defaults {
             addon1 | Tinkerer | comparator | addons | 5 | 10000 | gadget
             enchant1 | Bookworm | enchanted_book | enchants | 5 | 5000 | gadget
             enchant2 | Overcharged | nether_star | scrolls | 5 | 60000 | legendary
+            hunter1 | Awakened | iron_sword | hunter | 10 | 2000 | rare
+            hunter2 | Elite Hunter | diamond_sword | hunter | 35 | 25000 | epic
+            hunter3 | Monarch | netherite_sword | hunter | 100 | 500000 | legendary
+            gate1 | Gate Crasher | ender_eye | gates | 1 | 1000 | common
+            gate2 | Raider | ender_eye | gates | 25 | 30000 | epic
+            gate3 | Dungeon Master | dragon_head | gates | 100 | 200000 | legendary
+            fish1 | Gone Fishing | fishing_rod | fish | 25 | 1500 | common
             """.strip().split("\n")) {
             String[] f = line.strip().split("\\s*\\|\\s*");
             all.add(new Config.Challenge(f[0], f[1], "minecraft:" + f[2], f[3], Long.parseLong(f[4]),

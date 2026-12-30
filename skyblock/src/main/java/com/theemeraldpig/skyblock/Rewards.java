@@ -33,6 +33,11 @@ public final class Rewards {
         if (log) d.count(p, "logs", 1);
         if (ore) d.count(p, "ores", 1);
         if (crop) d.count(p, "crops", 1);
+        if (log) Leveling.work(p, Leveling.Job.LUMBERJACK, 1);
+        if (ore) Leveling.work(p, Leveling.Job.MINER, 4);
+        if (state.is(Blocks.COBBLESTONE) || state.is(Blocks.STONE)) Leveling.work(p, Leveling.Job.MINER, 1);
+        // Not for cane or melons, which could be placed and broken over and over.
+        if (crop && Crops.replanted(state) != null) Leveling.work(p, Leveling.Job.FARMER, 1);
         if (log || ore || crop || state.is(Blocks.COBBLESTONE) || state.is(Blocks.STONE)) {
             luckyKey(p, Config.general.miningKeyChance);
         }
@@ -50,6 +55,7 @@ public final class Rewards {
         PlayerData d = PlayerData.of(p);
         d.count(p, "kills", kills);
         d.count(p, "kill:" + mob, kills);
+        Leveling.work(p, Leveling.Job.SLAYER, kills);
         luckyKey(p, 1 - Math.pow(1 - Config.general.mobKeyChance, kills));
     }
 

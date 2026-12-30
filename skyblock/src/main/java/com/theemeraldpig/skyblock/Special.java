@@ -11,7 +11,7 @@ public final class Special {
 
     /**
      * Items named in the shop and in crates: addon:NAME, robot:KIND, book:ENCHANTMENT:LEVEL,
-     * mystery_book, scroll and repair_kit.
+     * relic:NAME, mystery_book, scroll, repair_kit and elixir.
      */
     public static boolean exists(String id) {
         if (id == null) return false;
@@ -20,7 +20,8 @@ public final class Special {
             case "addon" -> w.length == 2 && Addon.byId(w[1]) != null;
             case "robot" -> w.length == 2 && Robot.Kind.byId(w[1]) != null;
             case "book" -> w.length == 3 && Enchants.IDS.contains(w[1]) && w[2].matches("[1-9]");
-            case "mystery_book", "scroll", "repair_kit" -> w.length == 1;
+            case "relic" -> w.length == 2 && Relic.byId(w[1]) != null;
+            case "mystery_book", "scroll", "repair_kit", "elixir" -> w.length == 1;
             default -> false;
         };
     }
@@ -31,6 +32,8 @@ public final class Special {
             case "addon" -> addon(Addon.byId(w[1]));
             case "robot" -> robot(Robot.Kind.byId(w[1]), 1);
             case "book" -> Enchants.book(registries, w[1], Integer.parseInt(w[2]));
+            case "relic" -> Relic.byId(w[1]).stack(registries);
+            case "elixir" -> consumable(new ItemStack(Items.DRAGON_BREATH), id, "§b§lElixir of Growth", "§7Right-click for §b500 XP");
             case "mystery_book" -> consumable(new ItemStack(Items.BOOK), id, "§d§lMystery Enchant Book",
                 "§7Right-click for a random", "§7skyblock enchantment");
             case "scroll" -> consumable(new ItemStack(Items.PAPER), id, "§6§lOvercharge Scroll",

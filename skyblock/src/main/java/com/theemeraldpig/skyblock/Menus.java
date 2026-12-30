@@ -102,6 +102,11 @@ public final class Menus {
             });
             g.set(40, Text.icon(Items.DISPENSER, "§b§lRobots", "§7Farm, mine, chop and hunt for you", "§7Placed: §f" + data.robots.size() + "/" + Config.general.maxRobots,
                 "§8Buy them in the shop"), c -> g.show(new RobotsPage()));
+            long points = Leveling.free(d);
+            ItemStack stats = Text.icon(Items.NETHER_STAR, "§b§lStats and Jobs", "§7Level: §f" + Leveling.level(d), "§7Get paid for work, level up", "§7and grow stronger",
+                points > 0 ? "§a" + points + " points to spend!" : null);
+            g.set(38, stats, c -> g.show(new Leveling.StatsPage()));
+            g.set(42, Text.icon(Items.ENDER_EYE, "§5§lDungeons", "§7Fight through gates for money,", "§7XP, keys and relics"), c -> g.show(new Dungeon.GatesPage()));
             g.set(49, Text.icon(Items.OAK_SIGN, "§7Sidebar: " + (d.sidebar ? "§aon" : "§coff"), "§7Click to change"), c -> {
                 d.sidebar = !d.sidebar;
                 g.redraw();

@@ -45,7 +45,7 @@ public class UpdateTests implements FabricGameTest {
 
             for (int round = 0; round < 2; round++) {
                 Config.load(dir);
-                h.assertTrue(category("robots") != null && category("addons") != null && category("enchants") != null, "new shop pages missing");
+                h.assertTrue(category("robots") != null && category("addons") != null && category("enchants") != null && category("relics") != null, "new shop pages missing");
                 h.assertTrue(Config.shop.stream().map(x -> x.id).distinct().count() == Config.shop.size(), "shop page added twice");
                 h.assertTrue(Config.crate("gadget") != null && Config.crate("my_own") != null, "crates missing");
                 h.assertTrue(Config.crate("epic") == null, "deleted crate came back");

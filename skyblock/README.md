@@ -29,6 +29,11 @@ Press **M** or type `/menu` in the game.
 - **Enchanting**: 13 new enchantments (Telekinesis, Auto Smelt, Vein Miner, Timber, Harvester, Stack Slayer, Greed,
   Beheading, Key Finder, Experience, Swift, Springs, Vitality) from the shop, enchanting tables and Mystery Books, plus
   Overcharge Scrolls and Repair Kits.
+- **Jobs** (`/stats`): mining, farming, chopping, fighting and fishing pay money and XP as you do them.
+- **Levels**: up to 100, with 3 stat points each for Strength, Vitality, Agility, Intelligence and Fortune.
+- **Dungeons** (`/dungeon`): gates from E to S rank, each with four rooms and a boss. They pay money, XP, a crate key,
+  chest loot and sometimes a relic. Dying only throws you out. Each gate reopens after 10 minutes of play.
+- **Relics**: items with a right-click power (dash, leap, storm, heal, shadow wolves...), from the shop and dungeons.
 - **Upgrades**: ore generator, spawner speed, Reaper (more kills per blow), sell bonus, crop growth, key luck.
 - **Challenges**, daily rewards, island level (`/is level`), a sidebar, and rescue from the void.
 - `/is` goes home and `/is sethome` moves home.
@@ -52,7 +57,7 @@ and `challenges.json`. Edit them and run `/ssb reload`. Delete a file to get its
 
 Crate reward types: `item` (`id`, `count`, optional `name` and `enchants`), `money` (`money`), `spawner` (`id`, `count`),
 `key` (`id` is the crate), `booster` (`boost`, `minutes`), `wand` and
-`special` (`id` such as `addon:speed`, `robot:miner`, `book:timber:1`, `mystery_book`, `scroll`, `repair_kit`). A reward's chance is its `weight` out of the total.
+`special` (`id` such as `addon:speed`, `robot:miner`, `book:timber:1`, `relic:dagger`, `mystery_book`, `scroll`, `repair_kit`, `elixir`). A reward's chance is its `weight` out of the total.
 
 ## Working on it
 
@@ -64,6 +69,9 @@ Crate reward types: `item` (`id`, `count`, optional `name` and `enchants`), `mon
   the cheapest way to get the item. The `noInfiniteMoney` test checks this against every recipe.
 - World data (money, upgrades, spawner stacks) is in `SkyData`/`PlayerData`; add new fields to both save and load.
 - Old worlds and configs must keep working. `UpdateTests` loads files written by 1.0.0 (`src/gametest/resources/v1`).
-  Never rename or remove saved names: item tags (`ssb_...`), `Addon`, `Robot.Kind` and `Upgrade` names, the `stack`
+  Never rename or remove saved names: item tags (`ssb_...`), `Addon`, `Relic`, `Dungeon.Rank`, `Leveling.Job`/`Stat`, `Robot.Kind` and `Upgrade` names, the `stack`
   attachment, and enchantment ids. New default shop entries, crates and challenges reach old configs through
-  `ConfigUpdater`; raise `mod_version` with every release so worlds are backed up.
+  `ConfigUpdater`; list new ones in `Defaults.addedSinceFirstVersion`
+  too, for players coming straight from 1.0.0. Raise `mod_version` with every release so worlds are backed up.
+- Levels, stats and jobs live in `PlayerData.stats` (`xp`, `point:*`, `job:*`, `gate:*`). Dungeons are built in the
+  overworld at x 100000, y 200 and cleared when the run ends (`Dungeon`).

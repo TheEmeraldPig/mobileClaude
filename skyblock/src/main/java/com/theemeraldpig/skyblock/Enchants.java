@@ -189,6 +189,11 @@ public final class Enchants {
                 d.count(p, "scrolls", 1);
                 Sounds.play(p, SoundEvents.ANVIL_USE, 0.6f, 1.4f);
             }
+            case "elixir" -> {
+                held.shrink(1);
+                Leveling.xp(p, 500);
+                Sounds.play(p, SoundEvents.GENERIC_DRINK, 0.8f, 1f);
+            }
             case "repair_kit" -> {
                 if (!gear.isDamaged()) {
                     Text.send(p, "§cPut damaged gear in your other hand first (swap hands with F).");

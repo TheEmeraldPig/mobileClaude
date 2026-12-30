@@ -62,6 +62,7 @@ public final class Sidebar {
         List<String> l = new ArrayList<>();
         l.add("§r ");
         l.add("§7Balance: §a" + Text.shortMoney(d.balance));
+        l.add("§7Level: §b" + Leveling.level(d) + " §8(" + Dungeon.Rank.of(Leveling.level(d)) + "-Rank)");
         l.add("§7Island level: §b" + data.level);
         l.add("§7Spawners: §d" + spawners);
         l.add("§7Keys: §e" + Crates.allKeys(p));

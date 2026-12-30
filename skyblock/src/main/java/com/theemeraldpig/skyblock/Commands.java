@@ -39,6 +39,8 @@ public final class Commands {
         d.register(page("crates", Menus.CratesPage::new));
         d.register(page("upgrades", Menus.UpgradesPage::new));
         d.register(page("challenges", Menus.ChallengesPage::new));
+        d.register(page("stats", Leveling.StatsPage::new));
+        d.register(page("dungeon", Dungeon.GatesPage::new));
         d.register(page("robots", Menus.RobotsPage::new));
         d.register(page("shop", Menus.ShopPage::new)
             .then(argument("category", StringArgumentType.word())
