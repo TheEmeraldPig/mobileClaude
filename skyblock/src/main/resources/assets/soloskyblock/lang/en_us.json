@@ -1,6 +1,6 @@
 {
   "generator.soloskyblock.skyblock": "Skyblock Island",
-  "key.soloskyblock.menu": "Open skyblock menu",
+  "key.soloskyblock.menu": "Menu",
   "key.categories.soloskyblock": "Solo Skyblock",
   "enchantment.soloskyblock.telekinesis": "Telekinesis",
   "enchantment.soloskyblock.auto_smelt": "Auto Smelt",
@@ -14,5 +14,16 @@
   "enchantment.soloskyblock.experience": "Experience",
   "enchantment.soloskyblock.swift": "Swift",
   "enchantment.soloskyblock.springs": "Springs",
-  "enchantment.soloskyblock.vitality": "Vitality"
+  "enchantment.soloskyblock.vitality": "Vitality",
+  "key.soloskyblock.shop": "Shop",
+  "key.soloskyblock.quests": "Quests",
+  "key.soloskyblock.stats": "Stats",
+  "key.soloskyblock.dungeon": "Dungeons",
+  "key.soloskyblock.crates": "Crates",
+  "key.soloskyblock.upgrades": "Upgrades",
+  "key.soloskyblock.robots": "Robots",
+  "key.soloskyblock.island_menu": "Island page",
+  "key.soloskyblock.island": "Go home",
+  "key.soloskyblock.sellall": "Sell all",
+  "key.soloskyblock.daily": "Daily reward"
 }

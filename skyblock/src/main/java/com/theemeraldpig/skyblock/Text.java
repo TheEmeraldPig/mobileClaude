@@ -3,8 +3,11 @@ package com.theemeraldpig.skyblock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,6 +31,12 @@ public final class Text {
         p.sendSystemMessage(of("§b§lSkyblock §8» §7" + s));
     }
 
+    /** A message with a button that opens a menu. */
+    public static void send(ServerPlayer p, String s, String command) {
+        p.sendSystemMessage(Component.empty().append(of("§b§lSkyblock §8» §7" + s)).append(Component.literal(" §e§n[Open]")
+            .withStyle(st -> st.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + command)))));
+    }
+
     public static String money(double v) {
         return v == Math.rint(v) ? String.format(Locale.ROOT, "$%,.0f", v) : String.format(Locale.ROOT, "$%,.2f", v);
     }
@@ -45,8 +54,39 @@ public final class Text {
     }
 
     public static ItemStack icon(ItemLike item, String name, String... lore) {
-        return dress(new ItemStack(item), name, lore);
+        ItemStack s = dress(new ItemStack(item), name, lore);
+        String look = LOOKS.get(item.asItem());
+        return look == null ? s : look(s, look);
     }
+
+    // What a menu button of this item looks like in the resource pack (tools/icons.py), unless it says otherwise.
+    private static final Map<Item, String> LOOKS = Map.ofEntries(Map.entry(Items.OAK_DOOR, "back"), Map.entry(Items.SUNFLOWER, "coins"),
+        Map.entry(Items.EMERALD, "shop"), Map.entry(Items.ENDER_CHEST, "crates"), Map.entry(Items.ANVIL, "upgrades"), Map.entry(Items.WRITABLE_BOOK, "quests"),
+        Map.entry(Items.HOPPER, "sell"), Map.entry(Items.CLOCK, "daily"), Map.entry(Items.GRASS_BLOCK, "island"), Map.entry(Items.DISPENSER, "robots"),
+        Map.entry(Items.NETHER_STAR, "level"), Map.entry(Items.ENDER_EYE, "dungeon"), Map.entry(Items.OAK_SIGN, "sidebar"), Map.entry(Items.TRIPWIRE_HOOK, "key"),
+        Map.entry(Items.CHEST, "chest"), Map.entry(Items.TNT, "reset"), Map.entry(Items.BLACK_STAINED_GLASS_PANE, "filler"), Map.entry(Items.LIME_DYE, "done"),
+        Map.entry(Items.RED_CONCRETE, "minus"), Map.entry(Items.LIME_CONCRETE, "plus"), Map.entry(Items.IRON_BARS, "locked"), Map.entry(Items.SPYGLASS, "range"),
+        Map.entry(Items.RED_STAINED_GLASS_PANE, "locked"), Map.entry(Items.SPAWNER, "spawner"), Map.entry(Items.ARMOR_STAND, "pickup"), Map.entry(Items.POTION, "booster"),
+        Map.entry(Items.COMPARATOR, "settings"), Map.entry(Items.STONE_BUTTON, "controls"), Map.entry(Items.RED_BED, "home"), Map.entry(Items.RED_BANNER, "sethome"),
+        Map.entry(Items.MAP, "measure"));
+
+    /** Gives an item an icon from the resource pack. */
+    public static ItemStack look(ItemStack stack, String icon) {
+        return tag(stack, "icon", icon);
+    }
+
+    /** The icon of an item, also for the mod's own items from before there were icons. Empty for all others. */
+    @SuppressWarnings("deprecation")
+    public static String look(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) return "";
+        CompoundTag t = data.getUnsafe();
+        if (t.contains("ssb_icon")) return t.getString("ssb_icon");
+        for (String kind : KINDS) if (t.contains("ssb_" + kind)) return kind + "_" + t.getString("ssb_" + kind);
+        return "";
+    }
+
+    private static final List<String> KINDS = List.of("key", "crate", "relic", "addon", "robot", "use", "wand");
 
     /** Sets the name (null keeps the current one) and adds lore lines after any that exist. */
     public static ItemStack dress(ItemStack stack, String name, String... lore) {

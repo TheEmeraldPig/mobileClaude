@@ -38,7 +38,7 @@ public final class Commands {
         d.register(page("menu", Menus.MainPage::new));
         d.register(page("crates", Menus.CratesPage::new));
         d.register(page("upgrades", Menus.UpgradesPage::new));
-        d.register(page("challenges", Menus.ChallengesPage::new));
+        for (String name : List.of("quests", "challenges")) d.register(page(name, Quests.QuestsPage::new));
         d.register(page("stats", Leveling.StatsPage::new));
         d.register(page("dungeon", Dungeon.GatesPage::new));
         d.register(page("robots", Menus.RobotsPage::new));
@@ -67,14 +67,8 @@ public final class Commands {
             d.register(simple(name, Island::goHome)
                 .then(simple("home", Island::goHome))
                 .then(simple("level", Menus::islandLevel))
-                .then(simple("sethome", p -> {
-                    if (p.level() != p.server.overworld() || !p.onGround()) {
-                        Text.send(p, "§cStand on solid ground on your island first.");
-                        return;
-                    }
-                    SkyData.get(p.server).home = p.blockPosition();
-                    Text.send(p, "§aHome set.");
-                })));
+                .then(page("menu", Menus.IslandPage::new))
+                .then(simple("sethome", Island::setHome)));
         }
         d.register(literal("pay").then(argument("player", EntityArgument.player())
             .then(argument("amount", DoubleArgumentType.doubleArg(0.01)).executes(c -> {

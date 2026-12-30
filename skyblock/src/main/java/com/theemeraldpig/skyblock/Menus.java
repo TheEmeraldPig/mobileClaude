@@ -2,24 +2,40 @@ package com.theemeraldpig.skyblock;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.component.ResolvableProfile;
 
 /** Every screen of the menu. */
 public final class Menus {
     private Menus() {}
 
-    private static ItemStack balance(ServerPlayer p) {
-        return Text.icon(Items.SUNFLOWER, "§7Balance: §a" + Text.money(PlayerData.of(p).balance));
+    /** A tab of the window. The number the client sends is its place in this list. */
+    public record Tab(String id, ItemStack icon, String title, Supplier<Gui.Page> page) {
+        Tab(String id, Item icon, String title, Supplier<Gui.Page> page) {
+            this(id, Text.icon(icon, title), title, page);
+        }
     }
 
-    private static String bar(double part) {
+    static final List<Tab> TABS = List.of(new Tab("home", Items.RED_BED, "Home", MainPage::new), new Tab("shop", Items.EMERALD, "Shop", ShopPage::new),
+        new Tab("quests", Items.WRITABLE_BOOK, "Quests", Quests.QuestsPage::new), new Tab("stats", Items.NETHER_STAR, "Stats", Leveling.StatsPage::new),
+        new Tab("dungeon", Items.ENDER_EYE, "Dungeons", Dungeon.GatesPage::new), new Tab("crates", Items.ENDER_CHEST, "Crates", CratesPage::new),
+        new Tab("upgrades", Items.ANVIL, "Upgrades", UpgradesPage::new), new Tab("robots", Items.DISPENSER, "Robots", RobotsPage::new),
+        new Tab("island", Items.GRASS_BLOCK, "Island", IslandPage::new));
+
+    static ItemStack balance(ServerPlayer p) {
+        return Text.look(Text.icon(Items.SUNFLOWER, "§a" + Text.money(PlayerData.of(p).balance)), "wallet");
+    }
+
+    static String bar(double part) {
         int full = (int) Math.floor(Math.min(1, part) * 20);
         return "§a" + "|".repeat(full) + "§8" + "|".repeat(20 - full);
     }
@@ -39,8 +55,8 @@ public final class Menus {
             int pages = Math.max(1, (all.size() + 44) / 45);
             page = Math.min(page, pages - 1);
             for (int i = 0; i < 45 && page * 45 + i < all.size(); i++) drawEntry(g, i, all.get(page * 45 + i));
-            if (page > 0) g.set(45, Text.icon(Items.ARROW, "§ePrevious page"), c -> turn(g, -1));
-            if (page < pages - 1) g.set(53, Text.icon(Items.ARROW, "§eNext page"), c -> turn(g, 1));
+            if (page > 0) g.set(45, Text.look(Text.icon(Items.ARROW, "§ePrevious page"), "left"), c -> turn(g, -1));
+            if (page < pages - 1) g.set(53, Text.look(Text.icon(Items.ARROW, "§eNext page"), "right"), c -> turn(g, 1));
             g.set(48, Text.icon(Items.OAK_DOOR, "§cBack"), c -> g.show(parent()));
             g.set(50, balance(g.player));
             drawExtra(g);
@@ -60,6 +76,11 @@ public final class Menus {
         }
 
         @Override
+        String tab() {
+            return "home";
+        }
+
+        @Override
         public void draw(Gui g) {
             ServerPlayer p = g.player;
             PlayerData d = PlayerData.of(p);
@@ -74,10 +95,10 @@ public final class Menus {
             g.set(21, Text.icon(Items.ENDER_CHEST, "§d§lCrates", "§7Open lootboxes with keys", "§7You have §f" + Crates.allKeys(p) + "§7 keys"),
                 c -> g.show(new CratesPage()));
             g.set(23, Text.icon(Items.ANVIL, "§6§lUpgrades", "§7Better ore generator, faster", "§7spawners, higher prices..."), c -> g.show(new UpgradesPage()));
-            long ready = Config.challenges.stream().filter(c -> !d.claimed.contains(c.id) && d.stat(c.stat) >= c.target).count();
-            ItemStack book = Text.icon(Items.WRITABLE_BOOK, "§e§lChallenges", "§7Finish goals for money and keys",
+            long ready = Quests.ready(d);
+            ItemStack book = Text.icon(Items.WRITABLE_BOOK, "§e§lQuests", "§7Six quest trees that pay", "§7money and keys",
                 ready > 0 ? "§a" + ready + " ready to claim!" : null);
-            g.set(25, ready > 0 ? Text.glint(book) : book, c -> g.show(new ChallengesPage()));
+            g.set(25, ready > 0 ? Text.glint(book) : book, c -> g.show(new Quests.QuestsPage()));
             g.set(29, Text.icon(Items.HOPPER, "§a§lSell All", "§7Sell everything the shop takes", "§7from your inventory",
                 "§7Price bonus: §fx" + String.format(java.util.Locale.ROOT, "%.2f", Economy.multiplier(p))), c -> {
                 Economy.sellInventory(p, null, Integer.MAX_VALUE);
@@ -91,15 +112,8 @@ public final class Menus {
                 g.redraw();
             });
             g.set(33, Text.icon(Items.GRASS_BLOCK, "§2§lIsland", "§7Level: §b" + data.level + " §8(best " + data.bestLevel + ")",
-                "§eLeft-click §7to go home", "§eRight-click §7to work out your level"), c -> {
-                if (c.right()) {
-                    islandLevel(p);
-                    g.redraw();
-                } else {
-                    p.closeContainer();
-                    Island.goHome(p);
-                }
-            });
+                "§7Go home, set your home and", "§7work out your island level"), c -> g.show(new IslandPage()));
+            g.set(53, balance(p));
             g.set(40, Text.icon(Items.DISPENSER, "§b§lRobots", "§7Farm, mine, chop and hunt for you", "§7Placed: §f" + data.robots.size() + "/" + Config.general.maxRobots,
                 "§8Buy them in the shop"), c -> g.show(new RobotsPage()));
             long points = Leveling.free(d);
@@ -111,6 +125,43 @@ public final class Menus {
                 d.sidebar = !d.sidebar;
                 g.redraw();
             });
+            g.fill(0, Gui.SIZE - 1);
+        }
+    }
+
+    public static class IslandPage extends Gui.Page {
+        @Override
+        public String title() {
+            return "§8Island";
+        }
+
+        @Override
+        String tab() {
+            return "island";
+        }
+
+        @Override
+        public void draw(Gui g) {
+            ServerPlayer p = g.player;
+            SkyData data = SkyData.get(p.server);
+            PlayerData d = PlayerData.of(p);
+            g.set(4, Text.icon(Items.GRASS_BLOCK, "§2§lYour Island", "§7Level: §b" + data.level + " §8(best " + data.bestLevel + ")",
+                "§7Spawners: §f" + data.placed.values().stream().filter(s -> !s.crate).mapToLong(s -> s.count).sum(), "§7Robots: §f" + data.robots.size()));
+            g.set(20, Text.icon(Items.RED_BED, "§a§lGo home"), c -> {
+                p.closeContainer();
+                Island.goHome(p);
+            });
+            g.set(22, Text.icon(Items.RED_BANNER, "§e§lSet home here", "§7You come back to this spot", "§7when you go home or fall off"), c -> Island.setHome(p));
+            g.set(24, Text.icon(Items.MAP, "§b§lWork out the level", "§7Counts blocks and spawners.", "§7Every new best level pays " + Text.money(500)), c -> {
+                islandLevel(p);
+                g.redraw();
+            });
+            g.set(40, Text.icon(Items.OAK_SIGN, "§7Sidebar: " + (d.sidebar ? "§aon" : "§coff"), "§7Click to change"), c -> {
+                d.sidebar = !d.sidebar;
+                g.redraw();
+            });
+            g.set(48, Text.icon(Items.OAK_DOOR, "§cBack"), c -> g.show(new MainPage()));
+            g.set(50, balance(p));
             g.fill(0, Gui.SIZE - 1);
         }
     }
@@ -132,15 +183,26 @@ public final class Menus {
         }
 
         @Override
+        String tab() {
+            return "shop";
+        }
+
+        @Override
         public void draw(Gui g) {
             for (int i = 0; i < Math.min(SLOTS.length, Config.shop.size()); i++) {
                 Config.Category cat = Config.shop.get(i);
-                g.set(SLOTS[i], Text.icon(Text.item(cat.icon), cat.name, "§7" + cat.items.size() + " items"), c -> g.show(new CategoryPage(cat)));
+                g.set(SLOTS[i], Text.look(Text.icon(Text.item(cat.icon), cat.name, "§7" + cat.items.size() + " items"), "cat_" + cat.id), c -> g.show(new CategoryPage(cat)));
             }
             g.set(48, Text.icon(Items.OAK_DOOR, "§cBack"), c -> g.show(new MainPage()));
             g.set(50, balance(g.player));
             g.fill(0, Gui.SIZE - 1);
         }
+    }
+
+    /** The spawn egg of a mob, so the spawners in the shop don't all look the same. */
+    private static Item egg(String mob) {
+        Item egg = SpawnEggItem.byId(Text.entity(mob));
+        return egg == null ? Items.SPAWNER : egg;
     }
 
     public static class CategoryPage extends ListPage<Config.ShopItem> {
@@ -156,6 +218,11 @@ public final class Menus {
         }
 
         @Override
+        String tab() {
+            return "shop";
+        }
+
+        @Override
         List<Config.ShopItem> entries() {
             return cat.items;
         }
@@ -168,7 +235,7 @@ public final class Menus {
         @Override
         void drawEntry(Gui g, int slot, Config.ShopItem e) {
             boolean spawner = e.spawner != null;
-            ItemStack icon = spawner ? Text.icon(Items.SPAWNER, "§e" + Text.entityName(e.spawner) + " Spawner") : Economy.item(g.player, e);
+            ItemStack icon = spawner ? Text.icon(egg(e.spawner), "§e" + Text.entityName(e.spawner) + " Spawner") : Economy.item(g.player, e);
             int stack = spawner ? 16 : icon.getMaxStackSize();
             double sell = e.sell * Economy.multiplier(g.player);
             List<String> lore = new ArrayList<>();
@@ -205,6 +272,11 @@ public final class Menus {
         }
 
         @Override
+        String tab() {
+            return "crates";
+        }
+
+        @Override
         List<Config.Crate> entries() {
             return Config.crates;
         }
@@ -219,8 +291,8 @@ public final class Menus {
             // Spread the first few crates across the middle of the screen.
             int at = Config.crates.size() <= 7 ? 19 + slot : slot;
             int keys = Crates.keys(g.player, crate);
-            ItemStack icon = Text.icon(Text.item(crate.icon), crate.title(), "§7Your keys: §f" + keys, "",
-                "§eLeft-click §7open", "§eShift-left §7open all at once", "§eRight-click §7see rewards, buy keys");
+            ItemStack icon = Text.look(Text.icon(Text.item(crate.icon), crate.title(), "§7Your keys: §f" + keys, "",
+                "§eLeft-click §7open", "§eShift-left §7open all at once", "§eRight-click §7see rewards, buy keys"), "crate_" + crate.id);
             g.set(at, keys > 0 ? Text.glint(icon) : icon, c -> {
                 if (c.right()) g.show(new CratePage(crate));
                 else if (c.shift()) {
@@ -284,14 +356,19 @@ public final class Menus {
         }
 
         @Override
+        String tab() {
+            return "upgrades";
+        }
+
+        @Override
         public void draw(Gui g) {
             SkyData data = SkyData.get(g.player.server);
             for (Upgrade u : Upgrade.values()) {
                 int level = data.upgrade(u);
                 boolean max = level >= u.max;
-                g.set(SLOTS[u.ordinal()], Text.icon(u.icon, "§6§l" + u.title + " §7" + level + "/" + u.max, "§7" + u.about, "",
+                g.set(SLOTS[u.ordinal()], Text.look(Text.icon(u.icon, "§6§l" + u.title + " §7" + level + "/" + u.max, "§7" + u.about, "",
                     "§7Now: §f" + u.effect.apply(level), max ? null : "§7Next: §a" + u.effect.apply(level + 1),
-                    max ? "§aFully upgraded" : "§7Price: §e" + Text.money(u.cost(level))), c -> {
+                    max ? "§aFully upgraded" : "§7Price: §e" + Text.money(u.cost(level))), "up_" + u.name().toLowerCase(java.util.Locale.ROOT)), c -> {
                     int now = data.upgrade(u);
                     if (now >= u.max || !Economy.charge(g.player, u.cost(now))) return;
                     data.upgrades.put(u.name(), now + 1);
@@ -303,60 +380,6 @@ public final class Menus {
             g.set(48, Text.icon(Items.OAK_DOOR, "§cBack"), c -> g.show(new MainPage()));
             g.set(50, balance(g.player));
             g.fill(0, Gui.SIZE - 1);
-        }
-    }
-
-    public static class ChallengesPage extends ListPage<Config.Challenge> {
-        @Override
-        public String title() {
-            return "§8Challenges";
-        }
-
-        @Override
-        List<Config.Challenge> entries() {
-            return Config.challenges;
-        }
-
-        @Override
-        Gui.Page parent() {
-            return new MainPage();
-        }
-
-        @Override
-        void drawEntry(Gui g, int slot, Config.Challenge ch) {
-            PlayerData d = PlayerData.of(g.player);
-            boolean claimed = d.claimed.contains(ch.id), done = d.stat(ch.stat) >= ch.target;
-            Config.Crate key = ch.key == null ? null : Config.crate(ch.key);
-            ItemStack icon = Text.icon(claimed ? Items.LIME_DYE : Text.item(ch.icon), (claimed ? "§a" : "§e") + "§l" + ch.name,
-                "§7" + describe(ch), bar((double) d.stat(ch.stat) / ch.target) + " §7" + Math.min(d.stat(ch.stat), ch.target) + "/" + ch.target, "",
-                "§7Reward: §a" + Text.money(ch.money) + (key == null ? "" : "§7 and a " + key.color + key.name + " Key"),
-                claimed ? "§aClaimed" : done ? "§a§lClick to claim!" : null);
-            g.set(slot, done && !claimed ? Text.glint(icon) : icon, c -> {
-                Rewards.claim(g.player, ch);
-                g.redraw();
-            });
-        }
-
-        private static String describe(Config.Challenge ch) {
-            String s = ch.stat;
-            if (s.startsWith("mine:")) return "Mine " + ch.target + " " + Text.item(s.substring(5)).getDescription().getString();
-            if (s.startsWith("kill:")) return "Kill " + ch.target + " of: " + Text.entityName(s.substring(5));
-            return switch (s) {
-                case "logs" -> "Chop " + ch.target + " logs";
-                case "ores" -> "Mine " + ch.target + " ores";
-                case "crops" -> "Harvest " + ch.target + " grown crops";
-                case "kills" -> "Kill " + ch.target + " mobs";
-                case "spawners" -> "Have " + ch.target + " spawners placed at once";
-                case "crates" -> "Open " + ch.target + " crates";
-                case "earned" -> "Earn " + Text.money(ch.target) + " by selling";
-                case "level" -> "Reach island level " + ch.target;
-                case "robots" -> "Have " + ch.target + (ch.target == 1 ? " robot" : " robots") + " placed at once";
-                case "addons" -> "Install " + ch.target + " spawner addons";
-                case "enchants" -> "Open " + ch.target + " mystery enchant books";
-                case "scrolls" -> "Use " + ch.target + " overcharge scrolls";
-                case "dailies" -> "Claim " + ch.target + " daily rewards";
-                default -> s + ": " + ch.target;
-            };
         }
     }
 
@@ -411,7 +434,7 @@ public final class Menus {
             lore.add("");
             lore.add("§eLeft-click §7install one you carry");
             if (n > 0) lore.add("§eRight-click §7take one out");
-            ItemStack icon = Text.icon(a.icon, (n > 0 ? "§a§l" : "§3§l") + a.title, lore.toArray(String[]::new));
+            ItemStack icon = Text.look(Text.icon(a.icon, (n > 0 ? "§a§l" : "§3§l") + a.title, lore.toArray(String[]::new)), "addon_" + a.id());
             g.set(slot, n > 0 ? Text.glint(icon) : icon, c -> {
                 ServerPlayer p = g.player;
                 // Another player may have taken the spawner while this was open.
@@ -435,7 +458,7 @@ public final class Menus {
         }
 
         private void button(Gui g, int slot, int n) {
-            g.set(slot, Text.icon(Items.HOPPER, slot == 33 ? "§eTake all" : "§eTake " + n), c -> {
+            g.set(slot, Text.look(Text.icon(Items.HOPPER, slot == 33 ? "§eTake all" : "§eTake " + n), "take"), c -> {
                 PlacedBlocks.take(g.player, level, pos, n);
                 if (PlacedBlocks.at(level, pos) == null) g.player.closeContainer();
                 else g.redraw();
@@ -449,6 +472,11 @@ public final class Menus {
         @Override
         public String title() {
             return "§8Robots";
+        }
+
+        @Override
+        String tab() {
+            return "robots";
         }
 
         @Override
@@ -474,7 +502,7 @@ public final class Menus {
         @Override
         void drawEntry(Gui g, int slot, GlobalPos at) {
             Robot r = SkyData.get(g.player.server).robots.get(at);
-            g.set(slot, Text.icon(r.kind.tool, r.label(), "§7At §f" + at.pos().toShortString(), "§7Carrying §f" + r.stored() + "§7 items", "§eClick to manage"),
+            g.set(slot, Text.look(Text.icon(r.kind.tool, r.label(), "§7At §f" + at.pos().toShortString(), "§7Carrying §f" + r.stored() + "§7 items", "§eClick to manage"), "robot_" + r.kind.id()),
                 c -> g.show(new RobotPage(at)));
         }
     }
@@ -489,6 +517,11 @@ public final class Menus {
         @Override
         public String title() {
             return "§8Robot";
+        }
+
+        @Override
+        String tab() {
+            return "robots";
         }
 
         @Override
@@ -518,7 +551,7 @@ public final class Menus {
                     else Sounds.no(p);
                 }));
                 g.set(34, Text.icon(Items.ARMOR_STAND, "§cPick up", "§7Keeps its level"), c -> act(g, r, () -> Robots.pickUp(p, at)));
-                g.set(40, Text.icon(r.kind.tool, r.label(), "§7" + r.kind.about, "§7" + r.kind.where, "§7Jobs done: §f" + r.done));
+                g.set(40, Text.look(Text.icon(r.kind.tool, r.label(), "§7" + r.kind.about, "§7" + r.kind.where, "§7Jobs done: §f" + r.done), "robot_" + r.kind.id()));
             }
             g.set(48, Text.icon(Items.OAK_DOOR, "§cAll robots"), c -> g.show(new RobotsPage()));
             g.set(50, balance(p));

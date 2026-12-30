@@ -15,20 +15,19 @@ import java.util.Set;
 final class Defaults {
     private Defaults() {}
 
-    private static final Set<String> NEW_CATEGORIES = Set.of("robots", "addons", "enchants", "relics");
-    private static final Set<String> NEW_IDS = Set.of("crate:gadget", "challenge:robot1", "challenge:robot2",
-        "challenge:gate1", "challenge:gate2", "challenge:gate3", "challenge:hunter1", "challenge:hunter2", "challenge:hunter3", "challenge:fish1",
-        "challenge:addon1", "challenge:enchant1", "challenge:enchant2");
+    // Everything 1.0.0 came with. Later versions write known.json; this is for players coming straight from that one.
+    private static final Set<String> FIRST = Set.of(("shop:blocks shop:farming shop:mobs shop:ores shop:food shop:redstone shop:useful shop:decoration shop:spawners "
+        + "crate:common crate:rare crate:epic crate:legendary crate:spawner "
+        + "challenge:cobble1 challenge:cobble2 challenge:cobble3 challenge:log1 challenge:log2 challenge:ore1 challenge:ore2 "
+        + "challenge:ore3 challenge:crop1 challenge:crop2 challenge:crop3 challenge:kill1 challenge:kill2 challenge:kill3 "
+        + "challenge:kill4 challenge:blaze challenge:ender challenge:golem challenge:spawner1 challenge:spawner2 challenge:spawner3 "
+        + "challenge:crate1 challenge:crate2 challenge:crate3 challenge:earn1 challenge:earn2 challenge:earn3 challenge:earn4 "
+        + "challenge:level1 challenge:level2 challenge:level3 challenge:daily1 challenge:daily2").split(" "));
 
-    /**
-     * What was added after 1.0.0, for players coming straight from that version: it had no known.json yet.
-     * List every new shop category, crate and challenge here, or they won't get it.
-     */
+    /** Whether something was added after 1.0.0. New items in a page that 1.0.0 had already count as known. */
     static boolean addedSinceFirstVersion(String key) {
-        if (!key.startsWith("shop:")) return NEW_IDS.contains(key);
-        String category = key.substring(5);
-        int slash = category.indexOf('/');
-        return NEW_CATEGORIES.contains(slash < 0 ? category : category.substring(0, slash));
+        int slash = key.indexOf('/');
+        return !FIRST.contains(slash < 0 ? key : key.substring(0, slash));
     }
 
     // "item buy sell", 0 for not sold / not bought
@@ -521,6 +520,30 @@ final class Defaults {
             gate2 | Raider | ender_eye | gates | 25 | 30000 | epic
             gate3 | Dungeon Master | dragon_head | gates | 100 | 200000 | legendary
             fish1 | Gone Fishing | fishing_rod | fish | 25 | 1500 | common
+            fish2 | Angler | cod | fish | 250 | 12000 | rare
+            fish3 | Sea Legend | pufferfish | fish | 1500 | 80000 | legendary
+            cobble4 | Mountain Mover | deepslate | mine:minecraft:cobblestone | 50000 | 75000 | legendary
+            iron1 | Iron Age | raw_iron | mine:minecraft:iron_ore | 100 | 3000 | common
+            gold1 | Gold Rush | raw_gold | mine:minecraft:gold_ore | 50 | 6000 | rare
+            diamond1 | Diamonds! | diamond | mine:minecraft:diamond_ore | 50 | 20000 | epic
+            debris1 | From the Deep | ancient_debris | mine:minecraft:ancient_debris | 25 | 80000 | legendary
+            log3 | Deforester | dark_oak_log | logs | 10000 | 40000 | epic
+            crop4 | Feeding the World | golden_carrot | crops | 100000 | 200000 | legendary
+            zombie1 | Undead Hunter | rotten_flesh | kill:minecraft:zombie | 100 | 2500 | common
+            skeleton1 | Bone Collector | bone | kill:minecraft:skeleton | 200 | 6000 | rare
+            creeper1 | Bomb Squad | gunpowder | kill:minecraft:creeper | 250 | 10000 | rare
+            wither1 | Black Bones | wither_skeleton_skull | kill:minecraft:wither_skeleton | 500 | 50000 | legendary
+            kill5 | One in a Million | dragon_head | kills | 1000000 | 1500000 | legendary
+            clear_d | D-Rank Hunter | mossy_stone_bricks | clear:D | 3 | 5000 | rare
+            clear_c | C-Rank Hunter | cut_sandstone | clear:C | 3 | 15000 | rare
+            clear_b | B-Rank Hunter | deepslate_bricks | clear:B | 3 | 40000 | epic
+            clear_a | A-Rank Hunter | polished_blackstone_bricks | clear:A | 3 | 100000 | legendary
+            clear_s | S-Rank Hunter | purpur_block | clear:S | 3 | 300000 | legendary
+            relic1 | Relic Master | echo_shard | relics | 250 | 15000 | epic
+            robot3 | Full Automation | redstone_block | robots | 25 | 150000 | legendary
+            spawner4 | Spawner Emperor | spawner | spawners | 500 | 400000 | legendary
+            addon2 | Mad Engineer | redstone | addons | 50 | 75000 | epic
+            earn5 | Billionaire's Path | diamond_block | earned | 100000000 | 2000000 | legendary
             """.strip().split("\n")) {
             String[] f = line.strip().split("\\s*\\|\\s*");
             all.add(new Config.Challenge(f[0], f[1], "minecraft:" + f[2], f[3], Long.parseLong(f[4]),

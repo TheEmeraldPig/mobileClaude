@@ -37,7 +37,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "skyblock-build-${{ github.run_number }}" build/libs/solo-skyblock-*.jar \
+          (cd src/main/resources/resourcepacks/skyblock_icons && zip -qr "$GITHUB_WORKSPACE/skyblock/build/solo-skyblock-icons.zip" .)
+          gh release create "skyblock-build-${{ github.run_number }}" build/libs/solo-skyblock-*.jar build/solo-skyblock-icons.zip \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
             --title "Solo Skyblock build ${{ github.run_number }}" \
-            --notes "Minecraft Java 1.21.1 with Fabric. Put this .jar and Fabric API (https://modrinth.com/mod/fabric-api) in your mods folder, then make a new world with World > World Type > Skyblock Island. Updating: replace the old .jar; worlds and settings carry over."
+            --notes "Minecraft Java 1.21.1 with Fabric. Put the .jar and Fabric API (https://modrinth.com/mod/fabric-api) in your mods folder, then make a new world with World > World Type > Skyblock Island. Updating: replace the old .jar; worlds and settings carry over. The icons are already in the .jar; the .zip is only for changing them."

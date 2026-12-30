@@ -253,6 +253,7 @@ public final class Dungeon {
         Leveling.xp(p, rank.xp);
         Rewards.giveKey(p, rank.key, 1);
         PlayerData.of(p).count(p, "gates", 1);
+        PlayerData.of(p).count(p, "clear:" + rank, 1);
         chest(room);
         if (level.random.nextInt(10) <= rank.ordinal()) {
             // The blade is the last relic and only for the two highest ranks.
@@ -304,18 +305,24 @@ public final class Dungeon {
         }
 
         @Override
+        String tab() {
+            return "dungeon";
+        }
+
+        @Override
         public void draw(Gui g) {
             PlayerData d = PlayerData.of(g.player);
             int level = Leveling.level(d);
             g.set(4, Text.icon(Items.ENDER_EYE, "§5§lDungeon Gates", "§7Clear 4 rooms and a boss for", "§7money, XP, keys and relics.", "§7You keep your things if you die."));
             for (Rank r : Rank.values()) {
                 long wait = cooldown(d, r);
-                g.set(new int[] {20, 22, 24, 29, 31, 33}[r.ordinal()], Text.icon(level >= r.level ? r.icon : Items.IRON_BARS, "§5§l" + r + "-Rank Gate",
+                g.set(new int[] {20, 22, 24, 29, 31, 33}[r.ordinal()], Text.look(Text.icon(level >= r.level ? r.icon : Items.IRON_BARS, "§5§l" + r + "-Rank Gate",
                     "§7Reward: §a" + Text.money(r.money * Leveling.bonus(g.player)) + "§7, §b" + r.xp + " XP", "§7and a " + r.key + " key",
                     "§7Relic chance: §6" + 10 * (r.ordinal() + 1) + "%", "",
-                    level < r.level ? "§cNeeds level " + r.level : wait > 0 ? "§cOpens in " + Text.time(wait / 20) : "§aClick to enter"), c -> enter(g.player, r));
+                    level < r.level ? "§cNeeds level " + r.level : wait > 0 ? "§cOpens in " + Text.time(wait / 20) : "§aClick to enter"), level < r.level ? "locked" : "gate_" + r.name().toLowerCase(java.util.Locale.ROOT)), c -> enter(g.player, r));
             }
             g.set(49, Text.icon(Items.OAK_DOOR, "§cBack"), c -> g.show(new Menus.MainPage()));
+            g.set(53, Menus.balance(g.player));
             g.fill(0, Gui.SIZE - 1);
         }
     }

@@ -51,8 +51,8 @@ public class PlayerData {
         long before = stat(key), after = before + n;
         stats.put(key, after);
         for (Config.Challenge c : Config.challenges) {
-            if (c.stat.equals(key) && before < c.target && after >= c.target && !claimed.contains(c.id)) {
-                Text.send(p, "§aChallenge complete: §f" + c.name + "§a! Claim it in §e/challenges");
+            if (c.stat.equals(key) && before < c.target && after >= c.target && Quests.ready(this, c)) {
+                Text.send(p, "§aQuest complete: §f" + c.name + "§a!", "quests");
                 Sounds.levelUp(p);
             }
         }

@@ -104,7 +104,7 @@ public final class Rewards {
 
     public static void claim(ServerPlayer p, Config.Challenge c) {
         PlayerData d = PlayerData.of(p);
-        if (d.stat(c.stat) < c.target || !d.claimed.add(c.id)) {
+        if (!Quests.ready(d, c) || !d.claimed.add(c.id)) {
             Sounds.no(p);
             return;
         }

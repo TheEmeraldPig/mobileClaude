@@ -3,5 +3,6 @@
   "package": "com.theemeraldpig.skyblock.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["AttackChargeAccessor", "LiquidBlockMixin", "MobMixin"],
+  "client": ["ItemRendererMixin", "MenuScreensMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -160,6 +160,8 @@ public final class Crates {
             case "addon" -> Addon.byId(w[1]).title + " Addon";
             case "robot" -> Robot.Kind.byId(w[1]).title + " Robot";
             case "scroll" -> "Overcharge Scroll";
+            case "relic" -> "Relic";
+            case "elixir" -> "Elixir of Growth";
             case "mystery_book" -> "Mystery Enchant Book";
             case "repair_kit" -> "Repair Kit";
             default -> "Enchanted Book";
@@ -204,12 +206,12 @@ public final class Crates {
         @Override
         public void draw(Gui g) {
             for (int i = 0; i < 9; i++) g.set(18 + i, icon(g.player, crate, crate.rewards.get(strip[step + i])));
-            g.set(13, Text.icon(Items.HOPPER, "§e▼"));
-            g.set(31, Text.icon(Items.LIME_STAINED_GLASS_PANE, "§e▲"));
+            g.set(13, Text.look(Text.icon(Items.HOPPER, "§e▼"), "pointer"));
+            g.set(31, Text.look(Text.icon(Items.LIME_STAINED_GLASS_PANE, "§e▲"), "pointer_up"));
             if (done) {
                 int left = keys(g.player, crate);
                 g.set(47, Text.icon(Items.TRIPWIRE_HOOK, "§aOpen another", "§7You have §f" + left + "§7 more"), c -> open(g.player, crate));
-                g.set(51, Text.icon(Items.ARROW, "§7Back to crates"), c -> g.show(new Menus.CratesPage()));
+                g.set(51, Text.look(Text.icon(Items.ARROW, "§7Back to crates"), "back"), c -> g.show(new Menus.CratesPage()));
             }
             var panes = new net.minecraft.world.item.Item[] {Items.LIME_STAINED_GLASS_PANE, Items.YELLOW_STAINED_GLASS_PANE,
                 Items.ORANGE_STAINED_GLASS_PANE, Items.PINK_STAINED_GLASS_PANE, Items.LIGHT_BLUE_STAINED_GLASS_PANE, Items.PURPLE_STAINED_GLASS_PANE};

@@ -3,6 +3,7 @@ package com.theemeraldpig.skyblock;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
@@ -18,6 +19,8 @@ import net.minecraft.world.item.Items;
 /** A six-row chest screen whose slots are buttons. Items can never be taken out or put in. */
 public class Gui extends ChestMenu {
     public static final int SIZE = 54;
+    /** Hidden in the title, with the open tab behind it: tells SkyScreen that this chest is a menu. */
+    static final String MARK = "ssb:";
 
     public record Click(boolean right, boolean shift) {}
 
@@ -25,6 +28,8 @@ public class Gui extends ChestMenu {
     public abstract static class Page {
         public abstract String title();
         public abstract void draw(Gui g);
+        /** The tab this page belongs to; null stays on the one it was opened from. */
+        String tab() { return null; }
         public void tick(Gui g) {}
         /** The player closed the menu or moved to another page. */
         public void closed(Gui g) {}
@@ -34,27 +39,34 @@ public class Gui extends ChestMenu {
     private final SimpleContainer slots;
     private final Map<Integer, Consumer<Click>> buttons = new HashMap<>();
     private Page page;
+    private String tab = "";
 
     private Gui(int id, Inventory inv, SimpleContainer slots, ServerPlayer player, Page page) {
         super(MenuType.GENERIC_9x6, id, inv, slots, 6);
         this.player = player;
         this.slots = slots;
         this.page = page;
+        if (page.tab() != null) tab = page.tab();
         redraw();
     }
 
     public static void open(ServerPlayer player, Page page) {
         player.openMenu(new SimpleMenuProvider(
-            (id, inv, p) -> new Gui(id, inv, new SimpleContainer(SIZE), player, page), Text.of(page.title())));
+            (id, inv, p) -> new Gui(id, inv, new SimpleContainer(SIZE), player, page), title(page, page.tab() == null ? "" : page.tab())));
+    }
+
+    private static Component title(Page page, String tab) {
+        return Component.literal(page.title()).withStyle(s -> s.withInsertion(MARK + tab));
     }
 
     /** Changes page without closing the window, so the mouse stays where it is. */
     public void show(Page next) {
         Page old = page;
         page = next;
+        if (next.tab() != null) tab = next.tab();
         old.closed(this);
         redraw();
-        player.connection.send(new ClientboundOpenScreenPacket(containerId, getType(), Text.of(next.title())));
+        player.connection.send(new ClientboundOpenScreenPacket(containerId, getType(), title(next, tab)));
         sendAllDataToRemote();
     }
 
@@ -99,6 +111,18 @@ public class Gui extends ChestMenu {
             if (player.containerMenu == this) sendAllDataToRemote();
             if (type == ClickType.SWAP) player.inventoryMenu.sendAllDataToRemote();
         });
+    }
+
+    /** The tabs of SkyScreen. */
+    @Override
+    public boolean clickMenuButton(Player p, int id) {
+        if (id < 0 || id >= Menus.TABS.size()) return false;
+        SkyblockMod.later(() -> {
+            if (player.containerMenu != this) return;
+            Sounds.click(player);
+            show(Menus.TABS.get(id).page().get());
+        });
+        return true;
     }
 
     @Override

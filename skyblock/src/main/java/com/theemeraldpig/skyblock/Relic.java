@@ -73,6 +73,7 @@ public enum Relic {
         float power = 1 + 0.03f * mind;
         ServerLevel level = p.serverLevel();
         p.getCooldowns().addCooldown(item, (int) (cooldown * 20 * (1 - 0.01 * mind)));
+        PlayerData.of(p).count(p, "relics", 1);
         switch (this) {
             case FEATHER -> {
                 push(p, p.getLookAngle().multiply(0.7, 0, 0.7).add(0, 1, 0));

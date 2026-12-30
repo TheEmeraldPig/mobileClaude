@@ -133,7 +133,7 @@ public class SkyblockMod implements ModInitializer {
             } else {
                 Text.send(p, "§eThis isn't a skyblock world. For the island, make a new world and set World > World Type to §fSkyblock Island§e.");
             }
-            Text.send(p, "Press §eM§7 or type §e/menu§7 for the shop, crates, upgrades and challenges.");
+            Text.send(p, "Press §eM§7 for the menu. It is in your inventory and the pause screen too.", "menu");
         }
         // The game was closed in the middle of a dungeon.
         if (Dungeon.inside(p) && Dungeon.of(p) == null) Island.goHome(p);

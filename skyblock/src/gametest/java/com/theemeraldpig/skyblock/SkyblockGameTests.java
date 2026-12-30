@@ -182,7 +182,7 @@ public class SkyblockGameTests implements FabricGameTest {
             g.show(new Menus.MainPage());
             g.show(new Menus.CratesPage());
             g.show(new Menus.UpgradesPage());
-            g.show(new Menus.ChallengesPage());
+            g.show(new Quests.QuestsPage());
             p.closeContainer();
             h.succeed();
         });

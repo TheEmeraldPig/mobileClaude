@@ -103,6 +103,15 @@ public final class Island {
         p.resetFallDistance();
     }
 
+    static void setHome(ServerPlayer p) {
+        if (p.level() != p.server.overworld() || !p.onGround() || Dungeon.inside(p)) {
+            Text.send(p, "§cStand on solid ground on your island first.");
+            return;
+        }
+        SkyData.get(p.server).home = p.blockPosition();
+        Text.send(p, "§aHome set.");
+    }
+
     /** Falling off the island brings you home instead of killing you. */
     public static void rescue(ServerPlayer p) {
         if (!Config.general.voidRescue || p.isSpectator() || !p.isAlive()) return;

@@ -114,7 +114,7 @@ public final class Leveling {
         p.setHealth(p.getMaxHealth());
         p.connection.send(new ClientboundSetSubtitleTextPacket(Text.of("§fYou are now level §b" + now + " §7(" + Dungeon.Rank.of(now) + "-Rank)")));
         p.connection.send(new ClientboundSetTitleTextPacket(Text.of("§b§lLEVEL UP!")));
-        Text.send(p, "§bLevel " + now + "! §7You have §f" + free(d) + "§7 stat points to spend in §e/stats");
+        Text.send(p, "§bLevel " + now + "! §7You have §f" + free(d) + "§7 stat points to spend.", "stats");
         Sounds.levelUp(p);
     }
 
@@ -157,6 +157,11 @@ public final class Leveling {
         }
 
         @Override
+        String tab() {
+            return "stats";
+        }
+
+        @Override
         public void draw(Gui g) {
             ServerPlayer p = g.player;
             PlayerData d = PlayerData.of(p);
@@ -165,15 +170,15 @@ public final class Leveling {
                 level < MAX_LEVEL ? "§7XP: §f" + (d.stat("xp") - xpFor(level)) + "/" + (xpFor(level + 1) - xpFor(level)) : "§6Highest level!",
                 "§7Stat points to spend: §f" + free(d), "§8Work and dungeons give XP"));
             for (Stat s : Stat.values()) {
-                g.set(18 + 2 * s.ordinal(), Text.icon(s.icon, s.title + " §f" + d.stat(s.key()) + "/" + MAX_POINTS, "§7Each point: " + s.about, "",
-                    "§eClick §7to add 1", "§eShift-click §7to add 10"), c -> {
+                g.set(18 + 2 * s.ordinal(), Text.look(Text.icon(s.icon, s.title + " §f" + d.stat(s.key()) + "/" + MAX_POINTS, "§7Each point: " + s.about, "",
+                    "§eClick §7to add 1", "§eShift-click §7to add 10"), "stat_" + s.name().toLowerCase(Locale.ROOT)), c -> {
                     spend(p, s, c.shift() ? 10 : 1);
                     g.redraw();
                 });
             }
             for (Job j : Job.values()) {
-                g.set(36 + 2 * j.ordinal(), Text.icon(j.icon, "§e" + j.title, "§7" + Text.money(j.pay * bonus(p)) + " for every " + j.step, "§7" + j.unit,
-                    "§7Next pay: §f" + d.stat(j.key()) % j.step + "/" + j.step, "§8" + j.xp + " XP each"));
+                g.set(36 + 2 * j.ordinal(), Text.look(Text.icon(j.icon, "§e" + j.title, "§7" + Text.money(j.pay * bonus(p)) + " for every " + j.step, "§7" + j.unit,
+                    "§7Next pay: §f" + d.stat(j.key()) % j.step + "/" + j.step, "§8" + j.xp + " XP each"), j.key().replace(':', '_')));
             }
             g.set(48, Text.icon(Items.OAK_DOOR, "§cBack"), c -> g.show(new Menus.MainPage()));
             g.set(50, Text.icon(Items.TNT, "§cReset stats", "§7Get every point back", "§7Price: §a" + Text.money(RESPEC)), c -> {
@@ -184,6 +189,7 @@ public final class Leveling {
                 }
                 g.redraw();
             });
+            g.set(53, Menus.balance(p));
             g.fill(0, Gui.SIZE - 1);
         }
     }
