@@ -95,7 +95,7 @@ public class SkyblockGameTests implements FabricGameTest {
     public void noInfiniteMoney(GameTestHelper h) {
         Map<Item, Double> cost = new HashMap<>();
         for (Config.Category c : Config.shop) {
-            for (Config.ShopItem i : c.items) if (i.spawner == null && i.buy > 0) cost.merge(Text.item(i.item), i.buy, Math::min);
+            for (Config.ShopItem i : c.items) if (i.item != null && i.buy > 0) cost.merge(Text.item(i.item), i.buy, Math::min);
         }
         boolean changed = true;
         for (int round = 0; changed && round < 50; round++) {

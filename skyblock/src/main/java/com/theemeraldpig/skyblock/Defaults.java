@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * What the config files contain when they are first written.
@@ -13,6 +14,21 @@ import java.util.Map;
  */
 final class Defaults {
     private Defaults() {}
+
+    private static final Set<String> NEW_CATEGORIES = Set.of("robots", "addons", "enchants");
+    private static final Set<String> NEW_IDS = Set.of("crate:gadget", "challenge:robot1", "challenge:robot2",
+        "challenge:addon1", "challenge:enchant1", "challenge:enchant2");
+
+    /**
+     * What was added after 1.0.0. Only for players coming from that version: later ones have known.json,
+     * so new defaults don't have to be listed here.
+     */
+    static boolean addedSinceFirstVersion(String key) {
+        if (!key.startsWith("shop:")) return NEW_IDS.contains(key);
+        String category = key.substring(5);
+        int slash = category.indexOf('/');
+        return NEW_CATEGORIES.contains(slash < 0 ? category : category.substring(0, slash));
+    }
 
     // "item buy sell", 0 for not sold / not bought
     static List<Config.Category> shop() {
@@ -303,7 +319,49 @@ final class Defaults {
             spawners.items.add(new Config.ShopItem(null, "minecraft:" + w[0], Double.parseDouble(w[1]), 0));
         }
         all.add(spawners);
+        all.add(specials("robots", "§b§lRobots", "dispenser", """
+            robot:farmer 8000
+            robot:miner 10000
+            robot:lumberjack 12000
+            robot:hunter 30000
+            """));
+        all.add(specials("addons", "§3§lSpawner Addons", "comparator", """
+            addon:range 5000
+            addon:still 7500
+            addon:xp 8000
+            addon:speed 20000
+            addon:unbound 25000
+            addon:amount 30000
+            addon:drops 30000
+            """));
+        all.add(specials("enchants", "§d§lEnchanting", "enchanted_book", """
+            mystery_book 6000
+            repair_kit 10000
+            scroll 75000
+            book:telekinesis:1 5000
+            book:harvester:1 4000
+            book:vein_miner:1 8000
+            book:timber:1 8000
+            book:auto_smelt:1 10000
+            book:key_finder:1 10000
+            book:greed:1 10000
+            book:stack_slayer:1 15000
+            book:beheading:1 15000
+            book:experience:1 6000
+            book:swift:1 12000
+            book:springs:1 8000
+            book:vitality:1 25000
+            """));
         return all;
+    }
+
+    private static Config.Category specials(String id, String name, String icon, String lines) {
+        Config.Category c = category(id, name, icon, "");
+        for (String line : lines.strip().split("\n")) {
+            String[] w = line.strip().split(" ");
+            c.items.add(Config.ShopItem.special(w[0], Double.parseDouble(w[1])));
+        }
+        return c;
     }
 
     private static Config.Category category(String id, String name, String icon, String lines) {
@@ -348,6 +406,11 @@ final class Defaults {
             spawner(22, "chicken", 2), spawner(20, "pig", 2), spawner(16, "cow", 1), spawner(14, "sheep", 1),
             spawner(10, "skeleton", 1), spawner(7, "creeper", 1), spawner(5, "slime", 1), spawner(3, "blaze", 1),
             spawner(2, "enderman", 1), spawner(1, "iron_golem", 1)));
+        all.add(crate("gadget", "Gadget", "§b", "light_blue_shulker_box", 15000,
+            special(20, "mystery_book", 2), special(14, "repair_kit", 1), special(12, "addon:range", 1), special(10, "addon:still", 1),
+            special(10, "addon:xp", 1), special(8, "robot:farmer", 1), special(7, "robot:miner", 1), special(5, "addon:speed", 1),
+            special(4, "robot:lumberjack", 1), special(3, "addon:amount", 1), special(3, "addon:drops", 1),
+            special(2, "robot:hunter", 1), special(2, "scroll", 1)));
         return all;
     }
 
@@ -374,6 +437,7 @@ final class Defaults {
     private static Config.Reward item(double w, String id, int n) { return reward(w, "item", "minecraft:" + id, n); }
     private static Config.Reward spawner(double w, String mob, int n) { return reward(w, "spawner", "minecraft:" + mob, n); }
     private static Config.Reward key(double w, String crate, int n) { return reward(w, "key", crate, n); }
+    private static Config.Reward special(double w, String id, int n) { return reward(w, "special", id, n); }
     private static Config.Reward wand(double w) { return reward(w, "wand", null, 1); }
 
     private static Config.Reward money(double w, double amount) {
@@ -435,6 +499,11 @@ final class Defaults {
             level3 | Sky City | beacon | level | 200 | 100000 | legendary
             daily1 | Regular | clock | dailies | 7 | 5000 | rare
             daily2 | Devoted | clock | dailies | 30 | 50000 | legendary
+            robot1 | Beep Boop | dispenser | robots | 1 | 1500 | gadget
+            robot2 | Robot Army | observer | robots | 10 | 50000 | epic
+            addon1 | Tinkerer | comparator | addons | 5 | 10000 | gadget
+            enchant1 | Bookworm | enchanted_book | enchants | 5 | 5000 | gadget
+            enchant2 | Overcharged | nether_star | scrolls | 5 | 60000 | legendary
             """.strip().split("\n")) {
             String[] f = line.strip().split("\\s*\\|\\s*");
             all.add(new Config.Challenge(f[0], f[1], "minecraft:" + f[2], f[3], Long.parseLong(f[4]),

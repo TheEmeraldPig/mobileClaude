@@ -1,0 +1,35 @@
+{
+  "description": {
+    "translate": "enchantment.soloskyblock.vitality",
+    "fallback": "Vitality"
+  },
+  "supported_items": "#minecraft:enchantable/chest_armor",
+  "weight": 2,
+  "max_level": 5,
+  "min_cost": {
+    "base": 12,
+    "per_level_above_first": 9
+  },
+  "max_cost": {
+    "base": 55,
+    "per_level_above_first": 9
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "chest"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "id": "soloskyblock:enchantment.vitality",
+        "attribute": "minecraft:generic.max_health",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 2,
+          "per_level_above_first": 2
+        },
+        "operation": "add_value"
+      }
+    ]
+  }
+}

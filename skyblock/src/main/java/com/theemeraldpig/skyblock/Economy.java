@@ -67,9 +67,14 @@ public final class Economy {
         return false;
     }
 
+    static ItemStack item(ServerPlayer p, Config.ShopItem entry) {
+        if (entry.special != null) return Special.byId(entry.special, p.registryAccess());
+        return entry.spawner != null ? Special.spawner(entry.spawner, 1) : new ItemStack(Text.item(entry.item));
+    }
+
     public static void buy(ServerPlayer p, Config.ShopItem entry, int count) {
         if (entry.buy <= 0 || !charge(p, entry.buy * count)) return;
-        ItemStack one = entry.spawner != null ? Special.spawner(entry.spawner, 1) : new ItemStack(Text.item(entry.item));
+        ItemStack one = item(p, entry);
         String name = one.getHoverName().getString();
         give(p, one, count);
         Text.send(p, "Bought §f" + count + "x " + name + "§7 for §c" + Text.money(entry.buy * count));

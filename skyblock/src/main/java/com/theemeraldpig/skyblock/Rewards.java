@@ -38,7 +38,7 @@ public final class Rewards {
         }
     }
 
-    private static boolean ripe(BlockState s) {
+    static boolean ripe(BlockState s) {
         Block b = s.getBlock();
         if (b instanceof CropBlock c) return c.isMaxAge(s);
         if (b instanceof NetherWartBlock) return s.getValue(NetherWartBlock.AGE) == 3;
@@ -55,7 +55,7 @@ public final class Rewards {
 
     private static void luckyKey(ServerPlayer p, double chance) {
         if (p.isCreative()) return;
-        chance *= 1 + 0.25 * SkyData.get(p.server).upgrade(Upgrade.KEY_LUCK);
+        chance *= 1 + 0.25 * (SkyData.get(p.server).upgrade(Upgrade.KEY_LUCK) + Enchants.level(p, "key_finder"));
         if (p.getRandom().nextDouble() >= chance) return;
         double r = p.getRandom().nextDouble();
         giveKey(p, r < 0.02 ? "epic" : r < 0.15 ? "rare" : "common", 1);

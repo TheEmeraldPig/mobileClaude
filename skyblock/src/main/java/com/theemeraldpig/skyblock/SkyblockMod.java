@@ -8,12 +8,15 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,6 +39,7 @@ import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.SugarCaneBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +48,10 @@ public class SkyblockMod implements ModInitializer {
     public static final String ID = "soloskyblock";
     public static final Logger LOG = LoggerFactory.getLogger(ID);
     private static final Queue<Runnable> LATER = new ArrayDeque<>();
+
+    public static String version() {
+        return FabricLoader.getInstance().getModContainer(ID).orElseThrow().getMetadata().getVersion().getFriendlyString();
+    }
 
     /** Runs something at the end of the current server tick. */
     public static void later(Runnable r) {
@@ -54,8 +62,11 @@ public class SkyblockMod implements ModInitializer {
     public void onInitialize() {
         Config.load();
         MobStacks.init();
+        Recharge.init();
 
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> Commands.register(dispatcher));
+        ServerLifecycleEvents.SERVER_STARTING.register(server ->
+            SkyData.backup(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("soloskyblock.dat")));
         ServerLifecycleEvents.SERVER_STARTED.register(Island::createIfNeeded);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             LATER.clear();
@@ -72,14 +83,22 @@ public class SkyblockMod implements ModInitializer {
         ServerLivingEntityEvents.MOB_CONVERSION.register((from, to, keepEquipment) -> MobStacks.onConversion(from, to));
 
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (player instanceof ServerPlayer p && !p.isSpectator() && PlacedBlocks.tracked(entity)) {
+                GlobalPos at = Robots.find(p.server, entity);
+                // Every click arrives twice; only one of them has the exact spot.
+                if (at != null && hit != null && hand == InteractionHand.MAIN_HAND) later(() -> Gui.open(p, new Menus.RobotPage(at)));
+                return InteractionResult.SUCCESS;
+            }
             if (player instanceof ServerPlayer p && !p.isSpectator() && entity instanceof Mob m) MobStacks.splitForUse(p, p.getItemInHand(hand), m);
             return InteractionResult.PASS;
         });
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+            !level.isClientSide && PlacedBlocks.tracked(entity) ? InteractionResult.SUCCESS : InteractionResult.PASS);
         UseBlockCallback.EVENT.register(SkyblockMod::useBlock);
         UseItemCallback.EVENT.register((player, level, hand) -> {
             ItemStack stack = player.getItemInHand(hand);
-            if (player.isSpectator() || Text.tag(stack, "key").isEmpty()) return InteractionResultHolder.pass(stack);
-            if (player instanceof ServerPlayer p) useKey(p, stack);
+            if (player.isSpectator() || !Text.special(stack)) return InteractionResultHolder.pass(stack);
+            if (player instanceof ServerPlayer p) useSpecial(p, stack, hand);
             return InteractionResultHolder.success(stack);
         });
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> {
@@ -90,7 +109,10 @@ public class SkyblockMod implements ModInitializer {
             return !PlacedBlocks.silkTouch(p, sl, pos, be);
         });
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> {
-            if (player instanceof ServerPlayer p) Rewards.onMined(p, state);
+            if (player instanceof ServerPlayer p) {
+                Rewards.onMined(p, state);
+                Enchants.onMined(p, p.serverLevel(), pos, state);
+            }
         });
     }
 
@@ -113,6 +135,14 @@ public class SkyblockMod implements ModInitializer {
     private static void useKey(ServerPlayer p, ItemStack stack) {
         Config.Crate c = Config.crate(Text.tag(stack, "key"));
         if (c != null) later(() -> Crates.open(p, c));
+    }
+
+    /** Right-clicking with one of the mod's items when the block doesn't matter. */
+    private static void useSpecial(ServerPlayer p, ItemStack stack, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) return;
+        if (!Text.tag(stack, "key").isEmpty()) useKey(p, stack);
+        else if (!Text.tag(stack, "use").isEmpty()) Enchants.useItem(p, stack);
+        else if (!Text.tag(stack, "addon").isEmpty()) Text.send(p, "Right-click a placed spawner to install this.");
     }
 
     private static InteractionResult useBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
@@ -140,14 +170,19 @@ public class SkyblockMod implements ModInitializer {
             return InteractionResult.SUCCESS;
         }
         if (!Text.tag(stack, "crate").isEmpty()) return PlacedBlocks.place(p, hand, hit);
-        if (!Text.tag(stack, "key").isEmpty()) {
-            useKey(p, stack);
+        if (!Text.tag(stack, "robot").isEmpty()) return Robots.place(p, hand, hit);
+        if (placed != null && !placed.crate && !Text.tag(stack, "addon").isEmpty()) {
+            PlacedBlocks.install(p, placed, stack);
             return InteractionResult.SUCCESS;
         }
         if (!Text.tag(stack, "wand").isEmpty()) {
             Container c = HopperBlockEntity.getContainerAt(level, pos);
             if (c != null) Economy.sellContainer(p, c);
             else Text.send(p, "Right-click a chest to sell what's inside.");
+            return InteractionResult.SUCCESS;
+        }
+        if (special) {
+            useSpecial(p, stack, hand);
             return InteractionResult.SUCCESS;
         }
         if (placed != null && !placed.crate && !sneaking) {
@@ -166,6 +201,7 @@ public class SkyblockMod implements ModInitializer {
             if (r != null) r.run();
         }
         PlacedBlocks.tick(server);
+        Robots.tick(server);
         if (now % Math.max(1, Config.general.mobMergeIntervalTicks) == 0) server.getAllLevels().forEach(MobStacks::mergeAll);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             Rewards.tick(p);

@@ -3,6 +3,7 @@ package com.theemeraldpig.skyblock;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -99,6 +100,8 @@ public final class Menus {
                     Island.goHome(p);
                 }
             });
+            g.set(40, Text.icon(Items.DISPENSER, "§b§lRobots", "§7Farm, mine, chop and hunt for you", "§7Placed: §f" + data.robots.size() + "/" + Config.general.maxRobots,
+                "§8Buy them in the shop"), c -> g.show(new RobotsPage()));
             g.set(49, Text.icon(Items.OAK_SIGN, "§7Sidebar: " + (d.sidebar ? "§aon" : "§coff"), "§7Click to change"), c -> {
                 d.sidebar = !d.sidebar;
                 g.redraw();
@@ -160,7 +163,7 @@ public final class Menus {
         @Override
         void drawEntry(Gui g, int slot, Config.ShopItem e) {
             boolean spawner = e.spawner != null;
-            ItemStack icon = spawner ? Text.icon(Items.SPAWNER, "§e" + Text.entityName(e.spawner) + " Spawner") : new ItemStack(Text.item(e.item));
+            ItemStack icon = spawner ? Text.icon(Items.SPAWNER, "§e" + Text.entityName(e.spawner) + " Spawner") : Economy.item(g.player, e);
             int stack = spawner ? 16 : icon.getMaxStackSize();
             double sell = e.sell * Economy.multiplier(g.player);
             List<String> lore = new ArrayList<>();
@@ -342,6 +345,10 @@ public final class Menus {
                 case "crates" -> "Open " + ch.target + " crates";
                 case "earned" -> "Earn " + Text.money(ch.target) + " by selling";
                 case "level" -> "Reach island level " + ch.target;
+                case "robots" -> "Have " + ch.target + (ch.target == 1 ? " robot" : " robots") + " placed at once";
+                case "addons" -> "Install " + ch.target + " spawner addons";
+                case "enchants" -> "Open " + ch.target + " mystery enchant books";
+                case "scrolls" -> "Use " + ch.target + " overcharge scrolls";
                 case "dailies" -> "Claim " + ch.target + " daily rewards";
                 default -> s + ": " + ch.target;
             };
@@ -367,17 +374,59 @@ public final class Menus {
         public void draw(Gui g) {
             Placed s = PlacedBlocks.at(level, pos);
             if (s != null) {
-                double seconds = Config.general.spawnerIntervalTicks * (1 - 0.06 * SkyData.get(g.player.server).upgrade(Upgrade.SPAWNER_SPEED)) / 20;
+                double seconds = s.interval(SkyData.get(g.player.server)) / 20.0;
                 g.set(13, Text.icon(Items.SPAWNER, "§e§l" + s.count + "x §f" + Text.entityName(s.type) + " Spawner",
-                    "§7Spawns §f" + s.count + " to " + 2 * s.count + "§7 mobs every §f" + String.format(java.util.Locale.ROOT, "%.1f", seconds) + "s",
-                    "§7while you are within " + Config.general.spawnerPlayerRange + " blocks", "",
+                    "§7Spawns §f" + s.amount() + " to " + 2 * s.amount() + "§7 mobs every §f" + String.format(java.util.Locale.ROOT, "%.1f", seconds) + "s",
+                    s.addon(Addon.UNBOUND) > 0 ? "§7wherever you are, while it is loaded" : "§7while you are within " + Config.general.spawnerPlayerRange + " blocks", "",
                     "§7Hold matching spawners and right-click", "§7this one to merge them. Sneak to add", "§7the whole hand."));
                 button(g, 29, 1);
                 button(g, 31, 64);
                 button(g, 33, s.count);
+                for (Addon a : Addon.values()) addon(g, 37 + a.ordinal(), s, a);
+                if (s.addon(Addon.RANGE) > 0) {
+                    g.set(21, Text.icon(Items.RED_CONCRETE, "§cCloser"), c -> radius(g, s, -1));
+                    g.set(22, Text.icon(Items.SPYGLASS, "§7Mobs spawn up to §f" + s.radius + "§7 blocks away"));
+                    g.set(23, Text.icon(Items.LIME_CONCRETE, "§aFarther"), c -> radius(g, s, 1));
+                }
             }
             g.set(49, Text.icon(Items.OAK_DOOR, "§cClose"), c -> g.player.closeContainer());
             g.fill(0, Gui.SIZE - 1);
+        }
+
+        private void radius(Gui g, Placed s, int by) {
+            s.radius = Math.clamp(s.radius + by, 1, 10);
+            g.redraw();
+        }
+
+        private void addon(Gui g, int slot, Placed s, Addon a) {
+            int n = s.addon(a);
+            List<String> lore = new ArrayList<>();
+            for (String l : a.about) lore.add("§7" + l);
+            lore.add("§7Installed: §f" + n + "/" + a.max);
+            lore.add("");
+            lore.add("§eLeft-click §7install one you carry");
+            if (n > 0) lore.add("§eRight-click §7take one out");
+            ItemStack icon = Text.icon(a.icon, (n > 0 ? "§a§l" : "§3§l") + a.title, lore.toArray(String[]::new));
+            g.set(slot, n > 0 ? Text.glint(icon) : icon, c -> {
+                ServerPlayer p = g.player;
+                // Another player may have taken the spawner while this was open.
+                if (PlacedBlocks.at(level, pos) != s) return;
+                if (c.right()) {
+                    int now = s.addon(a);
+                    if (now == 0) return;
+                    if (now == 1) s.addons.remove(a);
+                    else s.addons.put(a, now - 1);
+                    if (a == Addon.RANGE) s.radius = 4;
+                    Economy.give(p, Special.addon(a), 1);
+                } else {
+                    ItemStack found = p.getInventory().items.stream().filter(i -> Text.tag(i, "addon").equals(a.id())).findFirst().orElse(null);
+                    if (found == null) {
+                        Text.send(p, "§cYou don't have one. Buy it in the shop under Spawner Addons.");
+                        Sounds.no(p);
+                    } else PlacedBlocks.install(p, s, found);
+                }
+                g.redraw();
+            });
         }
 
         private void button(Gui g, int slot, int n) {
@@ -386,6 +435,102 @@ public final class Menus {
                 if (PlacedBlocks.at(level, pos) == null) g.player.closeContainer();
                 else g.redraw();
             });
+        }
+    }
+
+    public static class RobotsPage extends ListPage<GlobalPos> {
+        private List<GlobalPos> robots = List.of();
+
+        @Override
+        public String title() {
+            return "§8Robots";
+        }
+
+        @Override
+        public void draw(Gui g) {
+            robots = new ArrayList<>(SkyData.get(g.player.server).robots.keySet());
+            if (robots.isEmpty()) {
+                g.set(22, Text.icon(Items.DISPENSER, "§7You have no robots yet", "§eClick to see them in the shop"), c ->
+                    g.show(Config.shop.stream().filter(x -> x.id.equals("robots")).findFirst().<Gui.Page>map(CategoryPage::new).orElseGet(ShopPage::new)));
+            }
+            super.draw(g);
+        }
+
+        @Override
+        List<GlobalPos> entries() {
+            return robots;
+        }
+
+        @Override
+        Gui.Page parent() {
+            return new MainPage();
+        }
+
+        @Override
+        void drawEntry(Gui g, int slot, GlobalPos at) {
+            Robot r = SkyData.get(g.player.server).robots.get(at);
+            g.set(slot, Text.icon(r.kind.tool, r.label(), "§7At §f" + at.pos().toShortString(), "§7Carrying §f" + r.stored() + "§7 items", "§eClick to manage"),
+                c -> g.show(new RobotPage(at)));
+        }
+    }
+
+    public static class RobotPage extends Gui.Page {
+        private final GlobalPos at;
+
+        public RobotPage(GlobalPos at) {
+            this.at = at;
+        }
+
+        @Override
+        public String title() {
+            return "§8Robot";
+        }
+
+        @Override
+        public void draw(Gui g) {
+            ServerPlayer p = g.player;
+            Robot r = SkyData.get(p.server).robots.get(at);
+            if (r != null) {
+                for (int i = 0; i < r.storage.size(); i++) {
+                    if (i >= r.slots()) g.set(i, Text.icon(Items.RED_STAINED_GLASS_PANE, "§cUnlocks at a higher level"));
+                    else if (!r.storage.get(i).isEmpty()) g.set(i, r.storage.get(i).copy());
+                }
+                boolean max = r.level >= Robot.MAX_LEVEL;
+                g.set(28, Text.icon(Items.CHEST, "§a§lCollect", "§7Take all §f" + r.stored() + "§7 items", "§8Or put a chest right next to the robot"), c -> act(g, r, () -> Robots.collect(p, r)));
+                g.set(30, Text.icon(Items.ANVIL, "§6§lLevel " + r.level + "/" + Robot.MAX_LEVEL, "§7Works every §f" + String.format(java.util.Locale.ROOT, "%.1f", r.interval() / 20.0) + "s",
+                    r.kind == Robot.Kind.FARMER || r.kind == Robot.Kind.HUNTER ? "§7Takes §f" + r.batch() + "§7 at a time" : null,
+                    "§7Reach: §f" + r.range() + "§7 blocks", "§7Storage: §f" + r.slots() + "§7 slots", "",
+                    max ? "§aFully upgraded" : "§7Next level: §e" + Text.money(r.upgradeCost())), c -> act(g, r, () -> {
+                    if (r.level >= Robot.MAX_LEVEL || !Economy.charge(p, r.upgradeCost())) return;
+                    r.level++;
+                    r.problem = "?";
+                    Sounds.levelUp(p);
+                }));
+                boolean can = r.level >= Robot.AUTO_SELL_LEVEL;
+                g.set(32, Text.icon(Items.HOPPER, "§a§lAuto-sell: " + (r.autoSell && can ? "§aon" : "§coff"), "§7Sells what the shop takes",
+                    "§7and pays you right away", can ? "§eClick to change" : "§cNeeds level " + Robot.AUTO_SELL_LEVEL), c -> act(g, r, () -> {
+                    if (r.level >= Robot.AUTO_SELL_LEVEL) r.autoSell = !r.autoSell;
+                    else Sounds.no(p);
+                }));
+                g.set(34, Text.icon(Items.ARMOR_STAND, "§cPick up", "§7Keeps its level"), c -> act(g, r, () -> Robots.pickUp(p, at)));
+                g.set(40, Text.icon(r.kind.tool, r.label(), "§7" + r.kind.about, "§7" + r.kind.where, "§7Jobs done: §f" + r.done));
+            }
+            g.set(48, Text.icon(Items.OAK_DOOR, "§cAll robots"), c -> g.show(new RobotsPage()));
+            g.set(50, balance(p));
+            g.fill(27, Gui.SIZE - 1);
+        }
+
+        /** Does something unless the robot is gone, for example picked up by someone else. */
+        private void act(Gui g, Robot r, Runnable action) {
+            var robots = SkyData.get(g.player.server).robots;
+            if (robots.get(at) == r) action.run();
+            if (robots.containsKey(at)) g.redraw();
+            else g.player.closeContainer();
+        }
+
+        @Override
+        public void tick(Gui g) {
+            if (g.player.tickCount % 20 == 0) g.redraw();
         }
     }
 }

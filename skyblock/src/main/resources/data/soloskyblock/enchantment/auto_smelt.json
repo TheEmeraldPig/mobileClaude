@@ -1,0 +1,21 @@
+{
+  "description": {
+    "translate": "enchantment.soloskyblock.auto_smelt",
+    "fallback": "Auto Smelt"
+  },
+  "supported_items": "#minecraft:pickaxes",
+  "weight": 2,
+  "max_level": 1,
+  "min_cost": {
+    "base": 12,
+    "per_level_above_first": 9
+  },
+  "max_cost": {
+    "base": 55,
+    "per_level_above_first": 9
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ]
+}

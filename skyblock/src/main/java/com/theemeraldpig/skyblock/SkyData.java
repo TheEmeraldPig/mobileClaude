@@ -1,5 +1,9 @@
 package com.theemeraldpig.skyblock;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -10,6 +14,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -28,6 +34,10 @@ public class SkyData extends SavedData {
     public BlockPos home = new BlockPos(0, 65, 0);
     public int bestLevel;
     public int level;
+    public final Map<GlobalPos, Robot> robots = new LinkedHashMap<>();
+
+    /** Raise this when old saves need converting, and convert them in load. */
+    static final int VERSION = 2;
 
     public static SkyData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "soloskyblock");
@@ -58,6 +68,10 @@ public class SkyData extends SavedData {
             c.putBoolean("crate", p.crate);
             c.putString("type", p.type);
             c.putInt("count", p.count);
+            c.putInt("radius", p.radius);
+            CompoundTag addons = new CompoundTag();
+            p.addons.forEach((a, n) -> addons.putInt(a.id(), n));
+            c.put("addons", addons);
             list.add(c);
         });
         t.put("placed", list);
@@ -65,25 +79,82 @@ public class SkyData extends SavedData {
         t.putLong("home", home.asLong());
         t.putInt("bestLevel", bestLevel);
         t.putInt("level", level);
+        ListTag bots = new ListTag();
+        robots.forEach((pos, r) -> {
+            CompoundTag c = r.save(registries);
+            c.putString("dim", pos.dimension().location().toString());
+            c.putLong("pos", pos.pos().asLong());
+            bots.add(c);
+        });
+        t.put("robots", bots);
+        t.putInt("version", VERSION);
+        t.putString("modVersion", SkyblockMod.version());
         return t;
     }
 
+    /** Reads a save from this or any older version. Fields that are missing keep their normal starting value. */
     public static SkyData load(CompoundTag t, HolderLookup.Provider registries) {
         SkyData d = new SkyData();
         CompoundTag ps = t.getCompound("players");
-        for (String k : ps.getAllKeys()) d.players.put(UUID.fromString(k), PlayerData.load(ps.getCompound(k)));
+        for (String k : ps.getAllKeys()) entry("player " + k, () -> d.players.put(UUID.fromString(k), PlayerData.load(ps.getCompound(k))));
         CompoundTag us = t.getCompound("upgrades");
         for (String k : us.getAllKeys()) d.upgrades.put(k, us.getInt(k));
         for (Tag e : t.getList("placed", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) e;
-            ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(c.getString("dim")));
-            d.placed.put(GlobalPos.of(dim, BlockPos.of(c.getLong("pos"))),
-                new Placed(c.getBoolean("crate"), c.getString("type"), c.getInt("count")));
+            entry("placed block " + c, () -> {
+                Placed p = new Placed(c.getBoolean("crate"), c.getString("type"), Math.max(1, c.getInt("count")));
+                if (c.contains("radius")) p.radius = c.getInt("radius");
+                CompoundTag addons = c.getCompound("addons");
+                for (String k : addons.getAllKeys()) if (Addon.byId(k) != null) p.addons.put(Addon.byId(k), addons.getInt(k));
+                d.placed.put(position(c), p);
+            });
+        }
+        for (Tag e : t.getList("robots", Tag.TAG_COMPOUND)) {
+            CompoundTag c = (CompoundTag) e;
+            entry("robot " + c, () -> d.robots.put(position(c), Robot.load(c, registries)));
         }
         d.islandMade = t.getBoolean("islandMade");
-        d.home = BlockPos.of(t.getLong("home"));
+        if (t.contains("home")) d.home = BlockPos.of(t.getLong("home"));
         d.bestLevel = t.getInt("bestLevel");
         d.level = t.getInt("level");
         return d;
+    }
+
+    private static GlobalPos position(CompoundTag c) {
+        ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(c.getString("dim")));
+        return GlobalPos.of(dim, BlockPos.of(c.getLong("pos")));
+    }
+
+    /** One damaged entry must not lose the rest: Minecraft starts over with an empty file when loading fails. */
+    private static void entry(String what, Runnable load) {
+        try {
+            load.run();
+        } catch (RuntimeException e) {
+            SkyblockMod.LOG.error("Skipped {} in the save", what, e);
+        }
+    }
+
+    /** Copies the save before a different version of the mod touches it. Runs before the world loads. */
+    static void backup(Path file) {
+        if (!Files.exists(file)) return;
+        String from;
+        try {
+            CompoundTag data = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompound("data");
+            from = data.contains("modVersion") ? data.getString("modVersion") : "1.0.0";
+            if (from.equals(SkyblockMod.version())) return;
+            if (data.getInt("version") > VERSION) {
+                SkyblockMod.LOG.warn("This world was last played with a newer Solo Skyblock ({}); newer things may be lost", from);
+            }
+        } catch (Exception e) {
+            SkyblockMod.LOG.error("{} is damaged; keeping a copy", file, e);
+            from = "damaged-" + System.currentTimeMillis();
+        }
+        try {
+            Path copy = file.resolveSibling("soloskyblock-" + from.replaceAll("[^A-Za-z0-9._-]", "_") + ".bak");
+            Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
+            SkyblockMod.LOG.info("Updating the save from {}; the old one is {}", from, copy);
+        } catch (IOException e) {
+            SkyblockMod.LOG.error("Could not back up {}", file, e);
+        }
     }
 }

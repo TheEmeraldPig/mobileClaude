@@ -19,13 +19,31 @@ Press **M** or type `/menu` in the game.
 - **Merging mobs**: the same kinds nearby become one mob with a count. Each kill takes one off. Mobs that die without
   an attacker (fall grinders, drowning) drop loot for the whole stack. Feeding, shearing, naming or leashing takes one
   mob off the stack. Named and tamed mobs never merge.
-- **Crates**: Common, Rare, Epic, Legendary and Spawner, opened with keys. Keys come from mining, farming, kills, play
+- **Crates**: Common, Rare, Epic, Legendary, Spawner and Gadget, opened with keys. Keys come from mining, farming, kills, play
   time, `/daily`, challenges and the crate menu. Crates can also be placed as blocks.
+- Killing a mob from a stack recharges your attack at once (`noCooldownOnStackKill`).
+- **Robots** (`/robots`): Farmer, Miner (cobblestone generators), Lumberjack and Hunter. Place one, right-click it for
+  its menu, level it up to 10. A chest touching it is filled by itself; from level 3 it can sell instead.
+- **Spawner addons**: Overclock (faster), Multiplier (more mobs), Lucky Charm (more drops), Wisdom Core (more XP), Range
+  Tuner (spawn distance 1-10), Stasis Chip (no AI), Unbound Core (ignores spawning rules). Right-click a spawner with one.
+- **Enchanting**: 13 new enchantments (Telekinesis, Auto Smelt, Vein Miner, Timber, Harvester, Stack Slayer, Greed,
+  Beheading, Key Finder, Experience, Swift, Springs, Vitality) from the shop, enchanting tables and Mystery Books, plus
+  Overcharge Scrolls and Repair Kits.
 - **Upgrades**: ore generator, spawner speed, Reaper (more kills per blow), sell bonus, crop growth, key luck.
 - **Challenges**, daily rewards, island level (`/is level`), a sidebar, and rescue from the void.
 - `/is` goes home and `/is sethome` moves home.
 
-With cheats on: `/ssb reload`, `/ssb money`, `/ssb key`, `/ssb spawner`.
+With cheats on: `/ssb reload`, `/ssb money`, `/ssb key`, `/ssb spawner`, `/ssb item`.
+
+## Updating
+
+Replace the old `.jar` with the new one. Worlds and config files carry over:
+
+- The first time a world opens in a new version, its data is copied to `data/soloskyblock-<old version>.bak`.
+- New shop items, crates and challenges are added to your config files. Your prices stay, and things you deleted stay
+  deleted. The files from before are in `config/soloskyblock/backup/`.
+
+Going back to an older version is not supported: it doesn't know the newer things and drops them.
 
 ## Changing it
 
@@ -33,7 +51,8 @@ The first start writes `config/soloskyblock/`: `general.json`, `shop.json`, `cra
 and `challenges.json`. Edit them and run `/ssb reload`. Delete a file to get its defaults back.
 
 Crate reward types: `item` (`id`, `count`, optional `name` and `enchants`), `money` (`money`), `spawner` (`id`, `count`),
-`key` (`id` is the crate), `booster` (`boost`, `minutes`) and `wand`. A reward's chance is its `weight` out of the total.
+`key` (`id` is the crate), `booster` (`boost`, `minutes`), `wand` and
+`special` (`id` such as `addon:speed`, `robot:miner`, `book:timber:1`, `mystery_book`, `scroll`, `repair_kit`). A reward's chance is its `weight` out of the total.
 
 ## Working on it
 
@@ -44,3 +63,7 @@ Crate reward types: `item` (`id`, `count`, optional `name` and `enchants`), `mon
 - `Defaults.java` holds the default prices. With every bonus things sell for 3x, so keep sell prices under a third of
   the cheapest way to get the item. The `noInfiniteMoney` test checks this against every recipe.
 - World data (money, upgrades, spawner stacks) is in `SkyData`/`PlayerData`; add new fields to both save and load.
+- Old worlds and configs must keep working. `UpdateTests` loads files written by 1.0.0 (`src/gametest/resources/v1`).
+  Never rename or remove saved names: item tags (`ssb_...`), `Addon`, `Robot.Kind` and `Upgrade` names, the `stack`
+  attachment, and enchantment ids. New default shop entries, crates and challenges reach old configs through
+  `ConfigUpdater`; raise `mod_version` with every release so worlds are backed up.

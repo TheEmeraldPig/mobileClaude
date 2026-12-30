@@ -126,6 +126,7 @@ public final class Crates {
             case "spawner" -> Special.spawner(r.id, 1);
             case "key" -> Special.key(Config.crate(r.id), 1);
             case "wand" -> Special.wand();
+            case "special" -> Special.byId(r.id, p.registryAccess());
             default -> {
                 ItemStack s = new ItemStack(Text.item(r.id));
                 if (r.name != null) Text.dress(s, r.name);
@@ -146,9 +147,22 @@ public final class Crates {
             case "money" -> Text.money(r.money);
             case "booster" -> r.boost + "x Sell Booster (" + r.minutes + " min)";
             case "wand" -> "Sell Wand";
+            case "special" -> (r.count > 1 ? r.count + "x " : "") + specialName(r.id);
             case "spawner" -> r.count + "x " + Text.entityName(r.id) + " Spawner";
             case "key" -> r.count + "x " + Config.crate(r.id).name + " Key";
             default -> (r.count > 1 ? r.count + "x " : "") + (r.name != null ? r.name : Text.item(r.id).getDescription().getString());
+        };
+    }
+
+    private static String specialName(String id) {
+        String[] w = id.split(":");
+        return switch (w[0]) {
+            case "addon" -> Addon.byId(w[1]).title + " Addon";
+            case "robot" -> Robot.Kind.byId(w[1]).title + " Robot";
+            case "scroll" -> "Overcharge Scroll";
+            case "mystery_book" -> "Mystery Enchant Book";
+            case "repair_kit" -> "Repair Kit";
+            default -> "Enchanted Book";
         };
     }
 

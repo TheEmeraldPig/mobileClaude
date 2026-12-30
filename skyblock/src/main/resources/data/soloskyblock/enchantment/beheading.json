@@ -1,0 +1,21 @@
+{
+  "description": {
+    "translate": "enchantment.soloskyblock.beheading",
+    "fallback": "Beheading"
+  },
+  "supported_items": "#minecraft:enchantable/sharp_weapon",
+  "weight": 2,
+  "max_level": 3,
+  "min_cost": {
+    "base": 12,
+    "per_level_above_first": 9
+  },
+  "max_cost": {
+    "base": 55,
+    "per_level_above_first": 9
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ]
+}

@@ -1,5 +1,18 @@
 {
   "generator.soloskyblock.skyblock": "Skyblock Island",
   "key.soloskyblock.menu": "Open skyblock menu",
-  "key.categories.soloskyblock": "Solo Skyblock"
+  "key.categories.soloskyblock": "Solo Skyblock",
+  "enchantment.soloskyblock.telekinesis": "Telekinesis",
+  "enchantment.soloskyblock.auto_smelt": "Auto Smelt",
+  "enchantment.soloskyblock.vein_miner": "Vein Miner",
+  "enchantment.soloskyblock.timber": "Timber",
+  "enchantment.soloskyblock.harvester": "Harvester",
+  "enchantment.soloskyblock.stack_slayer": "Stack Slayer",
+  "enchantment.soloskyblock.greed": "Greed",
+  "enchantment.soloskyblock.beheading": "Beheading",
+  "enchantment.soloskyblock.key_finder": "Key Finder",
+  "enchantment.soloskyblock.experience": "Experience",
+  "enchantment.soloskyblock.swift": "Swift",
+  "enchantment.soloskyblock.springs": "Springs",
+  "enchantment.soloskyblock.vitality": "Vitality"
 }

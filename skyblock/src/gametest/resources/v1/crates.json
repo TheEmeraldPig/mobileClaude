@@ -1,0 +1,625 @@
+[
+  {
+    "id": "common",
+    "name": "Common",
+    "color": "§a",
+    "icon": "minecraft:lime_shulker_box",
+    "keyPrice": 2500.0,
+    "rewards": [
+      {
+        "weight": 20.0,
+        "type": "money",
+        "count": 1,
+        "money": 500.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 10.0,
+        "type": "money",
+        "count": 1,
+        "money": 1200.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 14.0,
+        "type": "item",
+        "id": "minecraft:iron_ingot",
+        "count": 16,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 12.0,
+        "type": "item",
+        "id": "minecraft:cooked_beef",
+        "count": 24,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 12.0,
+        "type": "item",
+        "id": "minecraft:bone_meal",
+        "count": 32,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 8.0,
+        "type": "item",
+        "id": "minecraft:oak_log",
+        "count": 48,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 8.0,
+        "type": "item",
+        "id": "minecraft:gold_ingot",
+        "count": 8,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 5.0,
+        "type": "item",
+        "id": "minecraft:diamond",
+        "count": 2,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 4.0,
+        "type": "item",
+        "id": "minecraft:iron_pickaxe",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0,
+        "name": "§aMiner's Friend",
+        "enchants": {
+          "minecraft:efficiency": 3,
+          "minecraft:unbreaking": 2
+        }
+      },
+      {
+        "weight": 4.0,
+        "type": "booster",
+        "count": 1,
+        "money": 0.0,
+        "boost": 1.5,
+        "minutes": 10
+      },
+      {
+        "weight": 2.0,
+        "type": "spawner",
+        "id": "minecraft:chicken",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 1.0,
+        "type": "key",
+        "id": "rare",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      }
+    ]
+  },
+  {
+    "id": "rare",
+    "name": "Rare",
+    "color": "§9",
+    "icon": "minecraft:blue_shulker_box",
+    "keyPrice": 12000.0,
+    "rewards": [
+      {
+        "weight": 20.0,
+        "type": "money",
+        "count": 1,
+        "money": 3000.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 10.0,
+        "type": "money",
+        "count": 1,
+        "money": 7000.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 14.0,
+        "type": "item",
+        "id": "minecraft:diamond",
+        "count": 6,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 12.0,
+        "type": "item",
+        "id": "minecraft:golden_apple",
+        "count": 4,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 12.0,
+        "type": "item",
+        "id": "minecraft:experience_bottle",
+        "count": 32,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 8.0,
+        "type": "item",
+        "id": "minecraft:emerald",
+        "count": 12,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 6.0,
+        "type": "item",
+        "id": "minecraft:diamond_pickaxe",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0,
+        "name": "§9Deepcutter",
+        "enchants": {
+          "minecraft:efficiency": 4,
+          "minecraft:unbreaking": 3,
+          "minecraft:fortune": 2
+        }
+      },
+      {
+        "weight": 6.0,
+        "type": "item",
+        "id": "minecraft:diamond_sword",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0,
+        "name": "§9Mob Slicer",
+        "enchants": {
+          "minecraft:sharpness": 4,
+          "minecraft:unbreaking": 3,
+          "minecraft:looting": 2
+        }
+      },
+      {
+        "weight": 5.0,
+        "type": "booster",
+        "count": 1,
+        "money": 0.0,
+        "boost": 1.5,
+        "minutes": 20
+      },
+      {
+        "weight": 3.0,
+        "type": "spawner",
+        "id": "minecraft:pig",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 2.0,
+        "type": "spawner",
+        "id": "minecraft:zombie",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 1.5,
+        "type": "key",
+        "id": "epic",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 0.5,
+        "type": "wand",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      }
+    ]
+  },
+  {
+    "id": "epic",
+    "name": "Epic",
+    "color": "§5",
+    "icon": "minecraft:purple_shulker_box",
+    "keyPrice": 50000.0,
+    "rewards": [
+      {
+        "weight": 20.0,
+        "type": "money",
+        "count": 1,
+        "money": 12000.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 10.0,
+        "type": "money",
+        "count": 1,
+        "money": 30000.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 14.0,
+        "type": "item",
+        "id": "minecraft:diamond",
+        "count": 24,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 10.0,
+        "type": "item",
+        "id": "minecraft:netherite_scrap",
+        "count": 2,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 10.0,
+        "type": "item",
+        "id": "minecraft:enchanted_golden_apple",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 8.0,
+        "type": "item",
+        "id": "minecraft:shulker_box",
+        "count": 2,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 7.0,
+        "type": "item",
+        "id": "minecraft:diamond_chestplate",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0,
+        "name": "§5Skyguard Plate",
+        "enchants": {
+          "minecraft:mending": 1,
+          "minecraft:unbreaking": 3,
+          "minecraft:protection": 4
+        }
+      },
+      {
+        "weight": 7.0,
+        "type": "item",
+        "id": "minecraft:diamond_pickaxe",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0,
+        "name": "§5Voidbreaker",
+        "enchants": {
+          "minecraft:efficiency": 5,
+          "minecraft:mending": 1,
+          "minecraft:unbreaking": 3,
+          "minecraft:fortune": 3
+        }
+      },
+      {
+        "weight": 5.0,
+        "type": "booster",
+        "count": 1,
+        "money": 0.0,
+        "boost": 2.0,
+        "minutes": 20
+      },
+      {
+        "weight": 4.0,
+        "type": "spawner",
+        "id": "minecraft:skeleton",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 3.0,
+        "type": "spawner",
+        "id": "minecraft:creeper",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 1.5,
+        "type": "key",
+        "id": "legendary",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 1.5,
+        "type": "wand",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      }
+    ]
+  },
+  {
+    "id": "legendary",
+    "name": "Legendary",
+    "color": "§6",
+    "icon": "minecraft:yellow_shulker_box",
+    "keyPrice": 200000.0,
+    "rewards": [
+      {
+        "weight": 20.0,
+        "type": "money",
+        "count": 1,
+        "money": 50000.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 8.0,
+        "type": "money",
+        "count": 1,
+        "money": 150000.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 12.0,
+        "type": "item",
+        "id": "minecraft:netherite_ingot",
+        "count": 2,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 8.0,
+        "type": "item",
+        "id": "minecraft:elytra",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 8.0,
+        "type": "item",
+        "id": "minecraft:totem_of_undying",
+        "count": 3,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 6.0,
+        "type": "item",
+        "id": "minecraft:beacon",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 8.0,
+        "type": "item",
+        "id": "minecraft:netherite_sword",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0,
+        "name": "§6§lReaper's Edge",
+        "enchants": {
+          "minecraft:sharpness": 6,
+          "minecraft:mending": 1,
+          "minecraft:unbreaking": 5,
+          "minecraft:looting": 5
+        }
+      },
+      {
+        "weight": 8.0,
+        "type": "item",
+        "id": "minecraft:netherite_pickaxe",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0,
+        "name": "§6§lWorldsplitter",
+        "enchants": {
+          "minecraft:efficiency": 7,
+          "minecraft:mending": 1,
+          "minecraft:unbreaking": 5,
+          "minecraft:fortune": 5
+        }
+      },
+      {
+        "weight": 6.0,
+        "type": "booster",
+        "count": 1,
+        "money": 0.0,
+        "boost": 2.0,
+        "minutes": 60
+      },
+      {
+        "weight": 5.0,
+        "type": "spawner",
+        "id": "minecraft:blaze",
+        "count": 2,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 4.0,
+        "type": "spawner",
+        "id": "minecraft:enderman",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 2.0,
+        "type": "spawner",
+        "id": "minecraft:iron_golem",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 5.0,
+        "type": "wand",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      }
+    ]
+  },
+  {
+    "id": "spawner",
+    "name": "Spawner",
+    "color": "§d",
+    "icon": "minecraft:magenta_shulker_box",
+    "keyPrice": 25000.0,
+    "rewards": [
+      {
+        "weight": 22.0,
+        "type": "spawner",
+        "id": "minecraft:chicken",
+        "count": 2,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 20.0,
+        "type": "spawner",
+        "id": "minecraft:pig",
+        "count": 2,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 16.0,
+        "type": "spawner",
+        "id": "minecraft:cow",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 14.0,
+        "type": "spawner",
+        "id": "minecraft:sheep",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 10.0,
+        "type": "spawner",
+        "id": "minecraft:skeleton",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 7.0,
+        "type": "spawner",
+        "id": "minecraft:creeper",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 5.0,
+        "type": "spawner",
+        "id": "minecraft:slime",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 3.0,
+        "type": "spawner",
+        "id": "minecraft:blaze",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 2.0,
+        "type": "spawner",
+        "id": "minecraft:enderman",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      },
+      {
+        "weight": 1.0,
+        "type": "spawner",
+        "id": "minecraft:iron_golem",
+        "count": 1,
+        "money": 0.0,
+        "boost": 0.0,
+        "minutes": 0
+      }
+    ]
+  }
+]

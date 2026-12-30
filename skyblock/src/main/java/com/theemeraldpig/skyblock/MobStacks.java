@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
@@ -27,6 +29,7 @@ import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.MagmaCube;
 import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.item.ItemStack;
@@ -41,6 +44,9 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 public final class MobStacks {
     /** Marks mobs that came from a merged spawner. */
     public static final String SPAWNER_TAG = "ssb_spawned";
+    /** Traits come from spawner addons: a tag with this start, saved with the mob. */
+    private static final String TRAIT = "ssb_t_";
+    public static final String STILL_TAG = TRAIT + "still";
     private static final int MAX_LOOT_ROLLS = 1000;
     private static AttachmentType<Integer> count;
 
@@ -80,7 +86,27 @@ public final class MobStacks {
         if (m instanceof Slime s) key += "|" + s.getSize();
         if (m instanceof Creeper c) key += "|" + c.isPowered();
         // Spawner mobs don't burn, so they stay apart from natural ones.
-        return m.getTags().contains(SPAWNER_TAG) ? key + "|spawner" : key;
+        return m.getTags().contains(SPAWNER_TAG) ? key + "|spawner" + traits(m) : key;
+    }
+
+    private static Set<String> traits(Entity m) {
+        Set<String> t = new TreeSet<>();
+        for (String tag : m.getTags()) if (tag.startsWith(TRAIT)) t.add(tag);
+        return t;
+    }
+
+    private static Set<String> traits(Placed s) {
+        Set<String> t = new TreeSet<>();
+        if (s.addon(Addon.STILL) > 0) t.add(STILL_TAG);
+        if (s.addon(Addon.DROPS) > 0) t.add(TRAIT + "drops" + s.addon(Addon.DROPS));
+        if (s.addon(Addon.XP) > 0) t.add(TRAIT + "xp" + s.addon(Addon.XP));
+        return t;
+    }
+
+    /** Level of a numbered trait, 0 when the mob doesn't have it. */
+    private static int trait(Mob m, String name) {
+        for (int i = 1; i <= 9; i++) if (m.getTags().contains(TRAIT + name + i)) return i;
+        return 0;
     }
 
     public static void mergeAll(ServerLevel level) {
@@ -113,28 +139,35 @@ public final class MobStacks {
     }
 
     /** Adds mobs from a spawner: onto a stack close by when there is one, otherwise as a new stack. */
-    public static void spawn(ServerLevel level, BlockPos pos, String mob, int amount) {
-        EntityType<?> type = Text.entity(mob);
+    public static void spawn(ServerLevel level, BlockPos pos, Placed from, int amount) {
+        EntityType<?> type = Text.entity(from.type);
+        Set<String> traits = traits(from);
+        boolean unbound = from.addon(Addon.UNBOUND) > 0;
         if (type == null || level.getDifficulty() == Difficulty.PEACEFUL && type.getCategory() == MobCategory.MONSTER) return;
         amount = Math.min(amount, Config.general.mobMaxStack);
-        for (Entity e : level.getEntities((Entity) null, new net.minecraft.world.phys.AABB(pos).inflate(8),
+        for (Entity e : level.getEntities((Entity) null, new net.minecraft.world.phys.AABB(pos).inflate(Math.max(8, from.radius + 4)),
             e -> e.getType() == type && e.getTags().contains(SPAWNER_TAG))) {
-            // Babies, sheared sheep and small slimes don't take new mobs.
-            if (!(e instanceof Mob m) || key(m) == null || m.isBaby() || m instanceof Sheep s && s.isSheared()) continue;
+            // Babies, sheared sheep, small slimes and mobs from before an addon don't take new mobs.
+            if (!(e instanceof Mob m) || key(m) == null || !traits(m).equals(traits) || m.isBaby() || m instanceof Sheep s && s.isSheared()) continue;
             if (m instanceof Slime s && s.getSize() != spawnSize(s)) continue;
             setCount(m, Math.min(Config.general.mobMaxStack, count(m) + amount));
             level.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 10, 0.4, 0.4, 0.4, 0.01);
             return;
         }
         for (int i = 0; i < 40; i++) {
-            double x = pos.getX() + 0.5 + (level.random.nextDouble() - level.random.nextDouble()) * 4;
+            double x = pos.getX() + 0.5 + (level.random.nextDouble() - level.random.nextDouble()) * from.radius;
             double y = pos.getY() + level.random.nextInt(3) - 1;
-            double z = pos.getZ() + 0.5 + (level.random.nextDouble() - level.random.nextDouble()) * 4;
-            if (!level.noCollision(type.getSpawnAABB(x, y, z)) || !groundBelow(level, BlockPos.containing(x, y, z))) continue;
+            double z = pos.getZ() + 0.5 + (level.random.nextDouble() - level.random.nextDouble()) * from.radius;
+            if (unbound && i == 39) {
+                x = pos.getX() + 0.5;
+                y = pos.getY() + 1;
+                z = pos.getZ() + 0.5;
+            } else if (!level.noCollision(type.getSpawnAABB(x, y, z)) || !unbound && !groundBelow(level, BlockPos.containing(x, y, z))) continue;
             if (!(type.create(level) instanceof Mob m)) return;
             m.moveTo(x, y, z, level.random.nextFloat() * 360, 0);
             if (m instanceof Slime s) s.setSize(spawnSize(s), true);
             m.addTag(SPAWNER_TAG);
+            traits.forEach(m::addTag);
             setCount(m, amount);
             level.addFreshEntity(m);
             level.sendParticles(ParticleTypes.FLAME, x, y + 0.5, z, 10, 0.3, 0.3, 0.3, 0.01);
@@ -188,26 +221,46 @@ public final class MobStacks {
         int n = count(m);
         ServerPlayer killer = source.getEntity() instanceof ServerPlayer p ? p : null;
         int extra = 0;
+        // /kill and the void take the whole stack without loot.
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            setCount(m, 1);
+            return;
+        }
         if (n > 1) {
-            // /kill and the void take the whole stack without loot.
-            if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-                setCount(m, 1);
-                return;
-            }
-            if (killer != null) extra = 2 * SkyData.get(level.getServer()).upgrade(Upgrade.REAPER);
+            if (killer != null) extra = 2 * (SkyData.get(level.getServer()).upgrade(Upgrade.REAPER) + Enchants.level(killer, "stack_slayer"));
             else if (source.getEntity() == null && Config.general.grinderKillsWholeStack) extra = n - 1;
             extra = Math.min(extra, n - 1);
             int left = n - 1 - extra;
             if (left > 0) copy(level, m, left);
             // A dying slime passes its name on to the small ones, so this has to go.
             setCount(m, 1);
-            if (extra > 0) dropExtraLoot(level, m, source, killer, extra);
+            if (killer != null) {
+                if (Config.general.noCooldownOnStackKill) Recharge.give(killer);
+                // The body would block hits on the next one. Bigger slimes stay, or they wouldn't split.
+                if (!(m instanceof Slime s && s.getSize() > 1)) {
+                    level.sendParticles(ParticleTypes.POOF, m.getX(), m.getY(0.5), m.getZ(), 8, 0.3, 0.3, 0.3, 0.02);
+                    SkyblockMod.later(m::discard);
+                }
+            }
         }
-        if (killer != null) Rewards.onKills(killer, EntityType.getKey(m.getType()).toString(), 1 + extra);
+        int kills = 1 + extra;
+        for (ItemStack s : loot(level, m, source, killer, extra + bonusRolls(level, m, kills))) m.spawnAtLocation(s);
+        double xp = extra + 0.5 * trait(m, "xp") * kills;
+        if (killer != null) {
+            if (xp > 0) ExperienceOrb.award(level, m.position(), (int) Math.round(xp * m.getExperienceReward(level, killer)));
+            Enchants.onKill(killer, level, m, kills);
+            Rewards.onKills(killer, EntityType.getKey(m.getType()).toString(), kills);
+        }
     }
 
-    private static void dropExtraLoot(ServerLevel level, Mob m, DamageSource source, ServerPlayer killer, int kills) {
-        if (!level.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT) || m.isBaby()) return;
+    private static int bonusRolls(ServerLevel level, Mob m, int kills) {
+        return (int) (0.25 * trait(m, "drops") * kills + level.random.nextDouble());
+    }
+
+    /** What this many mobs like this one drop. */
+    private static List<ItemStack> loot(ServerLevel level, Mob m, DamageSource source, ServerPlayer killer, int kills) {
+        List<ItemStack> drops = new ArrayList<>();
+        if (kills <= 0 || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT) || m.isBaby()) return drops;
         LootParams.Builder b = new LootParams.Builder(level)
             .withParameter(LootContextParams.THIS_ENTITY, m)
             .withParameter(LootContextParams.ORIGIN, m.position())
@@ -217,10 +270,25 @@ public final class MobStacks {
         if (killer != null) b.withParameter(LootContextParams.LAST_DAMAGE_PLAYER, killer).withLuck(killer.getLuck());
         LootParams params = b.create(LootContextParamSets.ENTITY);
         LootTable table = level.getServer().reloadableRegistries().getLootTable(m.getLootTable());
-        List<ItemStack> drops = new ArrayList<>();
         for (int i = 0; i < Math.min(kills, MAX_LOOT_ROLLS); i++) table.getRandomItems(params, s -> addDrop(drops, s));
-        for (ItemStack s : drops) m.spawnAtLocation(s);
-        if (killer != null) ExperienceOrb.award(level, m.position(), kills * m.getExperienceReward(level, killer));
+        return drops;
+    }
+
+    /** True for mobs a Hunter Robot goes after: anything from a spawner, and wild monsters. */
+    static boolean prey(Mob m) {
+        return key(m) != null && !m.isBaby() && (m.getTags().contains(SPAWNER_TAG) || m instanceof Enemy);
+    }
+
+    /** Takes mobs off a stack without a fight and returns what they drop. */
+    static List<ItemStack> harvest(ServerLevel level, Mob m, int kills, ServerPlayer owner) {
+        int n = count(m);
+        kills = Math.min(kills, n);
+        DamageSource source = owner != null ? level.damageSources().playerAttack(owner) : level.damageSources().generic();
+        List<ItemStack> drops = loot(level, m, source, owner, kills + bonusRolls(level, m, kills));
+        level.sendParticles(ParticleTypes.POOF, m.getX(), m.getY(0.5), m.getZ(), 6, 0.3, 0.3, 0.3, 0.02);
+        if (n > kills) setCount(m, n - kills);
+        else m.discard();
+        return drops;
     }
 
     private static void addDrop(List<ItemStack> drops, ItemStack s) {

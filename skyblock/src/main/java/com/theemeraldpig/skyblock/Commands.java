@@ -39,6 +39,7 @@ public final class Commands {
         d.register(page("crates", Menus.CratesPage::new));
         d.register(page("upgrades", Menus.UpgradesPage::new));
         d.register(page("challenges", Menus.ChallengesPage::new));
+        d.register(page("robots", Menus.RobotsPage::new));
         d.register(page("shop", Menus.ShopPage::new)
             .then(argument("category", StringArgumentType.word())
                 .suggests((c, b) -> SharedSuggestionProvider.suggest(Config.shop.stream().map(x -> x.id), b))
@@ -101,6 +102,17 @@ public final class Commands {
                     .suggests((c, b) -> SharedSuggestionProvider.suggest(Config.crates.stream().map(x -> x.id), b))
                     .then(argument("count", IntegerArgumentType.integer(1, 1000)).executes(c -> {
                         Rewards.giveKey(EntityArgument.getPlayer(c, "player"), StringArgumentType.getString(c, "crate"), IntegerArgumentType.getInteger(c, "count"));
+                        return done(c, "Done.");
+                    })))))
+            .then(literal("item").then(argument("player", EntityArgument.player())
+                .then(argument("id", StringArgumentType.string())
+                    .suggests((c, b) -> SharedSuggestionProvider.suggest(Config.shop.stream().flatMap(x -> x.items.stream())
+                        .filter(i -> i.special != null).map(i -> '"' + i.special + '"'), b))
+                    .then(argument("count", IntegerArgumentType.integer(1, 64)).executes(c -> {
+                        String id = StringArgumentType.getString(c, "id");
+                        if (!Special.exists(id)) return done(c, "§cNo such item.");
+                        ServerPlayer p = EntityArgument.getPlayer(c, "player");
+                        Economy.give(p, Special.byId(id, p.registryAccess()), IntegerArgumentType.getInteger(c, "count"));
                         return done(c, "Done.");
                     })))))
             .then(literal("spawner").then(argument("player", EntityArgument.player())

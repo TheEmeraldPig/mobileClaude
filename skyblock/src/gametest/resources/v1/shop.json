@@ -1,0 +1,1380 @@
+[
+  {
+    "id": "blocks",
+    "name": "§aBlocks",
+    "icon": "minecraft:grass_block",
+    "items": [
+      {
+        "item": "minecraft:dirt",
+        "buy": 4.0,
+        "sell": 0.1
+      },
+      {
+        "item": "minecraft:grass_block",
+        "buy": 12.0,
+        "sell": 0.2
+      },
+      {
+        "item": "minecraft:cobblestone",
+        "buy": 3.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:stone",
+        "buy": 5.0,
+        "sell": 0.6
+      },
+      {
+        "item": "minecraft:sand",
+        "buy": 6.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:red_sand",
+        "buy": 8.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:gravel",
+        "buy": 6.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:clay_ball",
+        "buy": 5.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:andesite",
+        "buy": 5.0,
+        "sell": 0.4
+      },
+      {
+        "item": "minecraft:diorite",
+        "buy": 5.0,
+        "sell": 0.4
+      },
+      {
+        "item": "minecraft:granite",
+        "buy": 5.0,
+        "sell": 0.4
+      },
+      {
+        "item": "minecraft:deepslate",
+        "buy": 8.0,
+        "sell": 0.6
+      },
+      {
+        "item": "minecraft:cobbled_deepslate",
+        "buy": 6.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:tuff",
+        "buy": 8.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:calcite",
+        "buy": 12.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:dripstone_block",
+        "buy": 12.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:obsidian",
+        "buy": 60.0,
+        "sell": 6.0
+      },
+      {
+        "item": "minecraft:glass",
+        "buy": 9.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:oak_log",
+        "buy": 12.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:spruce_log",
+        "buy": 12.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:birch_log",
+        "buy": 12.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:jungle_log",
+        "buy": 12.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:acacia_log",
+        "buy": 12.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:dark_oak_log",
+        "buy": 12.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:mangrove_log",
+        "buy": 12.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:cherry_log",
+        "buy": 14.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:crimson_stem",
+        "buy": 16.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:warped_stem",
+        "buy": 16.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:ice",
+        "buy": 40.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:snow_block",
+        "buy": 12.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:mycelium",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:podzol",
+        "buy": 25.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:moss_block",
+        "buy": 20.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:netherrack",
+        "buy": 4.0,
+        "sell": 0.1
+      },
+      {
+        "item": "minecraft:soul_sand",
+        "buy": 20.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:soul_soil",
+        "buy": 20.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:basalt",
+        "buy": 8.0,
+        "sell": 0.4
+      },
+      {
+        "item": "minecraft:blackstone",
+        "buy": 8.0,
+        "sell": 0.4
+      },
+      {
+        "item": "minecraft:magma_block",
+        "buy": 40.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:glowstone",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:end_stone",
+        "buy": 20.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:prismarine",
+        "buy": 45.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:sea_lantern",
+        "buy": 90.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:terracotta",
+        "buy": 12.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:white_concrete",
+        "buy": 14.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:white_wool",
+        "buy": 24.0,
+        "sell": 4.0
+      },
+      {
+        "item": "minecraft:bookshelf",
+        "buy": 160.0,
+        "sell": 0.0
+      }
+    ]
+  },
+  {
+    "id": "farming",
+    "name": "§eFarming",
+    "icon": "minecraft:wheat",
+    "items": [
+      {
+        "item": "minecraft:wheat_seeds",
+        "buy": 5.0,
+        "sell": 0.2
+      },
+      {
+        "item": "minecraft:wheat",
+        "buy": 20.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:beetroot_seeds",
+        "buy": 6.0,
+        "sell": 0.2
+      },
+      {
+        "item": "minecraft:beetroot",
+        "buy": 18.0,
+        "sell": 2.5
+      },
+      {
+        "item": "minecraft:carrot",
+        "buy": 16.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:potato",
+        "buy": 16.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:baked_potato",
+        "buy": 20.0,
+        "sell": 2.2
+      },
+      {
+        "item": "minecraft:poisonous_potato",
+        "buy": 0.0,
+        "sell": 1.0
+      },
+      {
+        "item": "minecraft:melon_slice",
+        "buy": 8.0,
+        "sell": 0.8
+      },
+      {
+        "item": "minecraft:melon_seeds",
+        "buy": 15.0,
+        "sell": 0.2
+      },
+      {
+        "item": "minecraft:pumpkin",
+        "buy": 24.0,
+        "sell": 4.0
+      },
+      {
+        "item": "minecraft:pumpkin_seeds",
+        "buy": 15.0,
+        "sell": 0.2
+      },
+      {
+        "item": "minecraft:sugar_cane",
+        "buy": 20.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:cactus",
+        "buy": 20.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:bamboo",
+        "buy": 6.0,
+        "sell": 0.4
+      },
+      {
+        "item": "minecraft:kelp",
+        "buy": 8.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:sweet_berries",
+        "buy": 14.0,
+        "sell": 1.5
+      },
+      {
+        "item": "minecraft:glow_berries",
+        "buy": 20.0,
+        "sell": 1.5
+      },
+      {
+        "item": "minecraft:cocoa_beans",
+        "buy": 20.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:nether_wart",
+        "buy": 25.0,
+        "sell": 3.5
+      },
+      {
+        "item": "minecraft:chorus_fruit",
+        "buy": 30.0,
+        "sell": 4.0
+      },
+      {
+        "item": "minecraft:brown_mushroom",
+        "buy": 18.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:red_mushroom",
+        "buy": 18.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:honeycomb",
+        "buy": 60.0,
+        "sell": 8.0
+      },
+      {
+        "item": "minecraft:honey_bottle",
+        "buy": 60.0,
+        "sell": 6.0
+      },
+      {
+        "item": "minecraft:egg",
+        "buy": 10.0,
+        "sell": 1.0
+      },
+      {
+        "item": "minecraft:bone_meal",
+        "buy": 8.0,
+        "sell": 0.4
+      },
+      {
+        "item": "minecraft:oak_sapling",
+        "buy": 20.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:spruce_sapling",
+        "buy": 20.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:birch_sapling",
+        "buy": 20.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:jungle_sapling",
+        "buy": 30.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:acacia_sapling",
+        "buy": 20.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:dark_oak_sapling",
+        "buy": 25.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:cherry_sapling",
+        "buy": 40.0,
+        "sell": 0.5
+      },
+      {
+        "item": "minecraft:mangrove_propagule",
+        "buy": 30.0,
+        "sell": 0.5
+      }
+    ]
+  },
+  {
+    "id": "mobs",
+    "name": "§cMob Drops",
+    "icon": "minecraft:bone",
+    "items": [
+      {
+        "item": "minecraft:rotten_flesh",
+        "buy": 12.0,
+        "sell": 2.5
+      },
+      {
+        "item": "minecraft:bone",
+        "buy": 25.0,
+        "sell": 4.0
+      },
+      {
+        "item": "minecraft:arrow",
+        "buy": 12.0,
+        "sell": 1.5
+      },
+      {
+        "item": "minecraft:string",
+        "buy": 24.0,
+        "sell": 4.0
+      },
+      {
+        "item": "minecraft:spider_eye",
+        "buy": 30.0,
+        "sell": 6.0
+      },
+      {
+        "item": "minecraft:gunpowder",
+        "buy": 45.0,
+        "sell": 8.0
+      },
+      {
+        "item": "minecraft:slime_ball",
+        "buy": 55.0,
+        "sell": 10.0
+      },
+      {
+        "item": "minecraft:ender_pearl",
+        "buy": 120.0,
+        "sell": 20.0
+      },
+      {
+        "item": "minecraft:blaze_rod",
+        "buy": 130.0,
+        "sell": 20.0
+      },
+      {
+        "item": "minecraft:magma_cream",
+        "buy": 110.0,
+        "sell": 15.0
+      },
+      {
+        "item": "minecraft:ghast_tear",
+        "buy": 250.0,
+        "sell": 40.0
+      },
+      {
+        "item": "minecraft:feather",
+        "buy": 12.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:leather",
+        "buy": 25.0,
+        "sell": 4.0
+      },
+      {
+        "item": "minecraft:rabbit_hide",
+        "buy": 8.0,
+        "sell": 1.0
+      },
+      {
+        "item": "minecraft:rabbit_foot",
+        "buy": 90.0,
+        "sell": 15.0
+      },
+      {
+        "item": "minecraft:ink_sac",
+        "buy": 20.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:glow_ink_sac",
+        "buy": 40.0,
+        "sell": 6.0
+      },
+      {
+        "item": "minecraft:phantom_membrane",
+        "buy": 120.0,
+        "sell": 20.0
+      },
+      {
+        "item": "minecraft:shulker_shell",
+        "buy": 1500.0,
+        "sell": 200.0
+      },
+      {
+        "item": "minecraft:prismarine_shard",
+        "buy": 14.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:prismarine_crystals",
+        "buy": 24.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:turtle_scute",
+        "buy": 200.0,
+        "sell": 30.0
+      },
+      {
+        "item": "minecraft:wither_skeleton_skull",
+        "buy": 12000.0,
+        "sell": 2000.0
+      },
+      {
+        "item": "minecraft:nether_star",
+        "buy": 90000.0,
+        "sell": 15000.0
+      },
+      {
+        "item": "minecraft:totem_of_undying",
+        "buy": 6000.0,
+        "sell": 800.0
+      }
+    ]
+  },
+  {
+    "id": "ores",
+    "name": "§bOres & Minerals",
+    "icon": "minecraft:diamond",
+    "items": [
+      {
+        "item": "minecraft:coal",
+        "buy": 20.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:charcoal",
+        "buy": 16.0,
+        "sell": 0.6
+      },
+      {
+        "item": "minecraft:raw_copper",
+        "buy": 14.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:copper_ingot",
+        "buy": 16.0,
+        "sell": 2.2
+      },
+      {
+        "item": "minecraft:raw_iron",
+        "buy": 36.0,
+        "sell": 6.0
+      },
+      {
+        "item": "minecraft:iron_ingot",
+        "buy": 40.0,
+        "sell": 7.0
+      },
+      {
+        "item": "minecraft:iron_nugget",
+        "buy": 5.0,
+        "sell": 0.7
+      },
+      {
+        "item": "minecraft:raw_gold",
+        "buy": 55.0,
+        "sell": 10.0
+      },
+      {
+        "item": "minecraft:gold_ingot",
+        "buy": 60.0,
+        "sell": 11.0
+      },
+      {
+        "item": "minecraft:gold_nugget",
+        "buy": 8.0,
+        "sell": 1.2
+      },
+      {
+        "item": "minecraft:redstone",
+        "buy": 14.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:lapis_lazuli",
+        "buy": 14.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:quartz",
+        "buy": 24.0,
+        "sell": 4.0
+      },
+      {
+        "item": "minecraft:amethyst_shard",
+        "buy": 24.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:diamond",
+        "buy": 400.0,
+        "sell": 70.0
+      },
+      {
+        "item": "minecraft:emerald",
+        "buy": 300.0,
+        "sell": 50.0
+      },
+      {
+        "item": "minecraft:netherite_scrap",
+        "buy": 4500.0,
+        "sell": 700.0
+      },
+      {
+        "item": "minecraft:ancient_debris",
+        "buy": 4500.0,
+        "sell": 700.0
+      },
+      {
+        "item": "minecraft:flint",
+        "buy": 9.0,
+        "sell": 1.0
+      },
+      {
+        "item": "minecraft:echo_shard",
+        "buy": 1500.0,
+        "sell": 0.0
+      }
+    ]
+  },
+  {
+    "id": "food",
+    "name": "§6Food",
+    "icon": "minecraft:cooked_beef",
+    "items": [
+      {
+        "item": "minecraft:bread",
+        "buy": 66.0,
+        "sell": 10.0
+      },
+      {
+        "item": "minecraft:apple",
+        "buy": 25.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:golden_apple",
+        "buy": 600.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:enchanted_golden_apple",
+        "buy": 25000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:golden_carrot",
+        "buy": 90.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:beef",
+        "buy": 18.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:cooked_beef",
+        "buy": 24.0,
+        "sell": 3.5
+      },
+      {
+        "item": "minecraft:porkchop",
+        "buy": 18.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:cooked_porkchop",
+        "buy": 24.0,
+        "sell": 3.5
+      },
+      {
+        "item": "minecraft:chicken",
+        "buy": 13.0,
+        "sell": 2.0
+      },
+      {
+        "item": "minecraft:cooked_chicken",
+        "buy": 17.0,
+        "sell": 2.5
+      },
+      {
+        "item": "minecraft:mutton",
+        "buy": 16.0,
+        "sell": 2.5
+      },
+      {
+        "item": "minecraft:cooked_mutton",
+        "buy": 21.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:rabbit",
+        "buy": 16.0,
+        "sell": 2.5
+      },
+      {
+        "item": "minecraft:cooked_rabbit",
+        "buy": 21.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:cod",
+        "buy": 18.0,
+        "sell": 3.0
+      },
+      {
+        "item": "minecraft:cooked_cod",
+        "buy": 23.0,
+        "sell": 3.5
+      },
+      {
+        "item": "minecraft:salmon",
+        "buy": 20.0,
+        "sell": 3.5
+      },
+      {
+        "item": "minecraft:cooked_salmon",
+        "buy": 25.0,
+        "sell": 4.0
+      },
+      {
+        "item": "minecraft:tropical_fish",
+        "buy": 40.0,
+        "sell": 6.0
+      },
+      {
+        "item": "minecraft:pufferfish",
+        "buy": 40.0,
+        "sell": 6.0
+      },
+      {
+        "item": "minecraft:cake",
+        "buy": 250.0,
+        "sell": 0.0
+      }
+    ]
+  },
+  {
+    "id": "redstone",
+    "name": "§4Redstone",
+    "icon": "minecraft:redstone",
+    "items": [
+      {
+        "item": "minecraft:repeater",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:comparator",
+        "buy": 90.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:piston",
+        "buy": 90.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:sticky_piston",
+        "buy": 150.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:observer",
+        "buy": 100.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:dispenser",
+        "buy": 140.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:dropper",
+        "buy": 50.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:hopper",
+        "buy": 320.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:lever",
+        "buy": 10.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:stone_button",
+        "buy": 6.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:redstone_torch",
+        "buy": 18.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:redstone_lamp",
+        "buy": 130.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:tripwire_hook",
+        "buy": 40.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:daylight_detector",
+        "buy": 110.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:target",
+        "buy": 110.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:note_block",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:tnt",
+        "buy": 300.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:rail",
+        "buy": 20.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:powered_rail",
+        "buy": 80.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:detector_rail",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:minecart",
+        "buy": 220.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:slime_block",
+        "buy": 520.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:honey_block",
+        "buy": 260.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:crafter",
+        "buy": 420.0,
+        "sell": 0.0
+      }
+    ]
+  },
+  {
+    "id": "useful",
+    "name": "§dUseful",
+    "icon": "minecraft:water_bucket",
+    "items": [
+      {
+        "item": "minecraft:bucket",
+        "buy": 130.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:water_bucket",
+        "buy": 180.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:lava_bucket",
+        "buy": 400.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:chest",
+        "buy": 40.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:barrel",
+        "buy": 40.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:ender_chest",
+        "buy": 900.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:shulker_box",
+        "buy": 3500.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:furnace",
+        "buy": 30.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:blast_furnace",
+        "buy": 260.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:smoker",
+        "buy": 80.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:campfire",
+        "buy": 70.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:torch",
+        "buy": 6.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:lantern",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:ladder",
+        "buy": 10.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:scaffolding",
+        "buy": 10.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:anvil",
+        "buy": 1400.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:grindstone",
+        "buy": 40.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:brewing_stand",
+        "buy": 180.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:enchanting_table",
+        "buy": 1300.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:experience_bottle",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:name_tag",
+        "buy": 400.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:lead",
+        "buy": 90.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:saddle",
+        "buy": 600.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:shears",
+        "buy": 90.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:fishing_rod",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:flint_and_steel",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:villager_spawn_egg",
+        "buy": 15000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:wolf_spawn_egg",
+        "buy": 5000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:cat_spawn_egg",
+        "buy": 5000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:horse_spawn_egg",
+        "buy": 8000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:bee_spawn_egg",
+        "buy": 6000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:axolotl_spawn_egg",
+        "buy": 8000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:elytra",
+        "buy": 150000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:trident",
+        "buy": 40000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:heart_of_the_sea",
+        "buy": 25000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:beacon",
+        "buy": 120000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:end_portal_frame",
+        "buy": 10000.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:ender_eye",
+        "buy": 300.0,
+        "sell": 0.0
+      }
+    ]
+  },
+  {
+    "id": "decoration",
+    "name": "§5Decoration",
+    "icon": "minecraft:painting",
+    "items": [
+      {
+        "item": "minecraft:poppy",
+        "buy": 10.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:dandelion",
+        "buy": 10.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:cornflower",
+        "buy": 10.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:lily_of_the_valley",
+        "buy": 10.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:sunflower",
+        "buy": 18.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:lilac",
+        "buy": 18.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:rose_bush",
+        "buy": 18.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:peony",
+        "buy": 18.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:vine",
+        "buy": 10.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:lily_pad",
+        "buy": 14.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:short_grass",
+        "buy": 4.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:fern",
+        "buy": 4.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:azalea",
+        "buy": 20.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:flowering_azalea",
+        "buy": 25.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:spore_blossom",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:painting",
+        "buy": 40.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:item_frame",
+        "buy": 50.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:armor_stand",
+        "buy": 80.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:flower_pot",
+        "buy": 16.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:white_bed",
+        "buy": 90.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:white_banner",
+        "buy": 150.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:white_carpet",
+        "buy": 17.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:white_candle",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:white_stained_glass",
+        "buy": 12.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:iron_bars",
+        "buy": 20.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:chain",
+        "buy": 60.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:oak_leaves",
+        "buy": 6.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:cherry_leaves",
+        "buy": 8.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:pink_petals",
+        "buy": 10.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:sea_pickle",
+        "buy": 25.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:brain_coral_block",
+        "buy": 40.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:bubble_coral_block",
+        "buy": 40.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:fire_coral_block",
+        "buy": 40.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:jukebox",
+        "buy": 460.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:bell",
+        "buy": 700.0,
+        "sell": 0.0
+      },
+      {
+        "item": "minecraft:dragon_head",
+        "buy": 20000.0,
+        "sell": 0.0
+      }
+    ]
+  },
+  {
+    "id": "spawners",
+    "name": "§d§lSpawners",
+    "icon": "minecraft:spawner",
+    "items": [
+      {
+        "spawner": "minecraft:chicken",
+        "buy": 2000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:pig",
+        "buy": 4000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:zombie",
+        "buy": 5000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:sheep",
+        "buy": 6000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:spider",
+        "buy": 7000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:cow",
+        "buy": 8000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:skeleton",
+        "buy": 9000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:creeper",
+        "buy": 15000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:zombified_piglin",
+        "buy": 18000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:slime",
+        "buy": 20000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:magma_cube",
+        "buy": 25000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:witch",
+        "buy": 30000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:blaze",
+        "buy": 35000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:enderman",
+        "buy": 50000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:wither_skeleton",
+        "buy": 80000.0,
+        "sell": 0.0
+      },
+      {
+        "spawner": "minecraft:iron_golem",
+        "buy": 120000.0,
+        "sell": 0.0
+      }
+    ]
+  }
+]

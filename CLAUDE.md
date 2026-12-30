@@ -24,5 +24,6 @@
 
 - A Fabric mod for Minecraft 1.21.1 (Java 21, Mojang mappings). See `skyblock/README.md`.
 - Everything runs on the server side with vanilla chest menus; keep it working without custom assets.
+- Updates must never break old worlds or configs: read "Working on it" in the README before renaming anything saved, and raise `mod_version`.
 - `gradle runGametest` must pass, including the check that no recipe makes infinite money.
 - `.github/workflows/skyblock.yml` releases the `.jar`. Keep `--latest=false`: Mote's updater uses the latest release.

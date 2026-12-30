@@ -3,14 +3,11 @@ package com.theemeraldpig.skyblock;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
-import java.lang.reflect.Type;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -33,6 +30,9 @@ public final class Config {
         public double miningKeyChance = 0.0025;
         public double mobKeyChance = 0.004;
         public int islandLevelChunkRadius = 5;
+        public int maxRobots = 25;
+        /** Killing one mob of a stack recharges your attack at once. */
+        public boolean noCooldownOnStackKill = true;
         public List<String> unstackableMobs = new ArrayList<>(List.of("minecraft:villager", "minecraft:wandering_trader",
             "minecraft:ender_dragon", "minecraft:wither", "minecraft:warden", "minecraft:elder_guardian", "minecraft:shulker",
             "minecraft:zombie_villager", "minecraft:axolotl", "minecraft:fox", "minecraft:panda", "minecraft:frog",
@@ -44,6 +44,8 @@ public final class Config {
         public String item;
         /** Set instead of item for a spawner of this mob. */
         public String spawner;
+        /** Set instead of item for one of the mod's own items; see Special.byId. */
+        public String special;
         /** 0 means it can't be bought, or can't be sold. */
         public double buy, sell;
 
@@ -52,6 +54,16 @@ public final class Config {
             this.spawner = spawner;
             this.buy = buy;
             this.sell = sell;
+        }
+
+        static ShopItem special(String id, double buy) {
+            ShopItem i = new ShopItem(null, null, buy, 0);
+            i.special = id;
+            return i;
+        }
+
+        String key() {
+            return spawner != null ? "spawner:" + spawner : special != null ? "special:" + special : item;
         }
     }
 
@@ -62,7 +74,7 @@ public final class Config {
 
     public static class Reward {
         public double weight;
-        /** One of: item, money, spawner, key, wand, booster. */
+        /** One of: item, money, spawner, key, wand, booster, special. */
         public String type = "item";
         /** The item, the mob, or the crate a key is for. */
         public String id;
@@ -118,53 +130,45 @@ public final class Config {
 
     /** Reads every file, writing the defaults for ones that don't exist. Returns the problems found. */
     public static List<String> load() {
+        return load(FabricLoader.getInstance().getConfigDir().resolve("soloskyblock"));
+    }
+
+    static List<String> load(Path dir) {
         List<String> problems = new ArrayList<>();
-        general = read("general.json", General.class, new General(), problems);
-        shop = read("shop.json", new TypeToken<List<Category>>() {}.getType(), Defaults.shop(), problems);
-        crates = read("crates.json", new TypeToken<List<Crate>>() {}.getType(), Defaults.crates(), problems);
-        challenges = read("challenges.json", new TypeToken<List<Challenge>>() {}.getType(), Defaults.challenges(), problems);
+        ConfigUpdater updater = new ConfigUpdater(dir, GSON, problems);
+        general = updater.read("general.json", General.class, new General(), null);
+        shop = updater.<List<Category>>read("shop.json", new TypeToken<List<Category>>() {}.getType(), Defaults.shop(), updater::mergeShop);
+        crates = updater.<List<Crate>>read("crates.json", new TypeToken<List<Crate>>() {}.getType(), Defaults.crates(),
+            (mine, defaults) -> updater.mergeById("crate:", mine, defaults, c -> c.id));
+        challenges = updater.<List<Challenge>>read("challenges.json", new TypeToken<List<Challenge>>() {}.getType(), Defaults.challenges(),
+            (mine, defaults) -> updater.mergeById("challenge:", mine, defaults, c -> c.id));
+        updater.finish();
         check(problems);
         problems.forEach(p -> SkyblockMod.LOG.warn("Config: {}", p));
         return problems;
     }
 
-    private static <T> T read(String name, Type type, T defaults, List<String> problems) {
-        Path file = FabricLoader.getInstance().getConfigDir().resolve("soloskyblock").resolve(name);
-        try {
-            if (Files.exists(file)) {
-                T value = GSON.fromJson(Files.readString(file), type);
-                if (value != null) return value;
-                problems.add(name + " is empty; using the defaults");
-            } else {
-                Files.createDirectories(file.getParent());
-                Files.writeString(file, GSON.toJson(defaults));
-            }
-        } catch (Exception e) {
-            problems.add(name + " could not be read, using the defaults: " + e.getMessage());
-        }
-        return defaults;
-    }
-
     /** Drops entries that name things that don't exist, so a typo can't break a menu. */
     private static void check(List<String> problems) {
         BY_ITEM.clear();
-        shop.removeIf(Objects::isNull);
+        shop.removeIf(c -> c == null || c.items == null);
         for (Category c : shop) {
             c.items.removeIf(i -> {
-                boolean bad = i == null || (i.spawner != null ? Text.entity(i.spawner) == null
+                boolean bad = i == null || (i.special != null ? !Special.exists(i.special) : i.spawner != null ? Text.entity(i.spawner) == null
                     : i.item == null || Text.item(i.item) == Items.AIR);
-                if (bad) problems.add("shop.json: unknown entry in " + c.id + ": " + (i == null ? "null" : i.item + i.spawner));
+                if (bad) problems.add("shop.json: unknown entry in " + c.id + ": " + (i == null ? "null" : i.key()));
                 return bad;
             });
-            for (ShopItem i : c.items) if (i.spawner == null) BY_ITEM.putIfAbsent(Text.item(i.item), i);
+            for (ShopItem i : c.items) if (i.spawner == null && i.special == null) BY_ITEM.putIfAbsent(Text.item(i.item), i);
         }
-        crates.removeIf(c -> c == null || c.id == null);
+        crates.removeIf(c -> c == null || c.id == null || c.rewards == null);
         for (Crate c : crates) {
             c.rewards.removeIf(r -> {
                 boolean bad = r == null || r.weight <= 0 || switch (String.valueOf(r.type)) {
                     case "item" -> r.id == null || Text.item(r.id) == Items.AIR;
                     case "spawner" -> r.id == null || Text.entity(r.id) == null;
                     case "key" -> crate(r.id) == null;
+                    case "special" -> !Special.exists(r.id);
                     case "money", "wand", "booster" -> false;
                     default -> true;
                 };

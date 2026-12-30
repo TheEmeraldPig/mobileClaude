@@ -113,6 +113,23 @@ public final class PlacedBlocks {
         if (total > d.stat("spawners")) d.count(p, "spawners", total - d.stat("spawners"));
     }
 
+    /** Puts an addon item into a spawner. */
+    static boolean install(ServerPlayer p, Placed s, ItemStack stack) {
+        Addon a = Addon.byId(Text.tag(stack, "addon"));
+        if (a == null) return false;
+        if (s.addon(a) >= a.max) {
+            Text.send(p, "§cThis spawner can't take more of " + a.title + ".");
+            Sounds.no(p);
+            return false;
+        }
+        stack.shrink(1);
+        s.addons.merge(a, 1, Integer::sum);
+        Text.send(p, "Installed §3" + a.title + "§7 (" + s.addon(a) + "/" + a.max + ")" + (a == Addon.RANGE ? ". Right-click the spawner to set the range." : ""));
+        PlayerData.of(p).count(p, "addons", 1);
+        Sounds.play(p, SoundEvents.SMITHING_TABLE_USE, 0.8f, 1.2f);
+        return true;
+    }
+
     /** Sets up the vanilla spawner block to show the mob but never spawn by itself. */
     private static void showMob(ServerLevel level, BlockPos pos, String mob) {
         BlockEntity be = level.getBlockEntity(pos);
@@ -146,6 +163,7 @@ public final class PlacedBlocks {
         }
         ItemStack one = item(s);
         if (!one.isEmpty() && !(s.crate && p.isCreative())) Economy.give(p, one, n);
+        if (s.count <= 0) s.addons.forEach((a, many) -> Economy.give(p, Special.addon(a), many));
         level.playSound(null, pos, SoundEvents.METAL_BREAK, SoundSource.BLOCKS, 1f, 1f);
         return true;
     }
@@ -182,14 +200,15 @@ public final class PlacedBlocks {
                 for (int left = s.count; left > 0 && !one.isEmpty(); left -= one.getMaxStackSize()) {
                     Block.popResource(level, pos, one.copyWithCount(Math.min(left, one.getMaxStackSize())));
                 }
+                s.addons.forEach((a, n) -> Block.popResource(level, pos, Special.addon(a).copyWithCount(n)));
                 continue;
             }
             updateHologram(level, pos, s);
             if (!s.crate && --s.timer <= 0) {
-                s.timer = (int) Math.max(20, Config.general.spawnerIntervalTicks * (1 - 0.06 * data.upgrade(Upgrade.SPAWNER_SPEED)));
-                if (level.hasNearbyAlivePlayer(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, Config.general.spawnerPlayerRange)) {
+                s.timer = s.interval(data);
+                if (s.addon(Addon.UNBOUND) > 0 || level.hasNearbyAlivePlayer(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, Config.general.spawnerPlayerRange)) {
                     // Each spawner makes one or two mobs.
-                    MobStacks.spawn(level, pos, s.type, s.count + level.random.nextInt(s.count + 1));
+                    MobStacks.spawn(level, pos, s, s.amount() + level.random.nextInt(s.amount() + 1));
                 }
             }
         }
@@ -206,17 +225,30 @@ public final class PlacedBlocks {
         t.putString("text", Component.Serializer.toJson(Text.of(text), level.registryAccess()));
         t.putString("billboard", "center");
         d.load(t);
-        d.addTag(HOLOGRAM_TAG);
-        HOLOGRAMS.add(d);
+        track(d);
         s.hologram = d;
         s.hologramText = text;
         level.addFreshEntity(d);
     }
 
+    /** Marks an entity the mod makes again whenever its chunk loads. Call it before adding the entity. */
+    static void track(Entity e) {
+        e.addTag(HOLOGRAM_TAG);
+        HOLOGRAMS.add(e);
+    }
+
+    static void drop(Entity e) {
+        HOLOGRAMS.remove(e);
+        if (!e.isRemoved()) e.discard();
+    }
+
+    static boolean tracked(Entity e) {
+        return HOLOGRAMS.contains(e);
+    }
+
     private static void dropHologram(Placed s) {
         if (s.hologram == null) return;
-        HOLOGRAMS.remove(s.hologram);
-        if (!s.hologram.isRemoved()) s.hologram.discard();
+        drop(s.hologram);
         s.hologram = null;
     }
 

@@ -1,0 +1,299 @@
+[
+  {
+    "id": "cobble1",
+    "name": "Getting Started",
+    "icon": "minecraft:cobblestone",
+    "stat": "mine:minecraft:cobblestone",
+    "target": 64,
+    "money": 200.0,
+    "key": "common"
+  },
+  {
+    "id": "cobble2",
+    "name": "Cobble Collector",
+    "icon": "minecraft:cobblestone",
+    "stat": "mine:minecraft:cobblestone",
+    "target": 1000,
+    "money": 1500.0,
+    "key": "common"
+  },
+  {
+    "id": "cobble3",
+    "name": "Cobble King",
+    "icon": "minecraft:mossy_cobblestone",
+    "stat": "mine:minecraft:cobblestone",
+    "target": 10000,
+    "money": 15000.0,
+    "key": "epic"
+  },
+  {
+    "id": "log1",
+    "name": "Lumberjack",
+    "icon": "minecraft:oak_log",
+    "stat": "logs",
+    "target": 64,
+    "money": 300.0,
+    "key": "common"
+  },
+  {
+    "id": "log2",
+    "name": "Forester",
+    "icon": "minecraft:stripped_oak_log",
+    "stat": "logs",
+    "target": 1000,
+    "money": 5000.0,
+    "key": "rare"
+  },
+  {
+    "id": "ore1",
+    "name": "Shiny!",
+    "icon": "minecraft:coal_ore",
+    "stat": "ores",
+    "target": 50,
+    "money": 1000.0,
+    "key": "common"
+  },
+  {
+    "id": "ore2",
+    "name": "Ore Hunter",
+    "icon": "minecraft:iron_ore",
+    "stat": "ores",
+    "target": 500,
+    "money": 6000.0,
+    "key": "rare"
+  },
+  {
+    "id": "ore3",
+    "name": "Deep Pockets",
+    "icon": "minecraft:diamond_ore",
+    "stat": "ores",
+    "target": 5000,
+    "money": 40000.0,
+    "key": "legendary"
+  },
+  {
+    "id": "crop1",
+    "name": "Green Thumb",
+    "icon": "minecraft:wheat",
+    "stat": "crops",
+    "target": 64,
+    "money": 300.0,
+    "key": "common"
+  },
+  {
+    "id": "crop2",
+    "name": "Farmer",
+    "icon": "minecraft:hay_block",
+    "stat": "crops",
+    "target": 1000,
+    "money": 5000.0,
+    "key": "rare"
+  },
+  {
+    "id": "crop3",
+    "name": "Harvest Lord",
+    "icon": "minecraft:golden_hoe",
+    "stat": "crops",
+    "target": 10000,
+    "money": 35000.0,
+    "key": "epic"
+  },
+  {
+    "id": "kill1",
+    "name": "Monster Slayer",
+    "icon": "minecraft:wooden_sword",
+    "stat": "kills",
+    "target": 50,
+    "money": 500.0,
+    "key": "common"
+  },
+  {
+    "id": "kill2",
+    "name": "Exterminator",
+    "icon": "minecraft:iron_sword",
+    "stat": "kills",
+    "target": 1000,
+    "money": 6000.0,
+    "key": "rare"
+  },
+  {
+    "id": "kill3",
+    "name": "Reaper",
+    "icon": "minecraft:diamond_sword",
+    "stat": "kills",
+    "target": 10000,
+    "money": 40000.0,
+    "key": "epic"
+  },
+  {
+    "id": "kill4",
+    "name": "Death Itself",
+    "icon": "minecraft:netherite_sword",
+    "stat": "kills",
+    "target": 100000,
+    "money": 250000.0,
+    "key": "legendary"
+  },
+  {
+    "id": "blaze",
+    "name": "Fire Fighter",
+    "icon": "minecraft:blaze_rod",
+    "stat": "kill:minecraft:blaze",
+    "target": 250,
+    "money": 10000.0,
+    "key": "rare"
+  },
+  {
+    "id": "ender",
+    "name": "Ender Ender",
+    "icon": "minecraft:ender_pearl",
+    "stat": "kill:minecraft:enderman",
+    "target": 250,
+    "money": 15000.0,
+    "key": "epic"
+  },
+  {
+    "id": "golem",
+    "name": "Iron Maiden",
+    "icon": "minecraft:iron_block",
+    "stat": "kill:minecraft:iron_golem",
+    "target": 250,
+    "money": 25000.0,
+    "key": "epic"
+  },
+  {
+    "id": "spawner1",
+    "name": "Spawner Owner",
+    "icon": "minecraft:spawner",
+    "stat": "spawners",
+    "target": 5,
+    "money": 1500.0,
+    "key": "common"
+  },
+  {
+    "id": "spawner2",
+    "name": "Spawner Baron",
+    "icon": "minecraft:spawner",
+    "stat": "spawners",
+    "target": 25,
+    "money": 15000.0,
+    "key": "spawner"
+  },
+  {
+    "id": "spawner3",
+    "name": "Spawner Tycoon",
+    "icon": "minecraft:spawner",
+    "stat": "spawners",
+    "target": 100,
+    "money": 80000.0,
+    "key": "legendary"
+  },
+  {
+    "id": "crate1",
+    "name": "Lucky Dip",
+    "icon": "minecraft:chest",
+    "stat": "crates",
+    "target": 5,
+    "money": 500.0,
+    "key": "common"
+  },
+  {
+    "id": "crate2",
+    "name": "Crate Addict",
+    "icon": "minecraft:ender_chest",
+    "stat": "crates",
+    "target": 50,
+    "money": 10000.0,
+    "key": "epic"
+  },
+  {
+    "id": "crate3",
+    "name": "Unboxer",
+    "icon": "minecraft:shulker_box",
+    "stat": "crates",
+    "target": 250,
+    "money": 60000.0,
+    "key": "legendary"
+  },
+  {
+    "id": "earn1",
+    "name": "First Paycheck",
+    "icon": "minecraft:gold_nugget",
+    "stat": "earned",
+    "target": 1000,
+    "money": 250.0,
+    "key": "common"
+  },
+  {
+    "id": "earn2",
+    "name": "Making Bank",
+    "icon": "minecraft:gold_ingot",
+    "stat": "earned",
+    "target": 25000,
+    "money": 3000.0,
+    "key": "rare"
+  },
+  {
+    "id": "earn3",
+    "name": "Loaded",
+    "icon": "minecraft:gold_block",
+    "stat": "earned",
+    "target": 500000,
+    "money": 40000.0,
+    "key": "epic"
+  },
+  {
+    "id": "earn4",
+    "name": "Millionaire",
+    "icon": "minecraft:emerald_block",
+    "stat": "earned",
+    "target": 5000000,
+    "money": 300000.0,
+    "key": "legendary"
+  },
+  {
+    "id": "level1",
+    "name": "Home Improvement",
+    "icon": "minecraft:grass_block",
+    "stat": "level",
+    "target": 10,
+    "money": 1500.0,
+    "key": "common"
+  },
+  {
+    "id": "level2",
+    "name": "Island Architect",
+    "icon": "minecraft:bricks",
+    "stat": "level",
+    "target": 50,
+    "money": 15000.0,
+    "key": "rare"
+  },
+  {
+    "id": "level3",
+    "name": "Sky City",
+    "icon": "minecraft:beacon",
+    "stat": "level",
+    "target": 200,
+    "money": 100000.0,
+    "key": "legendary"
+  },
+  {
+    "id": "daily1",
+    "name": "Regular",
+    "icon": "minecraft:clock",
+    "stat": "dailies",
+    "target": 7,
+    "money": 5000.0,
+    "key": "rare"
+  },
+  {
+    "id": "daily2",
+    "name": "Devoted",
+    "icon": "minecraft:clock",
+    "stat": "dailies",
+    "target": 30,
+    "money": 50000.0,
+    "key": "legendary"
+  }
+]
