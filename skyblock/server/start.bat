@@ -2,8 +2,8 @@
 setlocal
 title Solo Skyblock server
 cd /d "%~dp0"
-rem How much memory the server may use. 3G is fine for a few friends.
-set MEMORY=3G
+rem How much memory the server may use. The computer needs a few GB more than this. 3G is enough for a few friends.
+set MEMORY=16G
 
 if exist "java\bin\java.exe" goto eula
 echo Getting Java 21 (about 45 MB, only the first time)...
