@@ -214,14 +214,16 @@ public class DungeonTests implements FabricGameTest {
         // Real clients answer when they have arrived; nothing can hurt them before that.
         p.hasChangedDimension();
         h.assertTrue(run != null, "did not start");
-        run.visit(run.dens.get(0));
-        run.wake(run.dens.get(0));
-        h.assertTrue(run.mobs().get(0) instanceof DungeonMob m && m.kind == DungeonMob.Kind.BOSS && m.getMaxHealth() == 30, "no boss");
+        // All moves of this boss can hit someone who is held in place; dashes and helpers of others can't.
+        Dungeon.Den den = run.dens.stream().filter(d -> d.node.theme == Theme.VOID).findFirst().orElseThrow();
+        run.visit(den);
+        run.wake(den);
+        h.assertTrue(run.mobs().get(0) instanceof DungeonMob m && m.kind == DungeonMob.Kind.BOSS && m.theme() == Theme.VOID && m.getMaxHealth() == 30, "no boss");
         boolean[] seen = new boolean[2];
         h.onEachTick(() -> {
             if (Dungeon.of(p) != run || !(run.mobs().get(0) instanceof DungeonMob m)) return;
-            // Stay in front of it, so only its moves can hurt.
-            p.setPos(m.getX(), m.getY(), m.getZ() - 5);
+            // Stay in front of it, so only its moves can hurt, and near enough for all of them.
+            p.setPos(m.getX(), m.getY(), m.getZ() - 4);
             m.setHealth(m.getMaxHealth());
             // Test players count as creative, which makes monsters give up on them.
             m.removeAllGoals(goal -> true);

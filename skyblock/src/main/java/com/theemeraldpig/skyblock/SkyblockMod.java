@@ -68,6 +68,7 @@ public class SkyblockMod implements ModInitializer {
         Combat.init();
         MobStacks.init();
         Recharge.init();
+        Guests.init();
 
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> Commands.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTING.register(server ->
@@ -81,7 +82,10 @@ public class SkyblockMod implements ModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(SkyblockMod::tick);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> later(() -> onJoin(handler.player)));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Sidebar.forget(handler.player));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            Sidebar.forget(handler.player);
+            Guests.forget(handler.player);
+        });
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> PlacedBlocks.onEntityLoad(entity));
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> !(entity instanceof ServerPlayer p && Dungeon.saved(p)));
@@ -95,6 +99,7 @@ public class SkyblockMod implements ModInitializer {
                 GlobalPos at = Robots.find(p.server, entity);
                 // Every click arrives twice; only one of them has the exact spot.
                 if (at != null && hit != null && hand == InteractionHand.MAIN_HAND) later(() -> Gui.open(p, new Menus.RobotPage(at)));
+                Guests.clicked(p);
                 return InteractionResult.SUCCESS;
             }
             if (player instanceof ServerPlayer p && !p.isSpectator() && entity instanceof Mob m) MobStacks.splitForUse(p, p.getItemInHand(hand), m);
@@ -102,12 +107,23 @@ public class SkyblockMod implements ModInitializer {
         });
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
             !level.isClientSide && PlacedBlocks.tracked(entity) ? InteractionResult.SUCCESS : InteractionResult.PASS);
-        UseBlockCallback.EVENT.register(SkyblockMod::useBlock);
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            InteractionResult result = useBlock(player, level, hand, hit);
+            if (result != InteractionResult.PASS && player instanceof ServerPlayer p) Guests.clicked(p);
+            return result;
+        });
         UseItemCallback.EVENT.register((player, level, hand) -> {
             ItemStack stack = player.getItemInHand(hand);
-            if (Dungeon.inside(player) && !player.isCreative() && stack.getItem() instanceof BucketItem) return InteractionResultHolder.fail(stack);
+            if (player instanceof ServerPlayer p && Guests.again(p)) return InteractionResultHolder.fail(stack);
+            if (Dungeon.inside(player) && !player.isCreative() && stack.getItem() instanceof BucketItem) {
+                if (player instanceof ServerPlayer p) Guests.clicked(p);
+                return InteractionResultHolder.fail(stack);
+            }
             if (player.isSpectator() || !Text.special(stack) || stack.getItem() instanceof ArmorItem) return InteractionResultHolder.pass(stack);
-            if (player instanceof ServerPlayer p) useSpecial(p, stack, hand);
+            if (player instanceof ServerPlayer p) {
+                useSpecial(p, stack, hand);
+                Guests.clicked(p);
+            }
             return InteractionResultHolder.success(stack);
         });
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> {
@@ -127,6 +143,10 @@ public class SkyblockMod implements ModInitializer {
         });
     }
 
+    public static void openMenu(ServerPlayer p) {
+        later(() -> Gui.open(p, new Menus.MainPage()));
+    }
+
     private static void onJoin(ServerPlayer p) {
         if (p.hasDisconnected()) return;
         PlayerData d = PlayerData.of(p);
@@ -138,7 +158,8 @@ public class SkyblockMod implements ModInitializer {
             } else {
                 Text.send(p, "§eThis isn't a skyblock world. For the island, make a new world and set World > World Type to §fSkyblock Island§e.");
             }
-            Text.send(p, "Press §eM§7 for the menu. It is in your inventory and the pause screen too.", "menu");
+            if (Guests.is(p)) Text.send(p, "Hold §eSneak§7 and press §eF§7 (swap hands) for the menu, or type §e/menu§7.", "menu");
+            else Text.send(p, "Press §eM§7 for the menu. It is in your inventory and the pause screen too.", "menu");
         }
         // The game was closed in the middle of a dungeon.
         if (Dungeon.lost(p)) Island.goHome(p);

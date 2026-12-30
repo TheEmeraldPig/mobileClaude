@@ -329,9 +329,12 @@ public final class Dungeon {
         return mode == Mode.WAVES ? 1 + 0.06 * wave : 1;
     }
 
-    private <M extends Mob> M add(Den den, M m) {
+    private <M extends Mob> M add(Den den, EntityType<M> type, BlockPos at) {
+        // Guests need the theme when the monster first appears, so it is set before that.
+        M m = type.spawn(level, x -> {
+            if (x instanceof DungeonMob d) d.theme(den.node.theme);
+        }, at, MobSpawnType.MOB_SUMMONED, false, false);
         if (m == null) return null;
-        if (m instanceof DungeonMob d) d.theme(den.node.theme);
         scale(m, Attributes.MAX_HEALTH, (1 + 0.5 * rank.ordinal()) * strength());
         scale(m, Attributes.ATTACK_DAMAGE, (1 + 0.35 * rank.ordinal()) * strength());
         m.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(32);
@@ -352,7 +355,7 @@ public final class Dungeon {
     private void spawn(Den den) {
         int roll = level.random.nextInt(10);
         EntityType<? extends Mob> type = roll < 2 ? den.node.theme.guest : DungeonBlocks.MOBS.get(roll < 5 ? DungeonMob.Kind.BRUTE : roll < 8 ? DungeonMob.Kind.CRAWLER : DungeonMob.Kind.WISP);
-        add(den, type.spawn(level, spot(den), MobSpawnType.MOB_SUMMONED));
+        add(den, type, spot(den));
     }
 
     /** A boss calls two crawlers, unless there are plenty already. */
@@ -360,18 +363,18 @@ public final class Dungeon {
         Dungeon run = of(target);
         if (run == null) return;
         for (Den den : run.dens) if (den.mobs.contains(by) && den.mobs.size() <= 5) {
-            for (int i = 0; i < 2; i++) run.add(den, DungeonBlocks.MOBS.get(DungeonMob.Kind.CRAWLER).spawn(run.level, by.blockPosition(), MobSpawnType.MOB_SUMMONED));
+            for (int i = 0; i < 2; i++) run.add(den, DungeonBlocks.MOBS.get(DungeonMob.Kind.CRAWLER), by.blockPosition());
             return;
         }
     }
 
     private void elite(Den den) {
-        DungeonMob m = add(den, DungeonBlocks.MOBS.get(DungeonMob.Kind.BRUTE).spawn(level, spot(den), MobSpawnType.MOB_SUMMONED));
+        DungeonMob m = add(den, DungeonBlocks.MOBS.get(DungeonMob.Kind.BRUTE), spot(den));
         if (m != null) m.elite(DungeonMob.Affix.values()[level.random.nextInt(DungeonMob.Affix.values().length)]);
     }
 
     private void boss(Den den, double health) {
-        Mob boss = den.boss = add(den, DungeonBlocks.MOBS.get(DungeonMob.Kind.BOSS).spawn(level, origin.offset(cave.center(den.node)), MobSpawnType.MOB_SUMMONED));
+        Mob boss = den.boss = add(den, DungeonBlocks.MOBS.get(DungeonMob.Kind.BOSS), origin.offset(cave.center(den.node)));
         if (boss == null) return;
         boss.getAttribute(Attributes.SCALE).setBaseValue(1.7);
         boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.min(1024, rank.bossHealth * health));

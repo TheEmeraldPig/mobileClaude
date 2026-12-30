@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin;
+import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -50,6 +51,8 @@ public class SkyblockClient implements ClientModInitializer {
     public void onInitializeClient() {
         DungeonModels.init();
         KEYS.forEach(KeyBindingHelper::registerKeyBinding);
+        // Listening is what tells a server that this player has the mod.
+        ClientConfigurationNetworking.registerGlobalReceiver(Guests.Hello.TYPE, (payload, context) -> {});
         ClientPlayNetworking.registerGlobalReceiver(Recharge.TYPE, (payload, context) -> Recharge.fill(context.player()));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             for (int i = 0; i < KEYS.size(); i++) while (KEYS.get(i).consumeClick()) run(i);

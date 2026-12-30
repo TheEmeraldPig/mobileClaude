@@ -3,7 +3,7 @@
   "id": "soloskyblock",
   "version": "${version}",
   "name": "Solo Skyblock",
-  "description": "A skyblock server in single player: shop, merging spawners and mobs, crates, island upgrades and challenges.",
+  "description": "Skyblock for single player and servers, where only the server needs the mod: shop, merging spawners and mobs, crates, island upgrades and challenges.",
   "authors": ["TheEmeraldPig"],
   "license": "All-Rights-Reserved",
   "environment": "*",

@@ -36,6 +36,10 @@ public class SkyData extends SavedData {
     public int level;
     public final Map<GlobalPos, Robot> robots = new LinkedHashMap<>();
 
+    /** What Market remembers: how much everything rose, and how far each item is from that. */
+    public double marketRise;
+    public final Map<String, Double> market = new HashMap<>();
+
     /** Raise this when old saves need converting, and convert them in load. */
     static final int VERSION = 2;
 
@@ -87,6 +91,10 @@ public class SkyData extends SavedData {
             bots.add(c);
         });
         t.put("robots", bots);
+        CompoundTag prices = new CompoundTag();
+        market.forEach(prices::putDouble);
+        t.put("market", prices);
+        t.putDouble("marketRise", marketRise);
         t.putInt("version", VERSION);
         t.putString("modVersion", SkyblockMod.version());
         return t;
@@ -117,6 +125,9 @@ public class SkyData extends SavedData {
         if (t.contains("home")) d.home = BlockPos.of(t.getLong("home"));
         d.bestLevel = t.getInt("bestLevel");
         d.level = t.getInt("level");
+        d.marketRise = t.getDouble("marketRise");
+        CompoundTag prices = t.getCompound("market");
+        for (String k : prices.getAllKeys()) d.market.put(k, prices.getDouble(k));
         return d;
     }
 

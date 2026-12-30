@@ -69,7 +69,7 @@ public final class Sidebar {
         l.add("§7Mob kills: §c" + String.format(java.util.Locale.ROOT, "%,d", d.stat("kills")));
         if (d.boostTicks > 0) l.add("§6" + d.boostMult + "x sell §7" + Text.time(d.boostTicks / 20));
         l.add("§r§r ");
-        l.add("§7Press §8M §7for the menu");
+        l.add("§f" + Guests.menuKey(p) + " §7for the menu");
         return l;
     }
 }

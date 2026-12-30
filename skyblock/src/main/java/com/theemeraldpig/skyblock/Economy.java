@@ -32,12 +32,13 @@ public final class Economy {
 
     private static void sell(ServerPlayer p, IntFunction<ItemStack> slots, int size, Item only, int max) {
         double total = 0, mult = multiplier(p);
+        SkyData data = SkyData.get(p.server);
         int sold = 0;
         for (int i = 0; i < size && sold < max; i++) {
             ItemStack s = slots.apply(i);
             if (!sellable(s) || only != null && !s.is(only)) continue;
             int n = Math.min(s.getCount(), max - sold);
-            total += n * Config.sellPrice(s.getItem()) * mult;
+            total += Market.sold(data, s.getItem(), n) * mult;
             sold += n;
             s.shrink(n);
         }
@@ -73,11 +74,12 @@ public final class Economy {
     }
 
     public static void buy(ServerPlayer p, Config.ShopItem entry, int count) {
-        if (entry.buy <= 0 || !charge(p, entry.buy * count)) return;
+        double price = Market.buy(SkyData.get(p.server), entry) * count;
+        if (entry.buy <= 0 || !charge(p, price)) return;
         ItemStack one = item(p, entry);
         String name = one.getHoverName().getString();
         give(p, one, count);
-        Text.send(p, "Bought §f" + count + "x " + name + "§7 for §c" + Text.money(entry.buy * count));
+        Text.send(p, "Bought §f" + count + "x " + name + "§7 for §c" + Text.money(price));
         Sounds.coin(p);
     }
 

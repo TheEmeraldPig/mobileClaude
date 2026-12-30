@@ -32,7 +32,7 @@ import net.minecraft.world.phys.Vec3;
 
 public class SkyblockGameTests implements FabricGameTest {
     /** Sell upgrade (1.5x) times the best booster (2x). */
-    private static final double MAX_MULTIPLIER = 3;
+    static final double MAX_MULTIPLIER = 3;
 
     private static ServerPlayer player(GameTestHelper h) {
         ServerPlayer p = h.makeMockServerPlayerInLevel();
@@ -148,17 +148,20 @@ public class SkyblockGameTests implements FabricGameTest {
         Economy.buy(p, cobble, 64);
         h.assertTrue(count(p, Items.COBBLESTONE) == 0, "bought without money");
         d.balance = 1000;
+        double price = 64 * Market.buy(SkyData.get(p.server), cobble);
         Economy.buy(p, cobble, 64);
         h.assertTrue(count(p, Items.COBBLESTONE) == 64, "should have 64 cobblestone");
-        h.assertTrue(Math.abs(d.balance - (1000 - 64 * cobble.buy)) < 0.01, "wrong price: " + d.balance);
+        h.assertTrue(Math.abs(d.balance - (1000 - price)) < 0.01, "wrong price: " + d.balance);
 
         ItemStack named = Text.dress(new ItemStack(Items.DIAMOND), "Keepsake");
         p.getInventory().add(named);
-        double before = d.balance, mult = Economy.multiplier(p);
+        double before = d.balance, mult = Economy.multiplier(p), each = Market.sell(SkyData.get(p.server), cobble);
         Economy.sellInventory(p, null, Integer.MAX_VALUE);
         h.assertTrue(count(p, Items.COBBLESTONE) == 0, "cobblestone not sold");
         h.assertTrue(count(p, Items.DIAMOND) == 1, "named item was sold");
-        h.assertTrue(Math.abs(d.balance - before - 64 * cobble.sell * mult) < 0.02, "wrong sale: " + d.balance);
+        double paid = d.balance - before;
+        // The price falls by 1% over the stack.
+        h.assertTrue(paid < 64 * each * mult && paid > 64 * each * mult * 0.985, "wrong sale: " + d.balance);
         h.succeed();
     }
 

@@ -142,7 +142,7 @@ public final class Robots {
             for (int i = 0; i < r.storage.size() && d != null; i++) {
                 ItemStack s = r.storage.get(i);
                 if (!Economy.sellable(s)) continue;
-                total += s.getCount() * Config.sellPrice(s.getItem());
+                total += Market.sold(data, s.getItem(), s.getCount());
                 r.storage.set(i, ItemStack.EMPTY);
             }
             if (total > 0 && owner != null) Economy.earn(owner, total * Economy.multiplier(owner));

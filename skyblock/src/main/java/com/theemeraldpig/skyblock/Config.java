@@ -33,6 +33,8 @@ public final class Config {
         public int maxRobots = 25;
         /** Killing one mob of a stack recharges your attack at once. */
         public boolean noCooldownOnStackKill = true;
+        /** How many percent selling a full stack takes off that item's price and adds to every other. 0 turns it off. */
+        public double marketDrop = 1, marketRise = 0.1;
         public List<String> unstackableMobs = new ArrayList<>(List.of("minecraft:villager", "minecraft:wandering_trader",
             "minecraft:ender_dragon", "minecraft:wither", "minecraft:warden", "minecraft:elder_guardian", "minecraft:shulker",
             "minecraft:zombie_villager", "minecraft:axolotl", "minecraft:fox", "minecraft:panda", "minecraft:frog",

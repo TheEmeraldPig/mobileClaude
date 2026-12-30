@@ -3,9 +3,16 @@ package com.theemeraldpig.skyblock;
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializer;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -58,8 +65,13 @@ public class DungeonMob extends Monster {
     /** What makes an elite different. */
     enum Affix { SWIFT, ARMORED, VAMPIRIC, VOLATILE, GIANT }
 
-    private static final EntityDataAccessor<Integer> THEME = SynchedEntityData.defineId(DungeonMob.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Boolean> WINDUP = SynchedEntityData.defineId(DungeonMob.class, EntityDataSerializers.BOOLEAN);
+    /** Its own kind of number, so that Guests can tell what players without the mod must not get. */
+    public static final EntityDataSerializer<Integer> OURS = EntityDataSerializer.forValueType(ByteBufCodecs.VAR_INT);
+    static {
+        EntityDataSerializers.registerSerializer(OURS);
+    }
+    private static final EntityDataAccessor<Integer> THEME = SynchedEntityData.defineId(DungeonMob.class, OURS);
+    private static final EntityDataAccessor<Integer> WINDUP = SynchedEntityData.defineId(DungeonMob.class, OURS);
     final Kind kind;
     Affix affix;
     private Attack next;
@@ -92,7 +104,7 @@ public class DungeonMob extends Monster {
     protected void defineSynchedData(SynchedEntityData.Builder b) {
         super.defineSynchedData(b);
         b.define(THEME, 0);
-        b.define(WINDUP, false);
+        b.define(WINDUP, 0);
     }
 
     public Theme theme() {
@@ -104,7 +116,19 @@ public class DungeonMob extends Monster {
     }
 
     public boolean windingUp() {
-        return entityData.get(WINDUP);
+        return entityData.get(WINDUP) != 0;
+    }
+
+    /** The theme goes along for Guests. */
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity entity) {
+        return new ClientboundAddEntityPacket(this, entity, theme().ordinal());
+    }
+
+    /** The name in chat says what kind of monster it is, which has to be one that everybody knows. */
+    @Override
+    protected HoverEvent createHoverEvent() {
+        return new HoverEvent(HoverEvent.Action.SHOW_ENTITY, new HoverEvent.EntityTooltipInfo(Guests.monster(getType(), theme().ordinal()), getUUID(), getName()));
     }
 
     @Override
@@ -150,7 +174,7 @@ public class DungeonMob extends Monster {
             getNavigation().stop();
             getLookControl().setLookAt(target, 60, 60);
             if (--windup == 0) {
-                entityData.set(WINDUP, false);
+                entityData.set(WINDUP, 0);
                 perform(target);
             }
             return;
@@ -168,7 +192,7 @@ public class DungeonMob extends Monster {
             case WISP -> 45;
         };
         windup = kind == Kind.BOSS ? enraged ? 14 : 20 : 15;
-        entityData.set(WINDUP, true);
+        entityData.set(WINDUP, 1);
         // These two show where they are going to land.
         if (next == Attack.SLAM) Attacks.blast(this, position(), kind == Kind.BOSS ? 5 : 3, windup, power(1.5f), theme());
         if (next == Attack.RAIN) {

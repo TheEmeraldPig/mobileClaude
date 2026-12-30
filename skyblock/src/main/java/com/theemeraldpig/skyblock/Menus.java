@@ -238,10 +238,11 @@ public final class Menus {
             boolean spawner = e.spawner != null;
             ItemStack icon = spawner ? Text.icon(egg(e.spawner), "§e" + Text.entityName(e.spawner) + " Spawner") : Economy.item(g.player, e);
             int stack = spawner ? 16 : icon.getMaxStackSize();
-            double sell = e.sell * Economy.multiplier(g.player);
+            SkyData data = SkyData.get(g.player.server);
+            double sell = Market.sell(data, e) * Economy.multiplier(g.player);
             List<String> lore = new ArrayList<>();
-            lore.add(e.buy > 0 ? "§7Buy: §a" + Text.money(e.buy) : "§8Can't be bought");
-            lore.add(e.sell > 0 ? "§7Sell: §6" + Text.money(sell) : "§8Can't be sold");
+            lore.add(e.buy > 0 ? "§7Buy: §a" + Text.money(Market.buy(data, e)) + Market.trend(data, e) : "§8Can't be bought");
+            lore.add(e.sell > 0 ? "§7Sell: §6" + Text.money(sell) + Market.trend(data, e) : "§8Can't be sold");
             lore.add("");
             if (e.buy > 0) lore.add("§eLeft-click §7buy 1" + (stack > 1 ? " §8| §eShift §7buy " + stack : ""));
             if (e.sell > 0) lore.add("§eRight-click §7sell 1 §8| §eShift §7sell all");
@@ -257,7 +258,7 @@ public final class Menus {
 
         @Override
         void drawExtra(Gui g) {
-            g.set(49, Text.icon(Items.HOPPER, "§a§lSell All", "§7Sell everything the shop takes", "§7from your inventory"), c -> {
+            g.set(49, Text.icon(Items.HOPPER, "§a§lSell All", "§7Sell everything the shop takes", "§7from your inventory", "", "§7Selling lowers the price of that", "§7item and raises all others"), c -> {
                 Economy.sellInventory(g.player, null, Integer.MAX_VALUE);
                 g.redraw();
             });

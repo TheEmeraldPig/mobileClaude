@@ -1,7 +1,8 @@
 # Solo Skyblock
 
-A Fabric mod for Minecraft Java 1.21.1 that puts a skyblock server into single player. It comes with its
-own resource pack for the icons and the menu window.
+A Fabric mod for Minecraft Java 1.21.1 that turns single player or a server into skyblock. On a server only the server
+needs it: anyone with plain Minecraft 1.21.1 can join. Players who have the mod too get its icons, menu window, keys and
+dungeon art.
 
 ## Install
 
@@ -13,9 +14,25 @@ Press **M** in the game, or the **Skyblock Menu** button in your inventory or th
 everything. Other keys: **B** shop, **J** quests, **K** stats, **G** dungeons. Change them, or set more, in the menu's
 **Keys** tab. The commands below work too.
 
+## On a server
+
+1. Install a [Fabric server](https://fabricmc.net/use/server/) for Minecraft 1.21.1 and put the mod and Fabric API in its
+   `mods` folder.
+2. Before the first start, set `level-type=soloskyblock\:skyblock` in `server.properties`. To use a world from single
+   player instead, copy it into the server's folder and set `level-name` to its name.
+3. Friends join with normal Minecraft 1.21.1. Opening a single player world to LAN works for them as well.
+
+Everybody shares one island. Players without the mod open the menu with **Sneak + F** (swap hands) or `/menu` and see
+chest menus with normal items, vanilla blocks and monsters in dungeons, and dyed leather for dungeon armor. Everything
+works the same.
+
 ## What's in it
 
 - **Shop**: `/shop`, `/sell` (what you hold), `/sellall`, and a Sell Wand for chests.
+- **Moving prices**: every stack you sell takes 1% off the buy and sell price of that item and adds 0.1% of the normal price
+  to every other item the shop takes, down to a sell price of 1 cent. Items at 1 cent still raise the others. Robots count
+  too. Things the shop doesn't take, such as spawners, keep their price. `marketDrop` and `marketRise` in `general.json`
+  change the speed; `0` turns it off.
 - **Merging spawners**: place a spawner within 5 blocks of a matching one and it joins the stack. Sneak to add the
   whole hand. Right-click to see or take from a stack; mining takes one, sneak-mining takes all.
 - **Merging mobs**: the same kinds nearby become one mob with a count. Each kill takes one off. Mobs that die without
@@ -84,6 +101,12 @@ With the built-in pack off, menus are ordinary chests with Minecraft's own items
 - `Defaults.java` holds the default prices. With every bonus things sell for 3x, so keep sell prices under a third of
   the cheapest way to get the item. The `noInfiniteMoney` test checks this against every recipe.
 - World data (money, upgrades, spawner stacks) is in `SkyData`/`PlayerData`; add new fields to both save and load.
+- `Market` moves the prices; every sale and purchase has to go through it. Buy and sell move together so that buying to
+  sell again never pays.
+- `Guests` is for players without the mod: while something is written for one, our blocks, items and monsters are swapped
+  for vanilla ones. Whatever new thing is registered needs a stand-in there (`MarketTests` checks this), solid stand-ins
+  must not be smaller than the real block, and nothing may depend on client code. Clients say that they have the mod by
+  knowing the `hello_1` channel; raise the number when an older mod on the client would no longer fit.
 - Old worlds and configs must keep working. `UpdateTests` loads files written by 1.0.0 (`src/gametest/resources/v1`).
   Never rename or remove saved names: item tags (`ssb_...`), `Addon`, `Relic`, `Dungeon.Rank`, `Leveling.Job`/`Stat`, `Robot.Kind` and `Upgrade` names, the `stack`
   attachment, and enchantment ids. New default shop entries, crates and challenges reach old configs through

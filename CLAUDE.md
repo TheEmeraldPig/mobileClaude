@@ -25,6 +25,8 @@
 - A Fabric mod for Minecraft 1.21.1 (Java 21, Mojang mappings). See `skyblock/README.md`.
 - Menus are vanilla chest menus on the server; keep them working without the resource pack. `SkyScreen` only draws them differently.
 - Dungeon blocks, monsters and armor are drawn by `skyblock/tools/art.py`; caves are planned in `Cave.java`, which must keep every den reachable.
+- Players without the mod can join: `Guests.java` swaps our blocks, items and monsters for vanilla ones while sending. Anything new that is registered needs a stand-in there, and must work without client code.
+- Shop prices move with sales (`Market.java`); always go through it, never use `ShopItem.buy`/`sell` directly for payments.
 - New menu buttons and items need an icon in `skyblock/tools/icons.py`; new quests need a place in `Quests.TREES`.
 - Updates must never break old worlds or configs: read "Working on it" in the README before renaming anything saved, and raise `mod_version`.
 - `gradle runGametest` must pass, including the check that no recipe makes infinite money.
