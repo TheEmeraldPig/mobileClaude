@@ -106,7 +106,8 @@ public class SkyScreen extends AbstractContainerScreen<ChestMenu> {
     /** A small name below a button that has room for it. */
     private void label(GuiGraphics g, int i) {
         Slot s = menu.slots.get(i);
-        if (!s.isActive() || !Text.tag(s.getItem(), "frame").isEmpty()) return;
+        String frame = Text.tag(s.getItem(), "frame");
+        if (!s.isActive() || !frame.isEmpty() && !frame.equals("on")) return;
         if (i % 9 > 0 && menu.slots.get(i - 1).isActive() || i % 9 < 8 && menu.slots.get(i + 1).isActive()) return;
         String name = font.plainSubstrByWidth(s.getItem().getHoverName().getString().replaceAll("§.", ""), 92);
         g.pose().pushPose();

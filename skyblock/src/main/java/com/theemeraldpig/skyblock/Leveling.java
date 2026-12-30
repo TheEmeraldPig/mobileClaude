@@ -50,7 +50,11 @@ public final class Leveling {
         VITALITY("§aVitality", Items.GOLDEN_APPLE, "+1 health (half a heart)", Attributes.MAX_HEALTH, 1, Operation.ADD_VALUE),
         AGILITY("§bAgility", Items.SUGAR, "+0.5% speed", Attributes.MOVEMENT_SPEED, 0.005, Operation.ADD_MULTIPLIED_BASE),
         INTELLIGENCE("§9Intelligence", Items.ENCHANTED_BOOK, "+3% relic power, -1% relic cooldown", null, 0, null),
-        FORTUNE("§6Fortune", Items.EMERALD, "+2% money from jobs and dungeons", Attributes.LUCK, 0.02, Operation.ADD_VALUE);
+        FORTUNE("§6Fortune", Items.EMERALD, "+2% money from jobs and dungeons", Attributes.LUCK, 0.02, Operation.ADD_VALUE),
+        PRECISION("§ePrecision", Items.TARGET, "+0.5% chance of a critical hit", null, 0, null),
+        FEROCITY("§4Ferocity", Items.REDSTONE, "+1.5% critical damage (from 150%)", null, 0, null),
+        TOUGHNESS("§3Toughness", Items.SHIELD, "-0.5% damage taken", null, 0, null),
+        RECOVERY("§2Recovery", Items.GLISTERING_MELON_SLICE, "heals 0.02 health a second", null, 0, null);
 
         final String title, about;
         final Item icon;
@@ -68,7 +72,10 @@ public final class Leveling {
         }
 
         String key() { return "point:" + name().toLowerCase(Locale.ROOT); }
-        int of(ServerPlayer p) { return (int) PlayerData.of(p).stat(key()); }
+        String plain() { return title.substring(2); }
+        /** Points, gear and blessings together. */
+        int of(ServerPlayer p) { return (int) PlayerData.of(p).stat(key()) + extra(p); }
+        int extra(ServerPlayer p) { return Gear.bonus(p, this) + Dungeon.bonus(p, this); }
     }
 
     static long xpFor(int level) {
@@ -124,6 +131,8 @@ public final class Leveling {
         long fish = p.getStats().getValue(Stats.CUSTOM.get(Stats.FISH_CAUGHT)), caught = fish - d.stat("fish");
         if (caught != 0) d.count(p, "fish", caught);
         work(p, Job.FISHER, caught);
+        int recovery = Stat.RECOVERY.of(p);
+        if (recovery > 0 && p.isAlive()) p.heal(0.02f * recovery);
         apply(p);
     }
 
@@ -170,7 +179,8 @@ public final class Leveling {
                 level < MAX_LEVEL ? "§7XP: §f" + (d.stat("xp") - xpFor(level)) + "/" + (xpFor(level + 1) - xpFor(level)) : "§6Highest level!",
                 "§7Stat points to spend: §f" + free(d), "§8Work and dungeons give XP"));
             for (Stat s : Stat.values()) {
-                g.set(18 + 2 * s.ordinal(), Text.look(Text.icon(s.icon, s.title + " §f" + d.stat(s.key()) + "/" + MAX_POINTS, "§7Each point: " + s.about, "",
+                int extra = s.extra(p);
+                g.set(18 + 2 * s.ordinal(), Text.look(Text.icon(s.icon, s.title + " §f" + d.stat(s.key()) + "/" + MAX_POINTS, "§7Each point: " + s.about, extra > 0 ? "§b+" + extra + " from gear and blessings" : null, "",
                     "§eClick §7to add 1", "§eShift-click §7to add 10"), "stat_" + s.name().toLowerCase(Locale.ROOT)), c -> {
                     spend(p, s, c.shift() ? 10 : 1);
                     g.redraw();

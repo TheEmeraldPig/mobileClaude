@@ -68,7 +68,7 @@ public final class Text {
         Map.entry(Items.RED_CONCRETE, "minus"), Map.entry(Items.LIME_CONCRETE, "plus"), Map.entry(Items.IRON_BARS, "locked"), Map.entry(Items.SPYGLASS, "range"),
         Map.entry(Items.RED_STAINED_GLASS_PANE, "locked"), Map.entry(Items.SPAWNER, "spawner"), Map.entry(Items.ARMOR_STAND, "pickup"), Map.entry(Items.POTION, "booster"),
         Map.entry(Items.COMPARATOR, "settings"), Map.entry(Items.STONE_BUTTON, "controls"), Map.entry(Items.RED_BED, "home"), Map.entry(Items.RED_BANNER, "sethome"),
-        Map.entry(Items.MAP, "measure"));
+        Map.entry(Items.MAP, "measure"), Map.entry(Items.SMITHING_TABLE, "forge"));
 
     /** Gives an item an icon from the resource pack. */
     public static ItemStack look(ItemStack stack, String icon) {
@@ -86,7 +86,7 @@ public final class Text {
         return "";
     }
 
-    private static final List<String> KINDS = List.of("key", "crate", "relic", "addon", "robot", "use", "wand");
+    private static final List<String> KINDS = List.of("key", "crate", "relic", "addon", "robot", "use", "wand", "core");
 
     /** Sets the name (null keeps the current one) and adds lore lines after any that exist. */
     public static ItemStack dress(ItemStack stack, String name, String... lore) {

@@ -81,32 +81,39 @@ public class HunterTests implements FabricGameTest {
         h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
         ServerPlayer p = player(h);
         PlayerData d = PlayerData.of(p);
-        h.assertTrue(Dungeon.enter(p, Dungeon.Rank.S) == null, "level not checked");
+        h.assertTrue(Dungeon.enter(p, Theme.CRYPT, Dungeon.Mode.RAID, Dungeon.Rank.S) == null, "level not checked");
         Leveling.xp(p, 10_000_000);
         BlockPos start = p.blockPosition();
         double before = d.balance;
-        Dungeon run = Dungeon.enter(p, Dungeon.Rank.E);
-        h.assertTrue(run != null && Dungeon.inside(p) && run.mobs.size() == 3, "did not start");
+        Dungeon run = Dungeon.enter(p, Theme.CRYPT, Dungeon.Mode.RAID, Dungeon.Rank.E);
+        // Real clients answer when they have arrived; nothing can hurt them before that.
+        p.hasChangedDimension();
+        h.assertTrue(run != null && Dungeon.inside(p) && run.dens.size() == 5 && run.mobs().isEmpty(), "did not start");
+        int[] ahead = {0};
         h.onEachTick(() -> {
-            if (Dungeon.of(p) == run) {
-                p.setHealth(p.getMaxHealth());
-                List.copyOf(run.mobs).forEach(m -> m.hurt(p.serverLevel().damageSources().playerAttack(p), 10000));
-            }
+            if (Dungeon.of(p) != run) return;
+            p.setHealth(p.getMaxHealth());
+            // Visits one den after another; the boss is locked in until the others are done.
+            Dungeon.Den den = run.dens.stream().filter(x -> !x.cleared).findFirst().orElse(null);
+            if (den == null) return;
+            if (ahead[0]++ < 60 && run.cleared == 0) den = run.dens.get(4);
+            run.visit(den);
+            h.assertTrue(run.cleared == 4 || !run.dens.get(4).awake, "boss woke behind the seal");
+            List.copyOf(run.mobs()).forEach(m -> m.hurt(p.serverLevel().damageSources().playerAttack(p), 100000));
         });
-        h.runAfterDelay(120, () -> {
-            h.assertTrue(run.room == 4 && d.stat("gates") == 1, "room " + run.room + ", gates " + d.stat("gates"));
+        h.runAfterDelay(300, () -> {
+            h.assertTrue(run.cleared == 5 && d.stat("gates") == 1, "dens " + run.cleared + ", gates " + d.stat("gates"));
             h.assertTrue(d.balance >= before + 1500, "not paid");
-            h.assertTrue(Dungeon.cooldown(d, Dungeon.Rank.E) > 0, "no cooldown");
-            BlockPos chest = new BlockPos(100_008, 201, 4 * 16 + 8);
-            h.assertTrue(p.serverLevel().getBlockState(chest).is(Blocks.CHEST) || p.getX() > 100_060, "no reward chest");
+            h.assertTrue(Dungeon.cooldown(d, Dungeon.Mode.RAID, Dungeon.Rank.E) > 0, "no cooldown");
+            h.assertTrue(p.serverLevel().getBlockState(run.middle(run.dens.get(4))).is(Blocks.CHEST), "no reward chest");
         });
-        h.runAfterDelay(760, () -> {
+        h.runAfterDelay(960, () -> {
             h.assertTrue(Dungeon.of(p) == null && p.blockPosition().closerThan(start, 2), "not brought back");
             h.succeed();
         });
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
     public void everyGateWorksAndDyingIsSafe(GameTestHelper h) {
         h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
         ServerPlayer p = player(h);
@@ -115,22 +122,30 @@ public class HunterTests implements FabricGameTest {
         next(h, p, start, 0);
     }
 
+    private static PlayerData d(ServerPlayer p) {
+        return PlayerData.of(p);
+    }
+
     private static void next(GameTestHelper h, ServerPlayer p, BlockPos start, int i) {
-        if (i == Dungeon.Rank.values().length) {
+        if (i == 15) {
             h.succeed();
             return;
         }
         p.setOnGround(true);
-        Dungeon run = Dungeon.enter(p, Dungeon.Rank.values()[i]);
+        Dungeon run = Dungeon.enter(p, Theme.values()[i % 5], Dungeon.Mode.values()[i / 5], Dungeon.Rank.values()[i % 6]);
+        // Real clients answer when they have arrived; nothing can hurt them before that.
+        p.hasChangedDimension();
         h.assertTrue(run != null, "gate " + i + " did not open");
-        BlockPos wall = new BlockPos(p.getBlockX(), 200, 0);
-        h.assertTrue(!p.serverLevel().getBlockState(wall).isAir(), "not built");
+        BlockPos ground = p.blockPosition().below();
+        h.assertTrue(Dungeon.inside(p) && !p.serverLevel().getBlockState(ground).isAir(), "not built");
+        var place = p.serverLevel();
+        d(p).stats.keySet().removeIf(k -> k.matches("(gate|waves|rush):.*"));
         p.invulnerableTime = 0;
         p.hurt(p.serverLevel().damageSources().genericKill(), 100000);
         h.assertTrue(p.isAlive() && p.getHealth() == p.getMaxHealth(), "died");
         h.runAfterDelay(3, () -> {
             h.assertTrue(Dungeon.of(p) == null && p.blockPosition().closerThan(start, 2), "not thrown out");
-            h.assertTrue(p.serverLevel().getBlockState(wall).isAir(), "dungeon left behind");
+            h.assertTrue(place.getBlockState(ground).isAir(), "dungeon left behind");
             next(h, p, start, i + 1);
         });
     }

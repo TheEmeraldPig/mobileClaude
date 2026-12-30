@@ -24,6 +24,7 @@
 
 - A Fabric mod for Minecraft 1.21.1 (Java 21, Mojang mappings). See `skyblock/README.md`.
 - Menus are vanilla chest menus on the server; keep them working without the resource pack. `SkyScreen` only draws them differently.
+- Dungeon blocks, monsters and armor are drawn by `skyblock/tools/art.py`; caves are planned in `Cave.java`, which must keep every den reachable.
 - New menu buttons and items need an icon in `skyblock/tools/icons.py`; new quests need a place in `Quests.TREES`.
 - Updates must never break old worlds or configs: read "Working on it" in the README before renaming anything saved, and raise `mod_version`.
 - `gradle runGametest` must pass, including the check that no recipe makes infinite money.

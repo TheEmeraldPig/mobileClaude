@@ -74,9 +74,16 @@ public final class Config {
 
     public static class Reward {
         public double weight;
-        /** One of: item, money, spawner, key, wand, booster, special. */
+        /** Added to the default crates after 1.3.0, the last version that didn't keep track of single rewards. */
+        transient boolean late;
+
+        String key() {
+            return ("key".equals(type) ? "crate" : type) + ":" + id + ":" + count + ":" + money + ":" + boost + ":" + name;
+        }
+
+        /** One of: item, money, spawner, crate, wand, booster, special. */
         public String type = "item";
-        /** The item, the mob, or the crate a key is for. */
+        /** The item, the mob, or the crate. */
         public String id;
         public int count = 1;
         public double money;
@@ -88,7 +95,7 @@ public final class Config {
 
     public static class Crate {
         public String id, name, color, icon;
-        /** Price of one key; 0 means keys can't be bought. */
+        /** Price of one; 0 means it can't be bought. */
         public double keyPrice;
         public List<Reward> rewards = new ArrayList<>();
 
@@ -139,7 +146,7 @@ public final class Config {
         general = updater.read("general.json", General.class, new General(), null);
         shop = updater.<List<Category>>read("shop.json", new TypeToken<List<Category>>() {}.getType(), Defaults.shop(), updater::mergeShop);
         crates = updater.<List<Crate>>read("crates.json", new TypeToken<List<Crate>>() {}.getType(), Defaults.crates(),
-            (mine, defaults) -> updater.mergeById("crate:", mine, defaults, c -> c.id));
+            updater::mergeCrates);
         challenges = updater.<List<Challenge>>read("challenges.json", new TypeToken<List<Challenge>>() {}.getType(), Defaults.challenges(),
             (mine, defaults) -> updater.mergeById("challenge:", mine, defaults, c -> c.id));
         updater.finish();
@@ -163,11 +170,13 @@ public final class Config {
         }
         crates.removeIf(c -> c == null || c.id == null || c.rewards == null);
         for (Crate c : crates) {
+            // What a key to a crate was before 1.4.0 is now the crate itself.
+            for (Reward r : c.rewards) if (r != null && "key".equals(r.type)) r.type = "crate";
             c.rewards.removeIf(r -> {
                 boolean bad = r == null || r.weight <= 0 || switch (String.valueOf(r.type)) {
                     case "item" -> r.id == null || Text.item(r.id) == Items.AIR;
                     case "spawner" -> r.id == null || Text.entity(r.id) == null;
-                    case "key" -> crate(r.id) == null;
+                    case "crate" -> crate(r.id) == null;
                     case "special" -> !Special.exists(r.id);
                     case "money", "wand", "booster" -> false;
                     default -> true;

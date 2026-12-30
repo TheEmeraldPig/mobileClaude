@@ -123,6 +123,24 @@ final class ConfigUpdater {
         return changed;
     }
 
+    /** Rewards are followed one by one since 1.4.0. Before that a file has every default that isn't marked late. */
+    boolean mergeCrates(List<Config.Crate> mine, List<Config.Crate> defaults) {
+        boolean changed = mergeById("crate:", mine, defaults, c -> c.id);
+        for (Config.Crate d : defaults) {
+            String prefix = "crate:" + d.id + "/";
+            boolean followed = known.stream().anyMatch(k -> k.startsWith(prefix));
+            Config.Crate m = mine.stream().filter(c -> c != null && d.id.equals(c.id)).findFirst().orElse(null);
+            for (Config.Reward r : new ArrayList<>(d.rewards)) {
+                offered.add(prefix + r.key());
+                if (followed ? known.contains(prefix + r.key()) : !r.late) continue;
+                if (m == null || m.rewards == null || m.rewards.stream().anyMatch(x -> x != null && x.key().equals(r.key()))) continue;
+                m.rewards.add(r);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     void finish() {
         if (failed || !fromFirstVersion && known.containsAll(offered)) return;
         known.addAll(offered);

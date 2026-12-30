@@ -63,7 +63,7 @@ ICONS = {
     # Upgrades, stats and jobs
     "up_generator": "r 1 1 14 14 gray; r 3 3 5 5 sky; r 9 4 11 6 gold; r 5 9 7 11 red; r 11 10 12 12 lime", "up_spawner_speed": "e 1 1 14 14 white; l 7 7 7 3 black 1; l 7 7 11 9 red 1",
     "up_reaper": "l 3 14 11 3 brown 2; p 11 1 4 1 1 7 6 4 12 5 gray", "up_sell_bonus": "e 1 4 10 13 gold; e 3 6 8 11 y; r 11 1 12 6 lime; r 9 3 14 4 lime",
-    "up_crops": "l 7 14 7 6 green 2; e 1 3 7 7 lime; e 8 1 14 6 lime", "up_key_luck": KEY.format("lime"),
+    "up_crops": "l 7 14 7 6 green 2; e 1 3 7 7 lime; e 8 1 14 6 lime", "up_key_luck": CRATE.format("green", "lime"),
     "stat_strength": SWORD.format("red", "gold"), "stat_vitality": HEART.format("red"), "stat_agility": "r 4 1 8 9 sky; r 4 9 13 12 sky; r 4 13 13 14 white; p 4 2 1 1 1 6 4 7 white",
     "stat_intelligence": "e 2 1 13 12 blue; e 4 3 8 6 sky; r 4 12 11 14 gold", "stat_fortune": CLOVER.format("lime"),
     "job_miner": PICK.format("gray"), "job_farmer": "l 4 14 11 3 brown 2; p 11 1 3 2 4 5 12 5 gray", "job_lumberjack": "l 4 14 10 4 brown 2; p 8 1 14 3 13 9 9 6 6 5 gray",
@@ -81,12 +81,39 @@ for name, a, b in (("speed", "y", BOLT.format("y")), ("amount", "lime", "r 7 5 8
                    ("xp", "blue", "e 5 5 10 10 lime"), ("range", "red", "e 5 5 10 10 red; r 7 7 8 8 white"), ("still", "gray", "r 5 5 6 10 white; r 9 5 10 10 white"),
                    ("unbound", "purple", "p 7.5 4 8.5 6.5 11 7.5 8.5 8.5 7.5 11 6.5 8.5 4 7.5 6.5 6.5 pink")):
     ICONS["addon_" + name] = CHIP.format(a) + b
-for name, a, b in (("common", "green", "lime"), ("rare", "blue", "sky"), ("epic", "purple", "pink"), ("legendary", "orange", "y"), ("spawner", "pink", "white"), ("gadget", "cyan", "white")):
+for name, a, b in (("common", "green", "lime"), ("rare", "blue", "sky"), ("epic", "purple", "pink"), ("legendary", "orange", "y"), ("spawner", "pink", "white"), ("gadget", "cyan", "white"), ("dungeon", "dark", "cyan")):
     ICONS["crate_" + name], ICONS["key_" + name] = CRATE.format(a, b), KEY.format(b if b not in ("white", "pink") else a)
 for name, a, b in (("e", "green", "lime"), ("d", "cyan", "sky"), ("c", "blue", "sky"), ("b", "purple", "pink"), ("a", "red", "orange"), ("s", "gold", "y")):
     ICONS["gate_" + name] = GATE.format(a, b)
 for name, a, b in (("farmer", "lime", "black"), ("miner", "orange", "y"), ("lumberjack", "tan", "lime"), ("hunter", "red", "y")):
     ICONS["robot_" + name] = BOT.format(a, b if b != "black" else "sky")
+
+# Dungeons: themes, modes, forge, blessings and weapons (gear_KIND_THEME)
+THEMES = (("crypt", "gray", "lime", "bone"), ("frost", "sky", "white", "blue"), ("overgrown", "green", "lime", "brown"),
+          ("inferno", "red", "y", "orange"), ("void", "purple", "pink", "night"))
+WEAPONS = {"blade": "l 6 9 13 2 {0} 3; l 7 8 13 2 {1} 1; l 3 7 8 12 {2} 2; l 2 13 5 10 dark 2",
+           "greataxe": "l 3 14 10 5 {2} 2; p 7 1 14 1 14 8 11 8 7 4 {0}; p 6 3 3 6 6 9 9 6 {0}; l 11 2 13 5 {1} 1",
+           "dagger": "p 6 8 11 2 13 2 13 4 8 10 {0}; l 8 8 12 3 {1} 1; l 4 8 7 11 {2} 2; l 3 12 5 10 dark 2",
+           "scythe": "l 3 14 10 3 {2} 2; p 11 1 5 1 1 6 1 8 5 5 12 5 {0}; l 3 5 9 2 {1} 1",
+           "staff": "l 2 14 10 6 {2} 2; e 7 1 14 8 {0}; e 9 3 12 6 {1}; r 6 7 7 8 dark"}
+for name, a, b, c in THEMES:
+    ICONS["theme_" + name] = GATE.format(a, b)
+    ICONS["core_" + name] = f"p 7.5 1 13 5 13 10 7.5 14 2 10 2 5 {a}; p 7.5 4 10 7.5 7.5 11 5 7.5 {b}"
+    for w, text in WEAPONS.items(): ICONS[f"gear_{w}_{name}"] = text.format(a, b, c)
+ICONS.update({
+    "mode_raid": "r 2 3 13 14 dark; r 5 6 10 14 purple; r 2 1 4 3 dark; r 6 1 9 3 dark; r 11 1 13 3 dark", "mode_waves": "l 1 5 14 5 red 2; l 1 9 14 9 orange 2; l 1 13 14 13 y 2; p 7.5 0 11 4 4 4 red",
+    "mode_rush": "e 2 1 13 11 bone; r 5 10 10 14 bone; r 4 5 6 7 red; r 9 5 11 7 red; p 1 1 4 1 3 5 gold; p 14 1 11 1 12 5 gold",
+    "forge": "r 2 4 13 7 dark; r 5 8 10 10 dark; r 3 11 12 13 dark; r 6 1 9 3 orange", "forge_upgrade": "r 1 9 8 12 dark; r 3 13 6 14 dark; l 6 8 12 2 gray 3; p 12 8 15 12 9 12 lime",
+    "forge_reroll": "e 1 1 14 14 purple; e 4 4 11 11 -; p 11 0 15 5 9 6 purple; e 6 6 9 9 y", "forge_tier": "p 7.5 1 14 7 1 7 gold; p 7.5 7 14 13 1 13 orange",
+    "forge_salvage": "l 2 2 12 12 gray 2; r 7 1 14 5 red; r 1 10 5 14 sky; r 10 11 13 14 sky", "essence": "p 7.5 1 12 8 11 13 4 13 3 8 cyan; e 6 8 9 11 white",
+    "stat_precision": "e 1 1 14 14 red; e 4 4 11 11 -; r 7 0 8 5 red; r 7 10 8 15 red; r 0 7 5 8 red; r 10 7 15 8 red; r 7 7 8 8 y",
+    "stat_ferocity": "l 3 1 6 14 red 2; l 7 1 10 14 red 2; l 11 1 14 14 red 2", "stat_toughness": "p 2 1 13 1 13 8 7.5 14 2 8 gray; p 7.5 3 11 3 11 8 7.5 12 sky",
+    "stat_recovery": "r 5 1 10 14 lime; r 1 5 14 10 lime; r 6 3 7 4 white",
+    "buff_leech": HEART.format("purple"), "buff_executioner": "l 4 14 9 5 brown 2; p 6 1 14 2 13 10 8 6 red", "buff_shield": "p 2 1 13 1 13 8 7.5 14 2 8 gold; r 7 3 8 10 y; r 5 5 10 6 y",
+    "buff_wisdom": "e 2 1 13 12 blue; e 4 3 8 6 sky; r 4 12 11 14 gold", "cat_dungeon": "r 1 1 14 14 purple; r 1 5 14 5 black; r 1 10 14 10 black; r 5 1 5 5 black; r 10 5 10 10 black; r 5 10 5 14 black",
+})
+for name, stat in (("might", "strength"), ("vigor", "vitality"), ("haste", "agility"), ("focus", "precision"), ("fury", "ferocity"), ("ward", "toughness")):
+    ICONS["buff_" + name] = ICONS["stat_" + stat]
 
 
 def rgb(c, by=1.0):
@@ -151,7 +178,7 @@ def frame(name, size, edge, inner, fill, glow=None):
 icons = {k: draw(v) for k, v in sorted(ICONS.items())}
 for name, img in icons.items():
     save(f"textures/item/{name}.png", img)
-    held = name.startswith(("relic_dagger", "relic_blade", "relic_staff", "wand"))
+    held = name.startswith(("relic_dagger", "relic_blade", "relic_staff", "wand", "gear_"))
     write(f"assets/soloskyblock/models/item/{name}.json",
           {"parent": "minecraft:item/" + ("handheld" if held else "generated"), "textures": {"layer0": "soloskyblock:item/" + name}})
 frame("panel", 32, (60, 170, 235, 255), (18, 60, 110, 255), (12, 18, 36, 244), (150, 225, 255, 255))
@@ -161,6 +188,7 @@ frame("cell", 16, (38, 62, 104, 255), (24, 38, 68, 255), (22, 34, 62, 255))
 frame("cell_hover", 16, (150, 225, 255, 255), (50, 110, 170, 255), (36, 70, 116, 255))
 frame("node_open", 16, (110, 130, 170, 255), (60, 76, 110, 255), (34, 46, 76, 255))
 frame("node_ready", 16, (255, 214, 90, 255), (190, 130, 30, 255), (92, 66, 24, 255))
+frame("node_on", 16, (255, 214, 90, 255), (190, 130, 30, 255), (92, 66, 24, 255))
 frame("node_done", 16, (110, 220, 100, 255), (40, 130, 60, 255), (22, 66, 40, 255))
 frame("node_locked", 16, (50, 52, 66, 255), (34, 36, 48, 255), (24, 26, 36, 255))
 write("pack.mcmeta", {"pack": {"pack_format": 34, "description": "Icons and menus for Solo Skyblock"}})

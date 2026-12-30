@@ -41,6 +41,7 @@ public final class Commands {
         for (String name : List.of("quests", "challenges")) d.register(page(name, Quests.QuestsPage::new));
         d.register(page("stats", Leveling.StatsPage::new));
         d.register(page("dungeon", Dungeon.GatesPage::new));
+        d.register(page("forge", Gear.ForgePage::new));
         d.register(page("robots", Menus.RobotsPage::new));
         d.register(page("shop", Menus.ShopPage::new)
             .then(argument("category", StringArgumentType.word())
@@ -88,16 +89,27 @@ public final class Commands {
                 c.getSource().sendSuccess(() -> Text.of(problems.isEmpty() ? "§aConfig reloaded." : "§eReloaded with problems:\n§7" + String.join("\n", problems)), true);
                 return 1;
             }))
+            .then(literal("den").executes(c -> {
+                // For looking at dungeons without walking.
+                Dungeon run = Dungeon.of(c.getSource().getPlayerOrException());
+                if (run != null) run.dens.stream().filter(x -> !x.cleared).findFirst().ifPresent(run::visit);
+                return run == null ? 0 : 1;
+            }))
             .then(literal("money").then(argument("player", EntityArgument.player())
                 .then(argument("amount", DoubleArgumentType.doubleArg(0)).executes(c -> {
                     PlayerData.of(EntityArgument.getPlayer(c, "player")).balance = DoubleArgumentType.getDouble(c, "amount");
                     return done(c, "Balance set.");
                 }))))
-            .then(literal("key").then(argument("player", EntityArgument.player())
+            .then(literal("xp").then(argument("player", EntityArgument.player())
+                .then(argument("amount", IntegerArgumentType.integer(1)).executes(c -> {
+                    Leveling.xp(EntityArgument.getPlayer(c, "player"), IntegerArgumentType.getInteger(c, "amount"));
+                    return done(c, "Done.");
+                }))))
+            .then(literal("crate").then(argument("player", EntityArgument.player())
                 .then(argument("crate", StringArgumentType.word())
                     .suggests((c, b) -> SharedSuggestionProvider.suggest(Config.crates.stream().map(x -> x.id), b))
                     .then(argument("count", IntegerArgumentType.integer(1, 1000)).executes(c -> {
-                        Rewards.giveKey(EntityArgument.getPlayer(c, "player"), StringArgumentType.getString(c, "crate"), IntegerArgumentType.getInteger(c, "count"));
+                        Rewards.giveCrate(EntityArgument.getPlayer(c, "player"), StringArgumentType.getString(c, "crate"), IntegerArgumentType.getInteger(c, "count"));
                         return done(c, "Done.");
                     })))))
             .then(literal("item").then(argument("player", EntityArgument.player())

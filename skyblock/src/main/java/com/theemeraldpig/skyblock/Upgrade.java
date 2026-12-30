@@ -12,7 +12,7 @@ public enum Upgrade {
     REAPER(Items.NETHERITE_SWORD, "Reaper", 10, 4000, 2.0, "Kill more of a mob stack with each blow", l -> (1 + 2 * l) + " mobs per kill"),
     SELL_BONUS(Items.GOLD_INGOT, "Sell Bonus", 10, 5000, 2.0, "Everything sells for more", l -> "+" + 5 * l + "% sell price"),
     CROPS(Items.WHEAT, "Crop Growth", 5, 2000, 2.5, "Crops near you grow faster", l -> "+" + 50 * l + "% growth"),
-    KEY_LUCK(Items.TRIPWIRE_HOOK, "Key Luck", 5, 7500, 2.5, "Find more crate keys while you play", l -> "+" + 25 * l + "% key chance");
+    KEY_LUCK(Items.TRIPWIRE_HOOK, "Crate Luck", 5, 7500, 2.5, "Find more crates while you play", l -> "+" + 25 * l + "% crate chance");
 
     public final Item icon;
     public final String title;

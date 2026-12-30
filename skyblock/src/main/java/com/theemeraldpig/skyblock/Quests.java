@@ -69,6 +69,12 @@ public final class Quests {
             clear_b 6 2 clear_c
             clear_a 8 2 clear_b
             clear_s 8 0 clear_a
+            boss1 2 1 gate1
+            wave1 4 1 boss1
+            wave2 6 1 wave1
+            forge1 2 3 gate1
+            forge2 4 3 forge1
+            legend1 6 3 forge2
             hunter1 2 4 gate1
             hunter2 4 4 hunter1
             hunter3 6 4 hunter2
@@ -233,7 +239,7 @@ public final class Quests {
             Config.Challenge before = n == null || n.parent == null ? null : quest(n.parent);
             ItemStack icon = Text.icon(Text.item(c.icon), (claimed ? "§a" : open ? "§e" : "§8") + "§l" + c.name,
                 "§7" + describe(c), Menus.bar((double) d.stat(c.stat) / c.target) + " §7" + Math.min(d.stat(c.stat), c.target) + "/" + c.target, "",
-                "§7Reward: §a" + Text.money(c.money) + (key == null ? "" : "§7 and a " + key.color + key.name + " Key"),
+                "§7Reward: §a" + Text.money(c.money) + (key == null ? "" : "§7 and a " + key.color + key.name + " Crate"),
                 claimed ? "§aClaimed" : ready ? "§a§lClick to claim!" : !open && before != null ? "§cClaim §f" + before.name + "§c first" : null);
             Text.tag(icon, "frame", claimed ? "done" : ready ? "ready" : open ? "open" : "locked");
             g.set(slot, ready ? Text.glint(icon) : icon, x -> {
@@ -260,6 +266,10 @@ public final class Quests {
             case "level" -> "Reach island level " + ch.target;
             case "hunter" -> "Reach level " + ch.target;
             case "gates" -> "Clear " + ch.target + (ch.target == 1 ? " dungeon" : " dungeons");
+            case "bosses" -> "Beat " + ch.target + " dungeon bosses";
+            case "waves" -> "Survive " + ch.target + " waves in Endless Waves";
+            case "forged" -> "Upgrade dungeon gear " + ch.target + " times";
+            case "legendary" -> "Get a Legendary or Mythic piece of gear";
             case "relics" -> "Use relic powers " + ch.target + " times";
             case "robots" -> "Have " + ch.target + (ch.target == 1 ? " robot" : " robots") + " placed at once";
             case "addons" -> "Install " + ch.target + " spawner addons";

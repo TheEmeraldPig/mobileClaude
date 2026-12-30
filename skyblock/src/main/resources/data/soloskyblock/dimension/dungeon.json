@@ -1,0 +1,18 @@
+{
+  "type": "soloskyblock:dungeon",
+  "generator": {
+    "type": "minecraft:noise",
+    "settings": "soloskyblock:empty",
+    "biome_source": {
+      "type": "minecraft:checkerboard",
+      "biomes": [
+        "soloskyblock:crypt",
+        "soloskyblock:frost",
+        "soloskyblock:overgrown",
+        "soloskyblock:inferno",
+        "soloskyblock:void"
+      ],
+      "scale": 7
+    }
+  }
+}

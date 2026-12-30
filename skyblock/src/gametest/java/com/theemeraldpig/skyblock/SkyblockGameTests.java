@@ -279,16 +279,16 @@ public class SkyblockGameTests implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
-    public void cratesUseAKeyAndPayOut(GameTestHelper h) {
+    public void cratesOpenAndPayOut(GameTestHelper h) {
         ServerPlayer p = player(h);
         PlayerData d = PlayerData.of(p);
         Config.Crate crate = Config.crate("legendary");
         long opened = d.stat("crates");
         Crates.open(p, crate);
-        h.assertTrue(d.pendingCrate.isEmpty(), "opened without a key");
-        Economy.give(p, Special.key(crate, 1), 3);
+        h.assertTrue(d.pendingCrate.isEmpty(), "opened without a crate");
+        Economy.give(p, Special.crate(crate), 3);
         Crates.open(p, crate);
-        h.assertTrue(Crates.keys(p, crate) == 2, "should use one key");
+        h.assertTrue(Crates.owned(p, crate) == 2, "should use one crate");
         h.assertFalse(d.pendingCrate.isEmpty(), "reward should be remembered");
         h.runAfterDelay(250, () -> {
             h.assertTrue(d.pendingCrate.isEmpty() && d.stat("crates") == opened + 1, "animation never finished");
@@ -297,7 +297,7 @@ public class SkyblockGameTests implements FabricGameTest {
             p.closeContainer();
             h.assertTrue(d.pendingCrate.isEmpty() && d.stat("crates") == opened + 2, "closing early lost the reward");
             Crates.openAll(p, crate);
-            h.assertTrue(Crates.keys(p, crate) == 0, "keys left over");
+            h.assertTrue(Crates.owned(p, crate) == 0, "crates left over");
             // Every reward can be made.
             for (Config.Crate c : Config.crates) for (Config.Reward r : c.rewards) {
                 h.assertFalse(Crates.icon(p, c, r).isEmpty(), "empty reward");

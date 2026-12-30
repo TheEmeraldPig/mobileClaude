@@ -40,6 +40,8 @@ public class UpdateTests implements FabricGameTest {
                 .replaceFirst("\\{\\s*\"item\": \"minecraft:gravel\"[^}]*},", "");
             Files.writeString(shop, text);
             String c = Files.readString(crates);
+            c = c.replaceFirst("\\{\\s*\"weight\": [0-9.]+,\\s*\"type\": \"item\",\\s*\"id\": \"minecraft:oak_log\"[^}]*},", "");
+            h.assertFalse(c.contains("oak_log"), "the test could not delete the reward");
             Files.writeString(crates, c.replace("\"id\": \"epic\",\n    \"name\"", "\"id\": \"my_own\",\n    \"name\""));
             Files.writeString(dir.resolve("general.json"), Files.readString(dir.resolve("general.json")).replaceFirst("\"mobMaxStack\": \\d+", "\"mobMaxStack\": 77"));
 
@@ -49,6 +51,11 @@ public class UpdateTests implements FabricGameTest {
                 h.assertTrue(Config.shop.stream().map(x -> x.id).distinct().count() == Config.shop.size(), "shop page added twice");
                 h.assertTrue(Config.crate("gadget") != null && Config.crate("my_own") != null, "crates missing");
                 h.assertTrue(Config.crate("epic") == null, "deleted crate came back");
+                h.assertTrue(Config.crate("dungeon") != null && category("dungeon") != null && category("dungeon").items.size() == 15, "dungeon crate or blocks missing");
+                List<Config.Reward> common = Config.crate("common").rewards;
+                h.assertTrue(common.stream().filter(r -> "loot:0:0".equals(r.id)).count() == 1, "new crate reward missing or doubled");
+                h.assertTrue(common.stream().noneMatch(r -> "minecraft:oak_log".equals(r.id)), "deleted crate reward came back");
+                h.assertTrue(common.stream().filter(r -> r.type.equals("crate") && r.id.equals("rare")).count() == 1, "key reward should be one crate now");
                 h.assertTrue(Config.challenges.stream().filter(x -> x.id.equals("robot1")).count() == 1, "new challenge missing or doubled");
                 List<Config.ShopItem> blocks = category("blocks").items;
                 h.assertTrue(blocks.stream().anyMatch(i -> i.item.equals("minecraft:dirt") && i.buy == 99), "changed price was reset");

@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Counters for challenges, free keys, daily rewards and boosters. */
+/** Counters for challenges, free crates, daily rewards and boosters. */
 public final class Rewards {
     private static final long HOUR = 3_600_000L;
 
@@ -39,7 +39,7 @@ public final class Rewards {
         // Not for cane or melons, which could be placed and broken over and over.
         if (crop && Crops.replanted(state) != null) Leveling.work(p, Leveling.Job.FARMER, 1);
         if (log || ore || crop || state.is(Blocks.COBBLESTONE) || state.is(Blocks.STONE)) {
-            luckyKey(p, Config.general.miningKeyChance);
+            luckyCrate(p, Config.general.miningKeyChance);
         }
     }
 
@@ -56,23 +56,23 @@ public final class Rewards {
         d.count(p, "kills", kills);
         d.count(p, "kill:" + mob, kills);
         Leveling.work(p, Leveling.Job.SLAYER, kills);
-        luckyKey(p, 1 - Math.pow(1 - Config.general.mobKeyChance, kills));
+        luckyCrate(p, 1 - Math.pow(1 - Config.general.mobKeyChance, kills));
     }
 
-    private static void luckyKey(ServerPlayer p, double chance) {
+    private static void luckyCrate(ServerPlayer p, double chance) {
         if (p.isCreative()) return;
         chance *= 1 + 0.25 * (SkyData.get(p.server).upgrade(Upgrade.KEY_LUCK) + Enchants.level(p, "key_finder"));
         if (p.getRandom().nextDouble() >= chance) return;
         double r = p.getRandom().nextDouble();
-        giveKey(p, r < 0.02 ? "epic" : r < 0.15 ? "rare" : "common", 1);
+        giveCrate(p, r < 0.02 ? "epic" : r < 0.15 ? "rare" : "common", 1);
     }
 
-    /** Gives a key and says so. Ignores crates that were taken out of the config. */
-    public static void giveKey(ServerPlayer p, String crateId, int n) {
+    /** Gives a crate and says so. Ignores crates that were taken out of the config. */
+    public static void giveCrate(ServerPlayer p, String crateId, int n) {
         Config.Crate c = Config.crate(crateId);
         if (c == null) return;
-        Economy.give(p, Special.key(c, 1), n);
-        Text.send(p, "You got §f" + n + "x " + c.color + c.name + " Key§7!");
+        Economy.give(p, Special.crate(c), n);
+        Text.send(p, "You got §f" + n + "x " + c.color + c.name + " Crate§7!");
         Sounds.levelUp(p);
     }
 
@@ -98,7 +98,7 @@ public final class Rewards {
         double money = dailyMoney(d.streak);
         d.pay(money);
         Text.send(p, "Day §f" + d.streak + "§7 reward: §a" + Text.money(money));
-        giveKey(p, d.streak % 7 == 0 ? "epic" : d.streak % 3 == 0 ? "rare" : "common", 1);
+        giveCrate(p, d.streak % 7 == 0 ? "epic" : d.streak % 3 == 0 ? "rare" : "common", 1);
         d.count(p, "dailies", 1);
     }
 
@@ -110,7 +110,7 @@ public final class Rewards {
         }
         d.pay(c.money);
         Text.send(p, "§aClaimed §f" + c.name + "§a: " + Text.money(c.money));
-        if (c.key != null) giveKey(p, c.key, 1);
+        if (c.key != null) giveCrate(p, c.key, 1);
         Sounds.levelUp(p);
     }
 
@@ -118,7 +118,7 @@ public final class Rewards {
         PlayerData d = PlayerData.of(p);
         d.playTicks++;
         int every = Config.general.commonKeyMinutes * 1200;
-        if (every > 0 && d.playTicks % every == 0) giveKey(p, "common", 1);
+        if (every > 0 && d.playTicks % every == 0) giveCrate(p, "common", 1);
         if (d.boostTicks > 0 && --d.boostTicks == 0) {
             d.boostMult = 1;
             Text.send(p, "§eYour sell booster ran out.");

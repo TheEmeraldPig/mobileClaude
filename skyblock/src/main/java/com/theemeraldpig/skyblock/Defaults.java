@@ -361,6 +361,23 @@ final class Defaults {
             relic:staff 30000
             relic:whistle 50000
             """));
+        all.add(category("dungeon", "§5§lDungeon Blocks", "crying_obsidian", """
+            soloskyblock:crypt_rock 8 0
+            soloskyblock:crypt_bricks 12 0
+            soloskyblock:crypt_lamp 60 0
+            soloskyblock:frost_rock 8 0
+            soloskyblock:frost_bricks 12 0
+            soloskyblock:frost_lamp 60 0
+            soloskyblock:overgrown_rock 8 0
+            soloskyblock:overgrown_bricks 12 0
+            soloskyblock:overgrown_lamp 60 0
+            soloskyblock:inferno_rock 8 0
+            soloskyblock:inferno_bricks 12 0
+            soloskyblock:inferno_lamp 60 0
+            soloskyblock:void_rock 8 0
+            soloskyblock:void_bricks 12 0
+            soloskyblock:void_lamp 60 0
+            """));
         return all;
     }
 
@@ -381,7 +398,7 @@ final class Defaults {
         for (String line : lines.split("\n")) {
             if (line.isBlank()) continue;
             String[] w = line.strip().split(" ");
-            c.items.add(new Config.ShopItem("minecraft:" + w[0], null, Double.parseDouble(w[1]), Double.parseDouble(w[2])));
+            c.items.add(new Config.ShopItem(w[0].contains(":") ? w[0] : "minecraft:" + w[0], null, Double.parseDouble(w[1]), Double.parseDouble(w[2])));
         }
         return c;
     }
@@ -392,19 +409,19 @@ final class Defaults {
             money(20, 500), money(10, 1200), item(14, "iron_ingot", 16), item(12, "cooked_beef", 24),
             item(12, "bone_meal", 32), item(8, "oak_log", 48), item(8, "gold_ingot", 8), item(5, "diamond", 2),
             gear(4, "iron_pickaxe", "§aMiner's Friend", "efficiency", 3, "unbreaking", 2),
-            booster(4, 1.5, 10), spawner(2, "chicken", 1), key(1, "rare", 1)));
+            booster(4, 1.5, 10), spawner(2, "chicken", 1), box(1, "rare", 1)));
         all.add(crate("rare", "Rare", "§9", "blue_shulker_box", 12000,
             money(20, 3000), money(10, 7000), item(14, "diamond", 6), item(12, "golden_apple", 4),
             item(12, "experience_bottle", 32), item(8, "emerald", 12),
             gear(6, "diamond_pickaxe", "§9Deepcutter", "efficiency", 4, "unbreaking", 3, "fortune", 2),
             gear(6, "diamond_sword", "§9Mob Slicer", "sharpness", 4, "looting", 2, "unbreaking", 3),
-            booster(5, 1.5, 20), spawner(3, "pig", 1), spawner(2, "zombie", 1), key(1.5, "epic", 1), wand(0.5)));
+            booster(5, 1.5, 20), spawner(3, "pig", 1), spawner(2, "zombie", 1), box(1.5, "epic", 1), wand(0.5)));
         all.add(crate("epic", "Epic", "§5", "purple_shulker_box", 50000,
             money(20, 12000), money(10, 30000), item(14, "diamond", 24), item(10, "netherite_scrap", 2),
             item(10, "enchanted_golden_apple", 1), item(8, "shulker_box", 2),
             gear(7, "diamond_chestplate", "§5Skyguard Plate", "protection", 4, "unbreaking", 3, "mending", 1),
             gear(7, "diamond_pickaxe", "§5Voidbreaker", "efficiency", 5, "unbreaking", 3, "fortune", 3, "mending", 1),
-            booster(5, 2, 20), spawner(4, "skeleton", 1), spawner(3, "creeper", 1), key(1.5, "legendary", 1), wand(1.5)));
+            booster(5, 2, 20), spawner(4, "skeleton", 1), spawner(3, "creeper", 1), box(1.5, "legendary", 1), wand(1.5)));
         all.add(crate("legendary", "Legendary", "§6", "yellow_shulker_box", 200000,
             money(20, 50000), money(8, 150000), item(12, "netherite_ingot", 2), item(8, "elytra", 1),
             item(8, "totem_of_undying", 3), item(6, "beacon", 1),
@@ -420,7 +437,40 @@ final class Defaults {
             special(10, "addon:xp", 1), special(8, "robot:farmer", 1), special(7, "robot:miner", 1), special(5, "addon:speed", 1),
             special(4, "robot:lumberjack", 1), special(3, "addon:amount", 1), special(3, "addon:drops", 1),
             special(2, "robot:hunter", 1), special(2, "scroll", 1)));
+        all.add(crate("dungeon", "Dungeon", "§3", "cyan_shulker_box", 40000,
+            special(18, "loot:1:1", 1), special(16, "loot:2:2", 1), special(9, "loot:3:3", 1), special(3, "loot:4:4", 1), special(0.5, "loot:5:5", 1),
+            special(8, "core:crypt", 3), special(8, "core:frost", 3), special(7, "core:overgrown", 3), special(6, "core:inferno", 3), special(5, "core:void", 3),
+            special(8, "elixir", 2), special(5, "relic:heart", 1), special(3, "relic:staff", 1), special(2, "relic:whistle", 1), special(1, "relic:blade", 1)));
+        more(all, "common", item(8, "apple", 32), item(8, "coal", 48), item(7, "redstone", 48), item(6, "lapis_lazuli", 24), item(5, "arrow", 64), item(5, "slime_ball", 12),
+            item(4, "ender_pearl", 4), item(4, "name_tag", 2), gear(4, "iron_sword", "§aTraining Sword", "sharpness", 2, "unbreaking", 2),
+            gear(3, "fishing_rod", "§aLucky Rod", "luck_of_the_sea", 2, "lure", 2), special(3, "loot:0:0", 1), special(1.5, "loot:1:0", 1), special(1, "mystery_book", 1),
+            spawner(1, "pig", 1), booster(1, 2, 5));
+        more(all, "rare", item(8, "gold_block", 4), item(7, "blaze_rod", 12), item(6, "ghast_tear", 4), item(6, "phantom_membrane", 8), item(5, "honey_bottle", 16),
+            item(4, "ender_chest", 1), gear(5, "iron_chestplate", "§9Watchman's Plate", "protection", 4, "unbreaking", 3), gear(4, "bow", "§9Windpiercer", "power", 4, "unbreaking", 3),
+            gear(4, "diamond_axe", "§9Timberfall", "efficiency", 4, "unbreaking", 3), special(5, "mystery_book", 1), special(4, "loot:1:1", 1), special(2.5, "loot:2:1", 1),
+            special(3, "core:crypt", 2), special(3, "core:frost", 2), special(2, "elixir", 1), special(2, "repair_kit", 1), special(1, "relic:feather", 1));
+        more(all, "epic", item(7, "emerald_block", 6), item(6, "netherite_ingot", 1), item(5, "wither_skeleton_skull", 1), item(4, "trident", 1), item(4, "totem_of_undying", 1),
+            gear(6, "diamond_helmet", "§5Skyguard Helm", "protection", 4, "respiration", 3, "unbreaking", 3, "mending", 1),
+            gear(6, "diamond_boots", "§5Cloudwalkers", "protection", 4, "feather_falling", 4, "unbreaking", 3, "mending", 1),
+            gear(5, "bow", "§5Starfall", "power", 5, "infinity", 1, "punch", 2, "unbreaking", 3), special(5, "loot:2:3", 1), special(3, "loot:3:3", 1),
+            special(4, "mystery_book", 3), special(4, "core:overgrown", 4), special(4, "core:inferno", 4), special(3, "elixir", 3), special(3, "addon:speed", 1),
+            special(2, "relic:heart", 1), special(2, "relic:dagger", 1), special(1.5, "robot:hunter", 1));
+        more(all, "legendary", item(6, "nether_star", 2), item(5, "diamond_block", 24), item(5, "enchanted_golden_apple", 5), item(3, "heavy_core", 1), item(3, "dragon_egg", 1),
+            gear(6, "netherite_chestplate", "§6§lTitan's Heart", "protection", 6, "thorns", 3, "unbreaking", 5, "mending", 1),
+            gear(6, "netherite_axe", "§6§lSkysplitter", "sharpness", 6, "efficiency", 7, "unbreaking", 5, "mending", 1), special(6, "loot:3:5", 1), special(4, "loot:4:5", 1),
+            special(1, "loot:5:5", 1), special(5, "core:void", 8), special(5, "scroll", 2), special(4, "relic:whistle", 1), special(3, "relic:blade", 1),
+            special(4, "addon:amount", 2), special(4, "addon:drops", 2), special(3, "elixir", 10));
+        more(all, "spawner", spawner(9, "rabbit", 1), spawner(8, "spider", 1), spawner(6, "zombie", 2), spawner(3, "cow", 4), spawner(3, "creeper", 2), spawner(2, "witch", 1),
+            special(6, "addon:range", 1), special(5, "addon:xp", 1), special(3, "addon:speed", 1), special(2, "addon:amount", 1));
+        more(all, "gadget", special(6, "elixir", 1), special(5, "book:telekinesis:1", 1), special(5, "book:timber:1", 1), special(4, "book:vein_miner:1", 1), special(4, "book:auto_smelt:1", 1),
+            special(3, "relic:feather", 1), special(2, "relic:heart", 1), special(2, "addon:unbound", 1), special(2, "loot:2:2", 1), wand(1));
         return all;
+    }
+
+    /** Rewards added to a crate after 1.3.0; see Reward.late. Put new ones here or in a crate, never remove or change old ones without need. */
+    private static void more(List<Config.Crate> all, String id, Config.Reward... rewards) {
+        for (Config.Reward r : rewards) r.late = true;
+        for (Config.Crate c : all) if (c.id.equals(id)) c.rewards.addAll(List.of(rewards));
     }
 
     private static Config.Crate crate(String id, String name, String color, String icon, double price, Config.Reward... rewards) {
@@ -445,7 +495,7 @@ final class Defaults {
 
     private static Config.Reward item(double w, String id, int n) { return reward(w, "item", "minecraft:" + id, n); }
     private static Config.Reward spawner(double w, String mob, int n) { return reward(w, "spawner", "minecraft:" + mob, n); }
-    private static Config.Reward key(double w, String crate, int n) { return reward(w, "key", crate, n); }
+    private static Config.Reward box(double w, String crate, int n) { return reward(w, "crate", crate, n); }
     private static Config.Reward special(double w, String id, int n) { return reward(w, "special", id, n); }
     private static Config.Reward wand(double w) { return reward(w, "wand", null, 1); }
 
@@ -519,6 +569,12 @@ final class Defaults {
             gate1 | Gate Crasher | ender_eye | gates | 1 | 1000 | common
             gate2 | Raider | ender_eye | gates | 25 | 30000 | epic
             gate3 | Dungeon Master | dragon_head | gates | 100 | 200000 | legendary
+            boss1 | Boss Slayer | wither_skeleton_skull | bosses | 10 | 5000 | rare
+            wave1 | Holding the Line | shield | waves | 25 | 6000 | rare
+            wave2 | Last One Standing | shield | waves | 250 | 60000 | legendary
+            forge1 | Blacksmith | anvil | forged | 5 | 3000 | rare
+            forge2 | Master Smith | netherite_ingot | forged | 50 | 50000 | epic
+            legend1 | Legendary | nether_star | legendary | 1 | 25000 | epic
             fish1 | Gone Fishing | fishing_rod | fish | 25 | 1500 | common
             fish2 | Angler | cod | fish | 250 | 12000 | rare
             fish3 | Sea Legend | pufferfish | fish | 1500 | 80000 | legendary

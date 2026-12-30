@@ -27,7 +27,7 @@ public final class Menus {
 
     static final List<Tab> TABS = List.of(new Tab("home", Items.RED_BED, "Home", MainPage::new), new Tab("shop", Items.EMERALD, "Shop", ShopPage::new),
         new Tab("quests", Items.WRITABLE_BOOK, "Quests", Quests.QuestsPage::new), new Tab("stats", Items.NETHER_STAR, "Stats", Leveling.StatsPage::new),
-        new Tab("dungeon", Items.ENDER_EYE, "Dungeons", Dungeon.GatesPage::new), new Tab("crates", Items.ENDER_CHEST, "Crates", CratesPage::new),
+        new Tab("dungeon", Items.ENDER_EYE, "Dungeons", Dungeon.GatesPage::new), new Tab("forge", Items.SMITHING_TABLE, "Forge", Gear.ForgePage::new), new Tab("crates", Items.ENDER_CHEST, "Crates", CratesPage::new),
         new Tab("upgrades", Items.ANVIL, "Upgrades", UpgradesPage::new), new Tab("robots", Items.DISPENSER, "Robots", RobotsPage::new),
         new Tab("island", Items.GRASS_BLOCK, "Island", IslandPage::new));
 
@@ -92,11 +92,11 @@ public final class Menus {
             head.set(DataComponents.PROFILE, new ResolvableProfile(p.getGameProfile()));
             g.set(4, head);
             g.set(19, Text.icon(Items.EMERALD, "§a§lShop", "§7Buy and sell items", "§7and buy mob spawners"), c -> g.show(new ShopPage()));
-            g.set(21, Text.icon(Items.ENDER_CHEST, "§d§lCrates", "§7Open lootboxes with keys", "§7You have §f" + Crates.allKeys(p) + "§7 keys"),
+            g.set(21, Text.icon(Items.ENDER_CHEST, "§d§lCrates", "§7Lootboxes full of rewards", "§7You have §f" + Crates.allOwned(p) + "§7 crates"),
                 c -> g.show(new CratesPage()));
             g.set(23, Text.icon(Items.ANVIL, "§6§lUpgrades", "§7Better ore generator, faster", "§7spawners, higher prices..."), c -> g.show(new UpgradesPage()));
             long ready = Quests.ready(d);
-            ItemStack book = Text.icon(Items.WRITABLE_BOOK, "§e§lQuests", "§7Six quest trees that pay", "§7money and keys",
+            ItemStack book = Text.icon(Items.WRITABLE_BOOK, "§e§lQuests", "§7Six quest trees that pay", "§7money and crates",
                 ready > 0 ? "§a" + ready + " ready to claim!" : null);
             g.set(25, ready > 0 ? Text.glint(book) : book, c -> g.show(new Quests.QuestsPage()));
             g.set(29, Text.icon(Items.HOPPER, "§a§lSell All", "§7Sell everything the shop takes", "§7from your inventory",
@@ -114,13 +114,14 @@ public final class Menus {
             g.set(33, Text.icon(Items.GRASS_BLOCK, "§2§lIsland", "§7Level: §b" + data.level + " §8(best " + data.bestLevel + ")",
                 "§7Go home, set your home and", "§7work out your island level"), c -> g.show(new IslandPage()));
             g.set(53, balance(p));
-            g.set(40, Text.icon(Items.DISPENSER, "§b§lRobots", "§7Farm, mine, chop and hunt for you", "§7Placed: §f" + data.robots.size() + "/" + Config.general.maxRobots,
+            g.set(38, Text.icon(Items.DISPENSER, "§b§lRobots", "§7Farm, mine, chop and hunt for you", "§7Placed: §f" + data.robots.size() + "/" + Config.general.maxRobots,
                 "§8Buy them in the shop"), c -> g.show(new RobotsPage()));
             long points = Leveling.free(d);
             ItemStack stats = Text.icon(Items.NETHER_STAR, "§b§lStats and Jobs", "§7Level: §f" + Leveling.level(d), "§7Get paid for work, level up", "§7and grow stronger",
                 points > 0 ? "§a" + points + " points to spend!" : null);
-            g.set(38, stats, c -> g.show(new Leveling.StatsPage()));
-            g.set(42, Text.icon(Items.ENDER_EYE, "§5§lDungeons", "§7Fight through gates for money,", "§7XP, keys and relics"), c -> g.show(new Dungeon.GatesPage()));
+            g.set(36, stats, c -> g.show(new Leveling.StatsPage()));
+            g.set(42, Text.icon(Items.ENDER_EYE, "§5§lDungeons", "§7Five kinds, three modes, six ranks:", "§7money, XP, crates, relics and gear"), c -> g.show(new Dungeon.GatesPage()));
+            g.set(44, Text.icon(Items.SMITHING_TABLE, "§3§lForge", "§7Upgrade dungeon weapons", "§7and armor"), c -> g.show(new Gear.ForgePage()));
             g.set(49, Text.icon(Items.OAK_SIGN, "§7Sidebar: " + (d.sidebar ? "§aon" : "§coff"), "§7Click to change"), c -> {
                 d.sidebar = !d.sidebar;
                 g.redraw();
@@ -264,8 +265,6 @@ public final class Menus {
     }
 
     public static class CratesPage extends ListPage<Config.Crate> {
-        private static final double BLOCK_PRICE = 1000;
-
         @Override
         public String title() {
             return "§8Crates";
@@ -290,10 +289,10 @@ public final class Menus {
         void drawEntry(Gui g, int slot, Config.Crate crate) {
             // Spread the first few crates across the middle of the screen.
             int at = Config.crates.size() <= 7 ? 19 + slot : slot;
-            int keys = Crates.keys(g.player, crate);
-            ItemStack icon = Text.look(Text.icon(Text.item(crate.icon), crate.title(), "§7Your keys: §f" + keys, "",
-                "§eLeft-click §7open", "§eShift-left §7open all at once", "§eRight-click §7see rewards, buy keys"), "crate_" + crate.id);
-            g.set(at, keys > 0 ? Text.glint(icon) : icon, c -> {
+            int owned = Crates.owned(g.player, crate);
+            ItemStack icon = Text.look(Text.icon(Text.item(crate.icon), crate.title(), "§7You have: §f" + owned, "",
+                "§eLeft-click §7open", "§eShift-left §7open all at once", "§eRight-click §7see rewards, buy one"), "crate_" + crate.id);
+            g.set(at, owned > 0 ? Text.glint(icon) : icon, c -> {
                 if (c.right()) g.show(new CratePage(crate));
                 else if (c.shift()) {
                     Crates.openAll(g.player, crate);
@@ -333,17 +332,13 @@ public final class Menus {
         @Override
         void drawExtra(Gui g) {
             ServerPlayer p = g.player;
-            g.set(49, Text.icon(Items.ENDER_CHEST, "§a§lOpen", "§7Your keys: §f" + Crates.keys(p, crate)), c -> Crates.open(p, crate));
+            g.set(49, Text.icon(Items.ENDER_CHEST, "§a§lOpen", "§7You have: §f" + Crates.owned(p, crate)), c -> Crates.open(p, crate));
             if (crate.keyPrice > 0) {
-                g.set(47, Text.icon(Items.TRIPWIRE_HOOK, "§eBuy a key", "§7Price: §a" + Text.money(crate.keyPrice)), c -> {
-                    if (Economy.charge(p, crate.keyPrice)) Rewards.giveKey(p, crate.id, 1);
+                g.set(47, Text.look(Text.icon(Items.ENDER_CHEST, "§eBuy one", "§7Price: §a" + Text.money(crate.keyPrice)), "crate_" + crate.id), c -> {
+                    if (Economy.charge(p, crate.keyPrice)) Rewards.giveCrate(p, crate.id, 1);
                     g.redraw();
                 });
             }
-            g.set(51, Text.icon(Items.CHEST, "§eBuy a crate block", "§7Decorate your island with it", "§7Price: §a" + Text.money(CratesPage.BLOCK_PRICE)), c -> {
-                if (Economy.charge(p, CratesPage.BLOCK_PRICE)) Economy.give(p, Special.crate(crate), 1);
-                g.redraw();
-            });
         }
     }
 

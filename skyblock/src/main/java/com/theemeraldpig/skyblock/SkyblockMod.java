@@ -27,6 +27,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
@@ -62,7 +63,9 @@ public class SkyblockMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        DungeonBlocks.init();
         Config.load();
+        Combat.init();
         MobStacks.init();
         Recharge.init();
 
@@ -73,6 +76,7 @@ public class SkyblockMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> Dungeon.endAll());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             LATER.clear();
+            Attacks.clear();
             PlacedBlocks.reset();
         });
         ServerTickEvents.END_SERVER_TICK.register(SkyblockMod::tick);
@@ -102,13 +106,14 @@ public class SkyblockMod implements ModInitializer {
         UseItemCallback.EVENT.register((player, level, hand) -> {
             ItemStack stack = player.getItemInHand(hand);
             if (Dungeon.inside(player) && !player.isCreative() && stack.getItem() instanceof BucketItem) return InteractionResultHolder.fail(stack);
-            if (player.isSpectator() || !Text.special(stack)) return InteractionResultHolder.pass(stack);
+            if (player.isSpectator() || !Text.special(stack) || stack.getItem() instanceof ArmorItem) return InteractionResultHolder.pass(stack);
             if (player instanceof ServerPlayer p) useSpecial(p, stack, hand);
             return InteractionResultHolder.success(stack);
         });
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> {
             if (!(level instanceof ServerLevel sl) || !(player instanceof ServerPlayer p)) return true;
-            if (Dungeon.inside(p) && !p.isCreative()) return false;
+            if (Dungeon.inside(p) && state.is(DungeonBlocks.POT)) Dungeon.smash(p, pos);
+            else if (Dungeon.inside(p) && !p.isCreative()) return false;
             if (!state.is(Blocks.SPAWNER) && !state.is(Blocks.ENDER_CHEST)) return true;
             // Sneaking takes the whole stack.
             if (PlacedBlocks.take(p, sl, pos, p.isShiftKeyDown() ? Integer.MAX_VALUE : 1)) return false;
@@ -136,13 +141,8 @@ public class SkyblockMod implements ModInitializer {
             Text.send(p, "Press §eM§7 for the menu. It is in your inventory and the pause screen too.", "menu");
         }
         // The game was closed in the middle of a dungeon.
-        if (Dungeon.inside(p) && Dungeon.of(p) == null) Island.goHome(p);
+        if (Dungeon.lost(p)) Island.goHome(p);
         Crates.deliverPending(p);
-    }
-
-    private static void useKey(ServerPlayer p, ItemStack stack) {
-        Config.Crate c = Config.crate(Text.tag(stack, "key"));
-        if (c != null) later(() -> Crates.open(p, c));
     }
 
     /** Right-clicking with one of the mod's items when the block doesn't matter. */
@@ -150,7 +150,12 @@ public class SkyblockMod implements ModInitializer {
         if (hand != InteractionHand.MAIN_HAND) return;
         Relic relic = Relic.byId(Text.tag(stack, "relic"));
         if (relic != null) later(() -> relic.use(p));
-        else if (!Text.tag(stack, "key").isEmpty()) useKey(p, stack);
+        else if (!Text.tag(stack, "gear").isEmpty()) later(() -> Gear.use(p, stack));
+        else if (!Text.tag(stack, "core").isEmpty()) Text.send(p, "Use cores in the forge.", "forge");
+        else if (Config.crate(Text.tag(stack, "crate")) instanceof Config.Crate c) later(() -> {
+            if (p.isShiftKeyDown()) Crates.openAll(p, c);
+            else Crates.open(p, c);
+        });
         else if (!Text.tag(stack, "use").isEmpty()) Enchants.useItem(p, stack);
         else if (!Text.tag(stack, "addon").isEmpty()) Text.send(p, "Right-click a placed spawner to install this.");
     }
@@ -160,13 +165,13 @@ public class SkyblockMod implements ModInitializer {
         ItemStack stack = player.getItemInHand(hand);
         BlockPos pos = hit.getBlockPos();
         BlockState state = level.getBlockState(pos);
-        boolean special = Text.special(stack), sneaking = player.isShiftKeyDown();
+        boolean special = Text.special(stack) && !(stack.getItem() instanceof ArmorItem), sneaking = player.isShiftKeyDown();
         boolean opens = !sneaking && state.getMenuProvider(level, pos) != null;
         // Relics are held in fights, so chests still have to open with one in hand.
-        if (opens && !Text.tag(stack, "relic").isEmpty()) return InteractionResult.PASS;
+        if ((opens || state.is(DungeonBlocks.ALTAR)) && !(Text.tag(stack, "relic") + Text.tag(stack, "gear")).isEmpty()) return InteractionResult.PASS;
         // Nothing can be built in a dungeon: it would be gone afterwards.
         if (Dungeon.inside(player) && !player.isCreative() && !opens && (stack.getItem() instanceof BlockItem && !special || !Text.tag(stack, "robot").isEmpty()
-            || !Text.tag(stack, "spawner").isEmpty() || !Text.tag(stack, "crate").isEmpty())) return InteractionResult.FAIL;
+            || !Text.tag(stack, "spawner").isEmpty())) return InteractionResult.FAIL;
         if (level.isClientSide) {
             // Don't guess on the client; the server decides.
             return special || state.is(Blocks.SPAWNER) && !sneaking ? InteractionResult.SUCCESS : InteractionResult.PASS;
@@ -175,17 +180,16 @@ public class SkyblockMod implements ModInitializer {
         ServerLevel sl = (ServerLevel) level;
         Placed placed = PlacedBlocks.at(sl, pos);
         if (!Text.tag(stack, "spawner").isEmpty()) return PlacedBlocks.place(p, hand, hit);
-        if (placed != null && placed.crate && !sneaking) {
+        if (placed != null && placed.crate && !sneaking && Text.tag(stack, "crate").isEmpty()) {
             Config.Crate c = Config.crate(placed.type);
             if (c != null) {
                 later(() -> {
-                    if (Crates.keys(p, c) > 0) Crates.open(p, c);
+                    if (Crates.owned(p, c) > 0) Crates.open(p, c);
                     else Gui.open(p, new Menus.CratePage(c));
                 });
             }
             return InteractionResult.SUCCESS;
         }
-        if (!Text.tag(stack, "crate").isEmpty()) return PlacedBlocks.place(p, hand, hit);
         if (!Text.tag(stack, "robot").isEmpty()) return Robots.place(p, hand, hit);
         if (placed != null && !placed.crate && !Text.tag(stack, "addon").isEmpty()) {
             PlacedBlocks.install(p, placed, stack);
@@ -219,6 +223,7 @@ public class SkyblockMod implements ModInitializer {
         PlacedBlocks.tick(server);
         Robots.tick(server);
         Dungeon.tickAll();
+        Attacks.tick();
         if (now % Math.max(1, Config.general.mobMergeIntervalTicks) == 0) server.getAllLevels().forEach(MobStacks::mergeAll);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             Rewards.tick(p);
@@ -227,6 +232,7 @@ public class SkyblockMod implements ModInitializer {
             if (p.containerMenu instanceof Gui g) g.page().tick(g);
             if (now % 20 == 0) {
                 Leveling.tick(p);
+                Crates.convertKeys(p);
                 Relic.tick(p);
                 Sidebar.update(p);
             }

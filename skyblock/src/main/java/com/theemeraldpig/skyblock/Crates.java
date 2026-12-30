@@ -12,36 +12,52 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Keys, rolling and handing out rewards. */
+/** Counting and opening crates, rolling and handing out rewards. */
 public final class Crates {
     private Crates() {}
 
-    public static int keys(ServerPlayer p, Config.Crate crate) {
+    private static boolean is(ItemStack s, Config.Crate crate) {
+        // Keys are from before 1.4.0 and count as crates.
+        return Text.tag(s, "crate").equals(crate.id) || Text.tag(s, "key").equals(crate.id);
+    }
+
+    public static int owned(ServerPlayer p, Config.Crate crate) {
         Inventory inv = p.getInventory();
         int n = 0;
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            ItemStack s = inv.getItem(i);
-            if (Text.tag(s, "key").equals(crate.id)) n += s.getCount();
-        }
+        for (int i = 0; i < inv.getContainerSize(); i++) if (is(inv.getItem(i), crate)) n += inv.getItem(i).getCount();
         return n;
     }
 
-    public static int allKeys(ServerPlayer p) {
-        return Config.crates.stream().mapToInt(c -> keys(p, c)).sum();
+    public static int allOwned(ServerPlayer p) {
+        return Config.crates.stream().mapToInt(c -> owned(p, c)).sum();
     }
 
-    private static boolean takeKey(ServerPlayer p, Config.Crate crate) {
+    /** Turns keys from older versions into crates, wherever the player finds them. */
+    static void convertKeys(ServerPlayer p) {
         Inventory inv = p.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
-            if (Text.tag(s, "key").equals(crate.id)) {
-                s.shrink(1);
-                return true;
-            }
+            Config.Crate c = s.is(Items.TRIPWIRE_HOOK) ? Config.crate(Text.tag(s, "key")) : null;
+            if (c != null) inv.setItem(i, Special.crate(c).copyWithCount(s.getCount()));
         }
-        Text.send(p, "§cYou don't have a " + crate.name + " key. Find them by mining, killing mobs and playing, or buy one in /crates.");
+    }
+
+    private static boolean take(ServerPlayer p, Config.Crate crate) {
+        Inventory inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (!is(inv.getItem(i), crate)) continue;
+            inv.getItem(i).shrink(1);
+            return true;
+        }
+        Text.send(p, "§cYou don't have a " + crate.name + " Crate. §7Find them by mining, killing mobs and playing, or buy one.", "crates");
         Sounds.no(p);
         return false;
+    }
+
+    private static ItemStack loot(Config.Reward r) {
+        Gear.Tier tier = Gear.Tier.values()[r.id.charAt(5) - '0'];
+        return Text.look(Text.icon(Items.NETHER_STAR, tier.color + name(r), "§7A random weapon or piece of armor"),
+            "gear_" + Gear.Kind.values()[tier.ordinal() % 5].id() + "_" + Theme.values()[tier.ordinal() % 5].id());
     }
 
     public static int roll(Config.Crate crate, RandomSource random) {
@@ -53,10 +69,10 @@ public final class Crates {
         return crate.rewards.size() - 1;
     }
 
-    /** Uses up a key and starts the spinning animation. */
+    /** Uses up a crate and starts the spinning animation. */
     public static void open(ServerPlayer p, Config.Crate crate) {
         deliverPending(p);
-        if (!takeKey(p, crate)) return;
+        if (!take(p, crate)) return;
         int won = roll(crate, p.getRandom());
         // Remembered first, so quitting during the animation doesn't lose the reward.
         PlayerData.of(p).pendingCrate = crate.id + ":" + won;
@@ -65,15 +81,15 @@ public final class Crates {
         else Gui.open(p, page);
     }
 
-    /** Opens every key at once and lists what came out. */
+    /** Opens every crate of a kind at once and lists what came out. */
     public static void openAll(ServerPlayer p, Config.Crate crate) {
-        int n = keys(p, crate);
+        int n = owned(p, crate);
         if (n == 0) {
-            takeKey(p, crate);
+            take(p, crate);
             return;
         }
         Map<String, Integer> won = new LinkedHashMap<>();
-        for (int i = 0; i < n && takeKey(p, crate); i++) {
+        for (int i = 0; i < n && take(p, crate); i++) {
             Config.Reward r = crate.rewards.get(roll(crate, p.getRandom()));
             grant(p, r);
             won.merge(name(r), 1, Integer::sum);
@@ -124,7 +140,7 @@ public final class Crates {
     private static ItemStack item(ServerPlayer p, Config.Reward r) {
         return switch (r.type) {
             case "spawner" -> Special.spawner(r.id, 1);
-            case "key" -> Special.key(Config.crate(r.id), 1);
+            case "crate" -> Special.crate(Config.crate(r.id));
             case "wand" -> Special.wand();
             case "special" -> Special.byId(r.id, p.registryAccess());
             default -> {
@@ -149,7 +165,7 @@ public final class Crates {
             case "wand" -> "Sell Wand";
             case "special" -> (r.count > 1 ? r.count + "x " : "") + specialName(r.id);
             case "spawner" -> r.count + "x " + Text.entityName(r.id) + " Spawner";
-            case "key" -> r.count + "x " + Config.crate(r.id).name + " Key";
+            case "crate" -> r.count + "x " + Config.crate(r.id).name + " Crate";
             default -> (r.count > 1 ? r.count + "x " : "") + (r.name != null ? r.name : Text.item(r.id).getDescription().getString());
         };
     }
@@ -161,6 +177,9 @@ public final class Crates {
             case "robot" -> Robot.Kind.byId(w[1]).title + " Robot";
             case "scroll" -> "Overcharge Scroll";
             case "relic" -> "Relic";
+            case "core" -> Theme.byId(w[1]).word + " Core";
+            case "gear" -> "Dungeon Gear";
+            case "loot" -> Gear.plain(Gear.Tier.values()[Integer.parseInt(w[1])]) + " Dungeon Gear (" + Dungeon.Rank.values()[Integer.parseInt(w[2])] + "-Rank)";
             case "elixir" -> "Elixir of Growth";
             case "mystery_book" -> "Mystery Enchant Book";
             case "repair_kit" -> "Repair Kit";
@@ -176,7 +195,8 @@ public final class Crates {
             case "money" -> Text.icon(Items.SUNFLOWER, "§a" + name(r), line);
             case "booster" -> Text.icon(Items.POTION, "§d" + name(r), line);
             default -> {
-                ItemStack s = item(p, r);
+                // Which piece it is gets decided when it is won.
+                ItemStack s = r.type.equals("special") && r.id.startsWith("loot:") ? loot(r) : item(p, r);
                 s.setCount(Math.min(r.count, s.getMaxStackSize()));
                 yield Text.dress(s, null, line);
             }
@@ -209,8 +229,8 @@ public final class Crates {
             g.set(13, Text.look(Text.icon(Items.HOPPER, "§e▼"), "pointer"));
             g.set(31, Text.look(Text.icon(Items.LIME_STAINED_GLASS_PANE, "§e▲"), "pointer_up"));
             if (done) {
-                int left = keys(g.player, crate);
-                g.set(47, Text.icon(Items.TRIPWIRE_HOOK, "§aOpen another", "§7You have §f" + left + "§7 more"), c -> open(g.player, crate));
+                int left = owned(g.player, crate);
+                g.set(47, Text.icon(Items.ENDER_CHEST, "§aOpen another", "§7You have §f" + left + "§7 more"), c -> open(g.player, crate));
                 g.set(51, Text.look(Text.icon(Items.ARROW, "§7Back to crates"), "back"), c -> g.show(new Menus.CratesPage()));
             }
             var panes = new net.minecraft.world.item.Item[] {Items.LIME_STAINED_GLASS_PANE, Items.YELLOW_STAINED_GLASS_PANE,

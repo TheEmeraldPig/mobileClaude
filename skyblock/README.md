@@ -21,27 +21,35 @@ everything. Other keys: **B** shop, **J** quests, **K** stats, **G** dungeons. C
 - **Merging mobs**: the same kinds nearby become one mob with a count. Each kill takes one off. Mobs that die without
   an attacker (fall grinders, drowning) drop loot for the whole stack. Feeding, shearing, naming or leashing takes one
   mob off the stack. Named and tamed mobs never merge.
-- **Crates**: Common, Rare, Epic, Legendary, Spawner and Gadget, opened with keys. Keys come from mining, farming, kills, play
-  time, `/daily`, quests and the crate menu. Crates can also be placed as blocks.
+- **Crates**: Common, Rare, Epic, Legendary, Spawner, Gadget and Dungeon. A crate is an item: right-click to open it, sneak
+  to open all of a kind. They come from mining, farming, kills, play time, `/daily`, quests, dungeons and the crate menu.
 - Killing a mob from a stack recharges your attack at once (`noCooldownOnStackKill`).
 - **Robots** (`/robots`): Farmer, Miner (cobblestone generators), Lumberjack and Hunter. Place one, right-click it for
   its menu, level it up to 10. A chest touching it is filled by itself; from level 3 it can sell instead.
 - **Spawner addons**: Overclock (faster), Multiplier (more mobs), Lucky Charm (more drops), Wisdom Core (more XP), Range
   Tuner (spawn distance 1-10), Stasis Chip (no AI), Unbound Core (ignores spawning rules). Right-click a spawner with one.
 - **Enchanting**: 13 new enchantments (Telekinesis, Auto Smelt, Vein Miner, Timber, Harvester, Stack Slayer, Greed,
-  Beheading, Key Finder, Experience, Swift, Springs, Vitality) from the shop, enchanting tables and Mystery Books, plus
+  Beheading, Crate Finder, Experience, Swift, Springs, Vitality) from the shop, enchanting tables and Mystery Books, plus
   Overcharge Scrolls and Repair Kits.
 - **Jobs** (`/stats`): mining, farming, chopping, fighting and fishing pay money and XP as you do them.
-- **Levels**: up to 100, with 3 stat points each for Strength, Vitality, Agility, Intelligence and Fortune.
-- **Dungeons** (`/dungeon`): gates from E to S rank, each with four rooms and a boss. They pay money, XP, a crate key,
-  chest loot and sometimes a relic. Dying only throws you out. Each gate reopens after 10 minutes of play.
+- **Levels**: up to 100, with 3 stat points each for Strength, Vitality, Agility, Intelligence, Fortune,
+  Precision (critical chance), Ferocity (critical damage), Toughness and Recovery.
+- **Dungeons** (`/dungeon`): caves in their own dimension, different every time, with forks, loops and side caves.
+  - Five kinds, each with its own blocks, monsters, boss and attacks: Forgotten Crypt, Frozen Keep, Overgrown Hive,
+    Ember Forge and Void Citadel. Six ranks, E to S.
+  - Raid: clear four dens in any order to break the seal, then beat the boss. Endless Waves: hold out, a boss every fifth
+    wave. Boss Rush: all five bosses. A trail of lights leads to the nearest thing that is left.
+  - Altars give a choice of three blessings that last until you leave. Smash pots, avoid spikes, look for chests.
+  - Dying only throws you out. Each gate reopens after 10 minutes of play.
+- **Dungeon gear** (`/forge`): five weapons with right-click powers and five armor sets with bonuses for 2 and 4 pieces, in
+  six tiers from Common to Mythic. The forge upgrades, rerolls, raises tiers and salvages for essence and cores.
 - **Relics**: items with a right-click power (dash, leap, storm, heal, shadow wolves...), from the shop and dungeons.
-- **Upgrades**: ore generator, spawner speed, Reaper (more kills per blow), sell bonus, crop growth, key luck.
+- **Upgrades**: ore generator, spawner speed, Reaper (more kills per blow), sell bonus, crop growth, crate luck.
 - **Quests** (`/quests`): six trees (Mining, Nature, Combat, Hunter, Machines, Wealth). Claiming one opens the next.
 - Daily rewards, island level (`/is level`), a sidebar, and rescue from the void.
 - `/is` goes home and `/is sethome` moves home.
 
-With cheats on: `/ssb reload`, `/ssb money`, `/ssb key`, `/ssb spawner`, `/ssb item`.
+With cheats on: `/ssb reload`, `/ssb money`, `/ssb crate`, `/ssb xp`, `/ssb den` (jump to the next den), `/ssb spawner`, `/ssb item`.
 
 ## Updating
 
@@ -59,8 +67,9 @@ The first start writes `config/soloskyblock/`: `general.json`, `shop.json`, `cra
 and `challenges.json` (the quests; ones you add yourself show up under **More**). Edit them and run `/ssb reload`. Delete a file to get its defaults back.
 
 Crate reward types: `item` (`id`, `count`, optional `name` and `enchants`), `money` (`money`), `spawner` (`id`, `count`),
-`key` (`id` is the crate), `booster` (`boost`, `minutes`), `wand` and
-`special` (`id` such as `addon:speed`, `robot:miner`, `book:timber:1`, `relic:dagger`, `mystery_book`, `scroll`, `repair_kit`, `elixir`). A reward's chance is its `weight` out of the total.
+`crate` (`id` is the crate; `key` from older files means the same), `booster` (`boost`, `minutes`), `wand` and
+`special` (`id` such as `addon:speed`, `robot:miner`, `book:timber:1`, `relic:dagger`, `mystery_book`, `scroll`, `repair_kit`, `elixir`, `core:frost`,
+`gear:blade:void:4:3` or `loot:4:3` for a random piece; the numbers are tier 0-5 and rank 0-5). A reward's chance is its `weight` out of the total.
 
 **Icons:** the pack is inside the mod and on by default. To change it, unzip `solo-skyblock-icons.zip` from the release
 into your `resourcepacks` folder, edit the pictures in `assets/soloskyblock/textures`, and put it above the built-in one.
@@ -84,5 +93,9 @@ With the built-in pack off, menus are ordinary chests with Minecraft's own items
 - Icons are drawn by `tools/icons.py` (needs Pillow); run it after adding one. A button gets its icon from the item it
   uses (`Text.LOOKS`) or from `Text.look`. `MenuTests` fails when one is missing from the pack.
 - What a quest asks and pays is in `Defaults`; where it sits in a tree is in `Quests.TREES`.
-- Levels, stats and jobs live in `PlayerData.stats` (`xp`, `point:*`, `job:*`, `gate:*`). Dungeons are built in the
-  overworld at x 100000, y 200 and cleared when the run ends (`Dungeon`).
+- Levels, stats and jobs live in `PlayerData.stats` (`xp`, `point:*`, `job:*`, `gate:*`). Gear is all in item tags
+  (`Gear`); `Gear.Tier`, `Gear.Kind` and `Theme` are saved by name or position, so only add to the end.
+- `Cave` plans a dungeon in a grid, checks that everything can be reached, and builds it in the `soloskyblock:dungeon`
+  dimension; it is cleared when the run ends (`Dungeon`). Each theme's fog and sounds are its biome in `worldgen/biome`.
+  `DungeonModels` holds the monsters' shapes; `tools/art.py` draws blocks, monsters and armor, with matching box positions.
+- New rewards for a crate that exists go in `Defaults.more(...)`, so old configs get them too.

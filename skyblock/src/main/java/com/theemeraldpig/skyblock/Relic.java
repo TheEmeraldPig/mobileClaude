@@ -72,7 +72,7 @@ public enum Relic {
         int mind = Leveling.Stat.INTELLIGENCE.of(p);
         float power = 1 + 0.03f * mind;
         ServerLevel level = p.serverLevel();
-        p.getCooldowns().addCooldown(item, (int) (cooldown * 20 * (1 - 0.01 * mind)));
+        p.getCooldowns().addCooldown(item, (int) (cooldown * 20 * haste(mind)));
         PlayerData.of(p).count(p, "relics", 1);
         switch (this) {
             case FEATHER -> {
@@ -103,9 +103,15 @@ public enum Relic {
         Sounds.play(p, SoundEvents.EVOKER_CAST_SPELL, 0.6f, 1.3f);
     }
 
-    private static void push(ServerPlayer p, Vec3 v) {
-        p.setDeltaMovement(v);
-        p.connection.send(new ClientboundSetEntityMotionPacket(p));
+    /** Gear and blessings can take Intelligence past the cap for points. */
+    static double haste(int mind) {
+        return Math.max(0.35, 1 - 0.01 * mind);
+    }
+
+    static void push(LivingEntity e, Vec3 v) {
+        e.setDeltaMovement(v);
+        e.hasImpulse = true;
+        if (e instanceof ServerPlayer p) p.connection.send(new ClientboundSetEntityMotionPacket(p));
     }
 
     private static void strike(ServerPlayer p, ServerLevel level, double radius, float damage, boolean storm) {

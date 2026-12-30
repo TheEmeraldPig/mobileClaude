@@ -65,7 +65,7 @@ public final class Sidebar {
         l.add("§7Level: §b" + Leveling.level(d) + " §8(" + Dungeon.Rank.of(Leveling.level(d)) + "-Rank)");
         l.add("§7Island level: §b" + data.level);
         l.add("§7Spawners: §d" + spawners);
-        l.add("§7Keys: §e" + Crates.allKeys(p));
+        l.add("§7Crates: §e" + Crates.allOwned(p));
         l.add("§7Mob kills: §c" + String.format(java.util.Locale.ROOT, "%,d", d.stat("kills")));
         if (d.boostTicks > 0) l.add("§6" + d.boostMult + "x sell §7" + Text.time(d.boostTicks / 20));
         l.add("§r§r ");

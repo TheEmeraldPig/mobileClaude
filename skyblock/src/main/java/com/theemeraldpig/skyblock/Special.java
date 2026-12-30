@@ -2,6 +2,7 @@ package com.theemeraldpig.skyblock;
 
 import java.util.Arrays;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -11,7 +12,7 @@ public final class Special {
 
     /**
      * Items named in the shop and in crates: addon:NAME, robot:KIND, book:ENCHANTMENT:LEVEL,
-     * relic:NAME, mystery_book, scroll, repair_kit and elixir.
+     * relic:NAME, core:THEME, gear:KIND:THEME:TIER:RANK (tiers 0-5, ranks 0-5), loot:TIER:RANK, mystery_book, scroll, repair_kit and elixir.
      */
     public static boolean exists(String id) {
         if (id == null) return false;
@@ -21,6 +22,9 @@ public final class Special {
             case "robot" -> w.length == 2 && Robot.Kind.byId(w[1]) != null;
             case "book" -> w.length == 3 && Enchants.IDS.contains(w[1]) && w[2].matches("[1-9]");
             case "relic" -> w.length == 2 && Relic.byId(w[1]) != null;
+            case "loot" -> w.length == 3 && w[1].matches("[0-5]") && w[2].matches("[0-5]");
+            case "core" -> w.length == 2 && Theme.byId(w[1]) != null;
+            case "gear" -> w.length == 5 && Gear.Kind.byId(w[1]) != null && Theme.byId(w[2]) != null && w[3].matches("[0-5]") && w[4].matches("[0-5]");
             case "mystery_book", "scroll", "repair_kit", "elixir" -> w.length == 1;
             default -> false;
         };
@@ -33,6 +37,13 @@ public final class Special {
             case "robot" -> robot(Robot.Kind.byId(w[1]), 1);
             case "book" -> Enchants.book(registries, w[1], Integer.parseInt(w[2]));
             case "relic" -> Relic.byId(w[1]).stack(registries);
+            case "loot" -> {
+                RandomSource r = RandomSource.create();
+                yield Gear.make(r, Gear.Kind.values()[r.nextInt(Gear.Kind.values().length)], Theme.values()[r.nextInt(Theme.values().length)],
+                    Gear.Tier.values()[Integer.parseInt(w[1])], Integer.parseInt(w[2]));
+            }
+            case "core" -> Gear.core(Theme.byId(w[1]));
+            case "gear" -> Gear.make(RandomSource.create(), Gear.Kind.byId(w[1]), Theme.byId(w[2]), Gear.Tier.values()[Integer.parseInt(w[3])], Integer.parseInt(w[4]));
             case "elixir" -> consumable(new ItemStack(Items.DRAGON_BREATH), id, "§b§lElixir of Growth", "§7Right-click for §b500 XP");
             case "mystery_book" -> consumable(new ItemStack(Items.BOOK), id, "§d§lMystery Enchant Book",
                 "§7Right-click for a random", "§7skyblock enchantment");
@@ -66,15 +77,9 @@ public final class Special {
             "§7Place it on or near the same kind", "§7of spawner to §fmerge§7 them.");
     }
 
-    public static ItemStack key(Config.Crate crate, int count) {
-        ItemStack s = Text.tag(new ItemStack(Items.TRIPWIRE_HOOK, count), "key", crate.id);
-        return Text.glint(Text.dress(s, crate.color + "§l" + crate.name + " Key",
-            "§7Right-click to open a " + crate.color + crate.name + " Crate"));
-    }
-
     public static ItemStack crate(Config.Crate crate) {
         ItemStack s = Text.tag(new ItemStack(Items.ENDER_CHEST), "crate", crate.id);
-        return Text.glint(Text.dress(s, crate.title(), "§7Place it on your island, then", "§7right-click it to open it with a key."));
+        return Text.glint(Text.dress(s, crate.title(), "§eRight-click §7to open it", "§eSneak and right-click §7to open all"));
     }
 
     public static ItemStack wand() {

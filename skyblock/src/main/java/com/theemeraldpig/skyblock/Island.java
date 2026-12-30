@@ -81,8 +81,7 @@ public final class Island {
             for (int i = 0; i < items.length; i++) c.setItem(i, items[i]);
             Config.Crate common = Config.crate("common");
             if (common != null) {
-                c.setItem(18, Special.crate(common));
-                c.setItem(19, Special.key(common, 2));
+                c.setItem(19, Special.crate(common).copyWithCount(3));
             }
         }
     }
@@ -146,12 +145,12 @@ public final class Island {
         }
         data.level = (int) (points[0] / 100);
         if (data.level > data.bestLevel) {
-            int gained = data.level - data.bestLevel, keys = data.level / 10 - data.bestLevel / 10;
+            int gained = data.level - data.bestLevel, crates = data.level / 10 - data.bestLevel / 10;
             data.bestLevel = data.level;
             PlayerData d = PlayerData.of(p);
             d.pay(gained * 500.0);
             Text.send(p, "§aNew best island level! §7Reward: §a" + Text.money(gained * 500.0));
-            if (keys > 0) Rewards.giveKey(p, "rare", keys);
+            if (crates > 0) Rewards.giveCrate(p, "rare", crates);
             if (data.level > d.stat("level")) d.count(p, "level", data.level - d.stat("level"));
         }
         return data.level;

@@ -26,7 +26,7 @@ import org.lwjgl.glfw.GLFW;
 
 public class SkyblockClient implements ClientModInitializer {
     /** What each key does, as the command it sends; the menu comes first. */
-    private static final List<String> COMMANDS = List.of("menu", "shop", "quests", "stats", "dungeon", "crates", "upgrades", "robots", "island menu", "island", "sellall", "daily");
+    private static final List<String> COMMANDS = List.of("menu", "shop", "quests", "stats", "dungeon", "crates", "upgrades", "robots", "island menu", "island", "sellall", "daily", "forge");
     private static final int[] DEFAULTS = {GLFW.GLFW_KEY_M, GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_J, GLFW.GLFW_KEY_K, GLFW.GLFW_KEY_G};
     static final List<KeyMapping> KEYS = Stream.iterate(0, i -> i < COMMANDS.size(), i -> i + 1).map(i -> new KeyMapping(
         "key.soloskyblock." + COMMANDS.get(i).replace(' ', '_'), i < DEFAULTS.length ? DEFAULTS[i] : GLFW.GLFW_KEY_UNKNOWN, "key.categories.soloskyblock")).toList();
@@ -48,6 +48,7 @@ public class SkyblockClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        DungeonModels.init();
         KEYS.forEach(KeyBindingHelper::registerKeyBinding);
         ClientPlayNetworking.registerGlobalReceiver(Recharge.TYPE, (payload, context) -> Recharge.fill(context.player()));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
