@@ -63,7 +63,7 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 public final class Guests {
     /** Never sent: a client that knows this channel has a version of the mod that fits. */
     public record Hello() implements CustomPacketPayload {
-        public static final Type<Hello> TYPE = new Type<>(DungeonBlocks.id("hello_1"));
+        public static final Type<Hello> TYPE = new Type<>(DungeonBlocks.id("hello_2"));
         static final StreamCodec<FriendlyByteBuf, Hello> CODEC = StreamCodec.unit(new Hello());
 
         @Override

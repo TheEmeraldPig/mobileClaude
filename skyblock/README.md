@@ -142,7 +142,7 @@ With the built-in pack off, menus are ordinary chests with Minecraft's own items
 - `Guests` is for players without the mod: while something is written for one, our blocks, items and monsters are swapped
   for vanilla ones. Whatever new thing is registered needs a stand-in there (`MarketTests` checks this), solid stand-ins
   must not be smaller than the real block, and nothing may depend on client code. Clients say that they have the mod by
-  knowing the `hello_1` channel; raise the number when an older mod on the client would no longer fit.
+  knowing the `hello_2` channel; raise the number when an older mod on the client would no longer fit.
 - Their resource pack: `tools/guestpack.py` makes the extra parts from our pictures and shapes, `tools/guestpack.sh` zips it. The
   release workflow gives its address to the build (`-PpackUrl`, `-PpackSha`); a jar built without them offers no pack. With the
   pack, blocks are sent as unused states of vanilla blocks and icons as numbered models on paper. `Puppet` builds monsters
