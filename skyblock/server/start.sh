@@ -5,7 +5,8 @@ cd "$(dirname "$0")" || exit 1
 MEMORY=3G
 
 java=java
-if ! java -version 2>&1 | grep -Eq 'version "(2[1-9]|[3-9][0-9])'; then
+# Fabric for 1.21.1 doesn't run on every newer Java, so only 21 will do.
+if ! java -version 2>&1 | grep -q 'version "21'; then
     java=$(find java -name java -path '*/bin/java' 2>/dev/null | head -1)
     if [ -z "$java" ]; then
         echo "Getting Java 21 (about 45 MB, only the first time)..."

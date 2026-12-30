@@ -73,8 +73,8 @@ jobs:
           echo no | start || true
           if [ -e eula.txt ]; then echo "it started without a yes"; exit 1; fi
           (echo yes | start > log.txt 2>&1) &
-          for i in $(seq 180); do grep -q 'Done (' log.txt && break; sleep 1; done
-          cat log.txt; ls java
+          for i in $(seq 180); do grep -qE 'Done \(|Exception|could not' log.txt && break; sleep 1; done
+          cat log.txt; ls
           grep -q 'Done (' log.txt
           grep -q 'soloskyblock' server.properties
           if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM java.exe; else pkill java; fi
