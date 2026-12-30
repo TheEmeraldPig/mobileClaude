@@ -30,18 +30,18 @@ final class Defaults {
         return !FIRST.contains(slash < 0 ? key : key.substring(0, slash));
     }
 
-    /** Worst first. A price below 0 makes it a staff rank. */
+    /** Worst first. Gems below 0 makes it a staff rank. */
     static List<Config.Rank> ranks() {
         return new ArrayList<>(List.of(
-            new Config.Rank("member", "", "gray", "minecraft:paper", 0, 0, 0, false),
-            new Config.Rank("vip", "&a[VIP]", "green", "minecraft:emerald", 50_000, 10, 0, false),
-            new Config.Rank("mvp", "&b[MVP]", "aqua", "minecraft:diamond", 500_000, 20, 15, false),
-            new Config.Rank("elite", "&d[ELITE]", "light_purple", "minecraft:amethyst_shard", 5_000_000, 35, 30, true),
-            new Config.Rank("legend", "&6&l[LEGEND]", "gold", "minecraft:nether_star", 50_000_000, 50, 50, true),
-            new Config.Rank("helper", "&3[Helper]", "dark_aqua", "minecraft:book", -1, 0, 0, false),
-            new Config.Rank("mod", "&2[Mod]", "dark_green", "minecraft:shield", -1, 0, 0, false),
-            new Config.Rank("admin", "&c[Admin]", "red", "minecraft:redstone", -1, 0, 0, false),
-            new Config.Rank("owner", "&4&l[Owner]", "dark_red", "minecraft:nether_star", -1, 0, 0, false)));
+            new Config.Rank("member", "", "gray", "minecraft:paper", 0, 2, 0, 0, false),
+            new Config.Rank("vip", "&a[VIP]", "green", "minecraft:emerald", 50, 3, 10, 0, false),
+            new Config.Rank("mvp", "&b[MVP]", "aqua", "minecraft:diamond", 500, 4, 20, 15, false),
+            new Config.Rank("elite", "&d[ELITE]", "light_purple", "minecraft:amethyst_shard", 5_000, 5, 35, 30, true),
+            new Config.Rank("legend", "&6&l[LEGEND]", "gold", "minecraft:nether_star", 50_000, 5, 50, 50, true),
+            new Config.Rank("helper", "&3[Helper]", "dark_aqua", "minecraft:book", -1, 2, 0, 0, false),
+            new Config.Rank("mod", "&2[Mod]", "dark_green", "minecraft:shield", -1, 2, 0, 0, false),
+            new Config.Rank("admin", "&c[Admin]", "red", "minecraft:redstone", -1, 2, 0, 0, false),
+            new Config.Rank("owner", "&4&l[Owner]", "dark_red", "minecraft:nether_star", -1, 2, 0, 0, false)));
     }
 
     // "item buy sell", 0 for not sold / not bought

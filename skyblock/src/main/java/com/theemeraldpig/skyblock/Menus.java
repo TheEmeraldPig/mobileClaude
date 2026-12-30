@@ -126,6 +126,7 @@ public final class Menus {
                 p.closeContainer();
                 Hub.go(p);
             });
+            g.set(45, Text.look(Text.icon(Items.ARMOR_STAND, "§b§lProfiles", "§7You are playing profile §f" + (d.profile + 1), "§7Start again on another island and", "§7switch between them, or reset one"), "profiles"), c -> g.show(new Profiles.ProfilesPage()));
             g.set(47, Text.look(Text.icon(Items.NAME_TAG, "§6§lRanks", "§7Yours: " + Ranks.shown(d).title(), "§7A title, more money and flying"), "ranks"), c -> g.show(new Ranks.RanksPage()));
             g.set(51, Text.look(Text.icon(Items.EMERALD, "§a§lPlayers and Money", "§7Player shops, gems, trading,", "§7paying, coin flips and more"), "team"), c -> g.show(new Social.CommunityPage()));
             g.set(49, Text.icon(Items.OAK_SIGN, "§7Sidebar: " + (d.sidebar ? "§aon" : "§coff"), "§7Click to change"), c -> {

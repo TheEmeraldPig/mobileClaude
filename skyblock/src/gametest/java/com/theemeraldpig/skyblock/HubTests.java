@@ -59,11 +59,12 @@ public class HubTests implements FabricGameTest {
         p.setGameMode(GameType.SURVIVAL);
         PlayerData d = PlayerData.of(p);
         Config.Rank vip = Config.rank("vip"), elite = Config.rank("elite");
-        d.balance = vip.price - 1;
+        d.balance = 1e9;
+        d.gems = Math.round(vip.gems) - 1;
         h.assertTrue(!Ranks.buy(p, vip) && Ranks.bonus(d) == 1, "bought without the money");
-        d.balance = elite.price + vip.price;
-        h.assertTrue(Ranks.buy(p, elite) && d.balance == vip.price, "could not buy");
-        h.assertTrue(!Ranks.buy(p, vip) && d.balance == vip.price, "paid for a worse rank");
+        d.gems = Math.round(elite.gems + vip.gems);
+        h.assertTrue(Ranks.buy(p, elite) && d.gems == vip.gems, "could not buy");
+        h.assertTrue(!Ranks.buy(p, vip) && d.gems == vip.gems && d.balance == 1e9, "paid for a worse rank");
         h.assertTrue(!Ranks.buy(p, Config.rank("owner")), "staff ranks are for sale");
         h.assertTrue(p.getDisplayName().getString().startsWith("§d[ELITE]"), p.getDisplayName().getString());
         Ranks.set(p, Config.rank("owner"));

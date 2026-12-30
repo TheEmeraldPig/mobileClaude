@@ -211,6 +211,12 @@ public final class Admin {
                 Gui.open(c.getSource().getPlayerOrException(), new InventoryPage(t.online()));
                 return "Opened the inventory of " + t.name() + ".";
             }))
+            .then(literal("resetprofile").then(who().executes(run((c, t) -> Profiles.change(t, t.d.profile, 0, c.getSource().getTextName())))
+                .then(argument("number", IntegerArgumentType.integer(1, Profiles.MAX)).executes(run((c, t) -> Profiles.change(t, IntegerArgumentType.getInteger(c, "number") - 1, 0, c.getSource().getTextName()))))))
+            .then(one("backups", (c, t) -> {
+                Gui.open(c.getSource().getPlayerOrException(), new Profiles.BackupsPage(t));
+                return t.name() + " has " + t.d.backups.size() + " backups.";
+            }))
             .then(one("resetgates", (c, t) -> resetGates(t)))
             .then(literal("island")
                 .then(one("visit", (c, t) -> visit(c.getSource().getPlayerOrException(), t)))
@@ -238,12 +244,13 @@ public final class Admin {
                     return "The island of " + t.name() + " is " + (x.open ? "open to visitors." : "closed to visitors.");
                 }))
                 .then(one("removemember", (c, t) -> {
-                    if (t.id.equals(plot(t).owner)) return "§c" + t.name() + " owns that island.";
-                    Islands.remove(t.server, t.id);
+                    if (Islands.owns(t.id, t.d, plot(t))) return "§c" + t.name() + " owns that island.";
+                    Islands.remove(t.server, t.id, plot(t));
                     return t.name() + " is off that island and back on their own.";
                 }))
                 .then(one("makeowner", (c, t) -> {
                     plot(t).owner = t.id;
+                    plot(t).profile = t.d.profile;
                     return t.name() + " now owns the island they live on.";
                 }))
                 .then(literal("upgrade").then(who().then(argument("upgrade", StringArgumentType.word()).suggests(suggest(Arrays.stream(Upgrade.values()).map(u -> u.name().toLowerCase(java.util.Locale.ROOT))))
@@ -386,7 +393,7 @@ public final class Admin {
             ServerPlayer p = g.player, online = t.player();
             boolean here = online != null, other = online != p, soft = !safe(t, p);
             g.set(4, Islands.head(SkyData.get(p.server), t.id, here ? "§aOnline" : "§8Offline", "§7Cash: " + Currency.CASH.text(t.d.balance), "§7Gems: " + Currency.GEMS.text(t.d.gems),
-                "§7Level: §f" + Leveling.level(t.d), "§7Rank: " + Ranks.shown(t.d).title(), "§7Island level: §f" + plot(t).level, "§7Time played: §f" + Text.time(t.d.playTicks / 20)));
+                "§7Level: §f" + Leveling.level(t.d), "§7Rank: " + Ranks.shown(t.d).title(), "§7Profile: §f" + (t.d.profile + 1) + " §8(of " + (t.d.parked.size() + 1) + ")", "§7Island level: §f" + plot(t).level, "§7Time played: §f" + Text.time(t.d.playTicks / 20)));
             button(g, 10, true, LEVEL, Text.icon(Items.LIME_CONCRETE, "§a§lGive cash"), false, x -> amount(g, Currency.CASH, 1));
             button(g, 12, true, LEVEL, Text.icon(Items.RED_CONCRETE, "§c§lTake cash"), false, x -> amount(g, Currency.CASH, -1));
             button(g, 14, true, LEVEL, Text.look(Text.icon(Items.AMETHYST_SHARD, "§d§lGive gems"), "gems"), false, x -> amount(g, Currency.GEMS, 1));
@@ -406,6 +413,7 @@ public final class Admin {
             });
             button(g, 34, here && other, LEVEL, Text.icon(Items.CHEST, "§6§lInventory", "§7See it, and take things out"), false, x -> g.show(new InventoryPage(online)));
             boolean muted = t.d.mutedUntil > System.currentTimeMillis(), banned = banned(t);
+            button(g, 45, true, LEVEL, Text.look(Text.icon(Items.ARMOR_STAND, "§b§lProfiles and backups", "§7Reset a profile, or give back", "§7one that was reset", "§7Backups: §f" + t.d.backups.size()), "profiles"), false, x -> g.show(new Profiles.BackupsPage(t)));
             button(g, 37, muted || soft, LEVEL, Text.icon(Items.WHITE_WOOL, muted ? "§a§lLet them talk again" : "§e§lMute for 10 minutes"), false, x -> say(g, muted ? unmute(t) : mute(t, 10)));
             button(g, 39, here && soft, BAN_LEVEL, Text.icon(Items.LEATHER_BOOTS, "§6§lKick"), true, x -> {
                 online.connection.disconnect(Text.of("§cYou were kicked."));

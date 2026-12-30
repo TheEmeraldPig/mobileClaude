@@ -31,6 +31,9 @@ FOR ADMINS
                                The last four are only titles. For real powers use op.
   /admin island lost                       Islands that lost their owner.
   /admin island give <player>              Gives the island you stand on to them.
+  /admin resetprofile <player> [1-5]       Starts a profile over. Also in the menu.
+  /admin backups <player>                  Everything they ever reset. Click one to
+                                           give it back, with island and items.
   /npc add "&aName" shop       An NPC where you stand. Clicking it runs /shop.
   /npc remove                  Takes away the nearest NPC.
   /gamemode creative           Lets you change the hub. Others can't break it.
@@ -45,10 +48,20 @@ FOR PLAYERS
   /is lock                     Keeps visitors out, or lets them in again.
   /is leave                    Moves you off a shared island, to your own.
 
+  /profile                     Up to 5 separate games, 2 without a rank.
+  /profile reset               Starts the profile you play over.
   /guide                       More island types, for gems. /gems buys gems.
   /playershop  /gemshop        Buy from other players. To sell what you hold:
                                /playershop sell 500
   /pay <player> <amount>       /trade <player>   /cf <amount>   /lottery
+
+RANKS FOR REAL MONEY
+  Players can buy ranks with gems. To sell them for real money as well, make a
+  web store (such as Tebex) and connect it to this server the way it explains.
+  Let the store run this command after a sale, with its placeholder for the
+  buyer's name:    rank give <player> vip
+  Then put the store's https:// link in storeLink in general.json.
+  Check the Minecraft usage guidelines first: what a server may sell is limited.
 
 SETTINGS
   config/soloskyblock/ranks.json    ranks, prices and perks

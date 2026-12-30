@@ -62,6 +62,7 @@ public final class Robots {
         String lv = Text.tag(stack, "level");
         Robot r = new Robot(kind, p.getUUID(), lv.matches("\\d{1,2}") ? Integer.parseInt(lv) : 1);
         r.island = island;
+        r.profile = PlayerData.of(p).profile;
         data.robots.put(at, r);
         stack.consume(1, p);
         level.playSound(null, pos, SoundEvents.IRON_GOLEM_REPAIR, SoundSource.BLOCKS, 0.6f, 1.5f);
@@ -150,8 +151,11 @@ public final class Robots {
                 total += Market.sold(data, s.getItem(), s.getCount());
                 r.storage.set(i, ItemStack.EMPTY);
             }
-            if (total > 0 && owner != null) Economy.earn(owner, total * Economy.multiplier(owner));
-            else if (total > 0) d.pay(total * (1 + 0.05 * data.upgrade(r.island, Upgrade.SELL_BONUS)));
+            if (total > 0 && owner != null && d.profile == r.profile) Economy.earn(owner, total * Economy.multiplier(owner));
+            else if (total > 0) {
+                double money = total * (1 + 0.05 * data.upgrade(r.island, Upgrade.SELL_BONUS));
+                Profiles.with(d, r.profile, x -> x.pay(money));
+            }
         }
         for (Direction side : Direction.values()) {
             Container c = HopperBlockEntity.getContainerAt(level, pos.relative(side));

@@ -36,6 +36,10 @@ public final class Islands {
         /** Its cell of the grid, packed like a chunk position. The middle one is 0. */
         public final long id;
         public UUID owner;
+        /** Which of the owner's profiles it belongs to. */
+        public int profile;
+        /** Somebody lived here and started over. New players don't get it. */
+        public boolean left;
         public BlockPos home;
         public boolean made, open = true;
         /** Whether it has its own world. */
@@ -48,6 +52,11 @@ public final class Islands {
         Plot(long id) {
             this.id = id;
             home = center().above();
+        }
+
+        void abandon() {
+            owner = null;
+            left = true;
         }
 
         /** The grass block in the middle. */
@@ -68,6 +77,8 @@ public final class Islands {
             CompoundTag t = new CompoundTag(), us = new CompoundTag();
             t.putLong("id", id);
             if (owner != null) t.putUUID("owner", owner);
+            t.putInt("profile", profile);
+            t.putBoolean("left", left);
             t.putLong("home", home.asLong());
             t.putBoolean("made", made);
             t.putBoolean("world", world);
@@ -85,6 +96,8 @@ public final class Islands {
         static Plot load(CompoundTag t) {
             Plot x = new Plot(t.getLong("id"));
             if (t.hasUUID("owner")) x.owner = t.getUUID("owner");
+            x.profile = t.getInt("profile");
+            x.left = t.getBoolean("left");
             if (t.contains("home")) x.home = BlockPos.of(t.getLong("home"));
             x.made = t.getBoolean("made");
             x.world = t.getBoolean("world");
@@ -104,6 +117,14 @@ public final class Islands {
         return testing || Config.general.ownIslands && Island.isSkyblock(server);
     }
 
+    static boolean owns(UUID id, PlayerData d, Plot x) {
+        return id.equals(x.owner) && x.profile == d.profile;
+    }
+
+    static boolean owns(ServerPlayer p, Plot x) {
+        return owns(p.getUUID(), PlayerData.of(p), x);
+    }
+
     /** The island this player lives on. New players get one here. */
     public static Plot of(ServerPlayer p) {
         SkyData data = SkyData.get(p.server);
@@ -111,9 +132,10 @@ public final class Islands {
         PlayerData d = PlayerData.of(p);
         Plot x = d.island == null ? null : data.islands.get(d.island);
         if (x != null) return x;
-        x = data.islands.values().stream().filter(i -> p.getUUID().equals(i.owner)).findFirst().orElse(null);
-        if (x == null) x = data.main().owner == null ? data.main() : create(p.server, data);
+        x = data.islands.values().stream().filter(i -> owns(p, i)).findFirst().orElse(null);
+        if (x == null) x = data.main().owner == null && !data.main().left ? data.main() : create(p.server, data);
         x.owner = p.getUUID();
+        x.profile = d.profile;
         d.island = x.id;
         // Kept from now on, whatever happens to the server.
         SkyblockMod.saveSoon();
@@ -181,14 +203,15 @@ public final class Islands {
         Plot x = at(data, level, pos);
         Long world = IslandWorlds.id(level.dimension());
         if (x == null && world == null && (level.dimension() != Level.OVERWORLD || data.islands.containsKey(gridId(pos)))) return "§cStand on the island first.";
-        if (x != null && x.owner != null && !x.owner.equals(to)) return "§cThis island belongs to " + name(data, x.owner) + ".";
+        if (x != null && x.owner != null && !owns(to, d, x)) return "§cThis island belongs to " + name(data, x.owner) + (to.equals(x.owner) ? ", in another profile." : ".");
         if (x == null) {
             x = new Plot(world != null ? world : gridId(pos));
             x.world = world != null;
             data.islands.put(x.id, x);
         }
-        for (Plot other : data.islands.values()) if (other != x && to.equals(other.owner)) other.owner = null;
+        for (Plot other : data.islands.values()) if (other != x && owns(to, d, other)) other.abandon();
         x.owner = to;
+        x.profile = d.profile;
         x.made = true;
         x.home = pos.immutable();
         d.island = x.id;
@@ -249,8 +272,13 @@ public final class Islands {
         return data.robots.entrySet().stream().filter(e -> e.getValue().island == x.id).map(Map.Entry::getKey).toList();
     }
 
+    /** Also those who are playing another profile right now. */
     static List<UUID> members(SkyData data, Plot x) {
-        return data.players.entrySet().stream().filter(e -> e.getValue().island != null && e.getValue().island == x.id).map(Map.Entry::getKey).toList();
+        return data.players.entrySet().stream().filter(e -> e.getValue().island != null && e.getValue().island == x.id || e.getValue().parked.values().stream().anyMatch(t -> on(t, x))).map(Map.Entry::getKey).toList();
+    }
+
+    private static boolean on(CompoundTag profile, Plot x) {
+        return profile.contains("island") && profile.getLong("island") == x.id;
     }
 
     static String name(SkyData data, UUID id) {
@@ -297,7 +325,7 @@ public final class Islands {
         Plot x = id == null || !own(p.server) ? null : data.islands.get(id), old = of(p);
         if (x == null) Text.send(p, "§cNobody has invited you.");
         else if (members(data, x).size() >= Config.general.maxIslandMembers) Text.send(p, "§cThat island is full.");
-        else if (p.getUUID().equals(old.owner) && members(data, old).size() > 1) Text.send(p, "§cOthers live on your island. Take them off your team first.", "is team");
+        else if (owns(p, old) && members(data, old).size() > 1) Text.send(p, "§cOthers live on your island. Take them off your team first.", "is team");
         else {
             INVITES.remove(p.getUUID());
             PlayerData.of(p).island = x.id;
@@ -307,23 +335,30 @@ public final class Islands {
     }
 
     static void leave(ServerPlayer p) {
-        if (!own(p.server) || p.getUUID().equals(of(p).owner)) {
+        if (!own(p.server) || owns(p, of(p))) {
             Text.send(p, "§cThis is your own island.");
             return;
         }
-        remove(p.server, p.getUUID());
+        remove(p.server, p.getUUID(), of(p));
         Text.send(p, "You are back on your own island.");
     }
 
     /** Sends somebody back to the island they own, or to a new one. What they placed stays. */
-    static void remove(MinecraftServer server, UUID id) {
+    static void remove(MinecraftServer server, UUID id, Plot x) {
         PlayerData d = SkyData.get(server).players.get(id);
-        if (d != null) d.island = null;
+        if (d == null) return;
+        d.parked.values().stream().filter(t -> on(t, x)).forEach(t -> t.remove("island"));
+        if (d.island == null || d.island != x.id) return;
+        d.island = null;
         INVITES.remove(id);
         ServerPlayer p = server.getPlayerList().getPlayer(id);
         if (p == null) return;
         p.closeContainer();
         Island.goHome(p);
+    }
+
+    static void forget(UUID id) {
+        INVITES.remove(id);
     }
 
     static void forget() {
@@ -380,9 +415,9 @@ public final class Islands {
                     if (to != null) invite(p, to);
                 });
             } else if (id.equals(x.owner)) g.set(slot, head(data, id, "§6Owner of this island"));
-            else if (!p.getUUID().equals(x.owner)) g.set(slot, head(data, id, "§aLives here"));
+            else if (!owns(p, x)) g.set(slot, head(data, id, "§aLives here"));
             else g.set(slot, head(data, id, "§aLives here", id.equals(sure) ? "§cClick again to take them off your team" : "§eClick to take them off your team"), c -> {
-                if (id.equals(sure)) remove(p.server, id);
+                if (id.equals(sure)) remove(p.server, id, x);
                 sure = id.equals(sure) ? null : id;
                 g.redraw();
             });
@@ -390,7 +425,7 @@ public final class Islands {
 
         @Override
         void drawExtra(Gui g) {
-            if (own(g.player.server) && !g.player.getUUID().equals(of(g.player).owner)) {
+            if (own(g.player.server) && !owns(g.player, of(g.player))) {
                 g.set(46, Text.icon(Items.OAK_BOAT, "§cLeave this island", "§7You get an island of your own.", "§7Take your things with you first!"), c -> leave(g.player));
             }
         }

@@ -62,6 +62,9 @@ public class MenuTests implements FabricGameTest {
         }
         for (Config.Category c : Config.shop) pages.add(new Menus.CategoryPage(c));
         pages.add(new Ranks.RanksPage());
+        pages.add(new Profiles.ProfilesPage());
+        Profiles.reset(p, true);
+        pages.add(new Profiles.BackupsPage(new Admin.Target(p.server, p.getUUID(), PlayerData.of(p))));
         pages.add(new Islands.TeamPage());
         pages.add(new Islands.VisitPage());
         pages.add(new Social.CommunityPage());

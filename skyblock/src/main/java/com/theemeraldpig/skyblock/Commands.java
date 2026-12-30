@@ -107,8 +107,22 @@ public final class Commands {
         }
         for (String name : List.of("hub", "spawn", "lobby")) d.register(simple(name, Hub::go));
         d.register(simple("fly", Ranks::toggleFly));
+        d.register(simple("store", Ranks::openStore));
+        Profiles.register(d);
         for (String name : List.of("rank", "ranks")) {
-            d.register(page(name, Ranks.RanksPage::new).then(literal("set").requires(s -> s.hasPermission(3))
+            d.register(page(name, Ranks.RanksPage::new).then(literal("give").requires(s -> s.hasPermission(3))
+                // What a web store runs after somebody has paid.
+                .then(argument("player", StringArgumentType.word()).then(argument("rank", StringArgumentType.word())
+                    .suggests((c, b) -> SharedSuggestionProvider.suggest(Ranks.forSale().stream().map(r -> r.id), b))
+                    .executes(c -> {
+                        Admin.Target t = Admin.target(c.getSource().getServer(), StringArgumentType.getString(c, "player"));
+                        Config.Rank r = Config.rank(StringArgumentType.getString(c, "rank"));
+                        if (t == null || r == null || r.staff) {
+                            c.getSource().sendFailure(Text.of(t == null ? "Nobody with that name has played here." : "No such rank for sale."));
+                            return 0;
+                        }
+                        return done(c, Ranks.give(t, r) ? t.name() + " is now " + r.title() : t.name() + " has this rank or a better one.");
+                    })))).then(literal("set").requires(s -> s.hasPermission(3))
                 .then(argument("player", EntityArgument.player()).then(argument("rank", StringArgumentType.word())
                     .suggests((c, b) -> SharedSuggestionProvider.suggest(Config.ranks.stream().map(r -> r.id), b))
                     .executes(c -> {

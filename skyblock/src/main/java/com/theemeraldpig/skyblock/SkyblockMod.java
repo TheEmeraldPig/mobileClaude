@@ -221,6 +221,7 @@ public class SkyblockMod implements ModInitializer {
         Crates.deliverPending(p);
         // Those who left in the hub from before 1.8.0.
         if (Hub.inside(p) && p.getX() < Hub.CENTER.getX() - 150) Hub.go(p);
+        Profiles.joined(p);
         d.mail.forEach(s -> Text.send(p, s));
         d.mail.clear();
     }

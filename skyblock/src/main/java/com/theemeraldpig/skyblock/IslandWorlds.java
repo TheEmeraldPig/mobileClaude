@@ -175,7 +175,8 @@ public final class IslandWorlds {
             for (Islands.Plot x : data.islands.values()) if (!x.world && x.made) move(server, data, x);
             server.getGameRules().getRule(GameRules.RULE_SPAWN_CHUNK_RADIUS).set(0, server);
         }
-        for (Islands.Plot x : data.islands.values()) if (x.world) open(server, x.id);
+        // The ones nobody lives on are opened when somebody goes there.
+        for (Islands.Plot x : data.islands.values()) if (x.world && x.owner != null) open(server, x.id);
     }
 
     /** Robots and spawners go on while somebody who lives there is online, wherever they are. */

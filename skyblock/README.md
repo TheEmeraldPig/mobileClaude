@@ -27,9 +27,12 @@ For a server you already have: put the mod and Fabric API in `mods` and set `lev
   creative mode can change it.
 - **NPCs**: `/npc add "&aName" shop` puts one where you stand; whoever clicks it runs `/shop`, with their own rights. `/npc remove`
   takes away the nearest.
-- **Ranks** (`/rank`): bought with money from the game, for a title, more pay, shorter dungeon waits and `/fly`. Edit them in
-  `ranks.json`; `staff` ranks are only titles. `/rank set <player> <rank>` gives one.
-
+- **Ranks** (`/rank`): bought with gems, or with real money in a web store, for a title, more pay, shorter dungeon waits, more
+  profiles and `/fly`. Edit them in `ranks.json`; `staff` ranks are only titles. `/rank set <player> <rank>` sets one. For a store, put
+  its link in `storeLink` in `general.json` (`/store` shows it) and let it run `rank give <player> <rank>` after somebody has paid; that
+  also works while they are away and never takes a better rank off.
+- **Profiles** (`/profile`): up to five separate games for each player, two without a rank. Each has its own island, money, gems, level,
+  quests, inventory, ender chest and XP. `/profile reset` starts the current one over, once a day (`profileResetHours`).
 - **Islands**: everybody gets their own, in a world of its own with the island types they buy. Others can visit it (`/is visit`), but not touch anything. `/is invite <player>` lets a friend
   live on yours, `/is team` shows who does, `/is lock` keeps visitors out. With `ownIslands` off in `general.json` all share one island.
 
@@ -89,8 +92,10 @@ blocks and monsters, and dungeon armor is dyed leather. Everything works the sam
 For operators: **`/admin`** opens a list of everybody who ever played, with buttons to give or take cash and gems, set ranks, give
 crates, ban, kick, mute, teleport and look into inventories. As commands: `/admin money|gems give|take|set <player> <amount>`,
 `ban <player> [7d] [reason]`, `unban`, `kick`, `mute`, `unmute`, `level`, `goto`, `bring`, `heal`, `inventory`, `resetgates`,
+`resetprofile <player> [1-5]`, `backups`,
 `island visit|lock|removemember|makeowner|upgrade|type`, `prices reset`, `lottery draw`, `broadcast`. Banning and kicking need operator
-level 3. Operators can't be banned or muted. It also has everything from `/ssb`:
+level 3. Operators can't be banned or muted. Every profile that is reset, by its player or an operator, is kept as a backup with its
+island and items; `/admin backups <player>` lists them and gives them back. It also has everything from `/ssb`:
 
 With cheats on: `/ssb reload`, `/ssb money`, `/ssb crate`, `/ssb xp`, `/ssb den` (jump to the next den), `/ssb spawner`, `/ssb item`.
 
@@ -137,6 +142,9 @@ With the built-in pack off, menus are ordinary chests with Minecraft's own items
   world's island is in the overworld. Island worlds share time and weather: when everybody in one of them sleeps, it is morning for all.
   Upgrades and level belong to a `Plot`; ask `Islands.of(player)`, or `island` of a spawner or robot. Anything new that
   changes the world must respect `Hub.guarded(player)`, which is true for visitors too.
+- `PlayerData` holds the profile that is being played; `Profiles` parks the others in it. A new field that belongs to the player and not
+  to a profile goes in `PlayerData.ACCOUNT`. Whoever pays an owner later (robots, shop) uses `Profiles.with`, and `Islands.owns` tells
+  whether an island is of the current profile.
 - `Nature` plans islands as a list of blocks: `HubLand` (the hub) and `IslandType` use it, and `Projection` shows such a plan in packets
   before it is built. The same seed must give the same plan, so take all chance from `Nature.r` and `Nature.noise`.
 - Money goes through `Currency`. A `Trade` leaves everything in the inventories until both agree and then checks it again.

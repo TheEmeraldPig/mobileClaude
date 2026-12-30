@@ -58,6 +58,8 @@ public class Robot {
     public long island;
     public final NonNullList<ItemStack> storage = NonNullList.withSize(27, ItemStack.EMPTY);
     public long done;
+    /** Which profile of the owner earns the money. */
+    public int profile;
 
     // Not saved.
     int timer = 40, armTicks;
@@ -122,6 +124,7 @@ public class Robot {
         CompoundTag t = new CompoundTag();
         t.putString("kind", kind.id());
         t.putUUID("owner", owner);
+        t.putInt("profile", profile);
         t.putInt("level", level);
         t.putBoolean("autoSell", autoSell);
         t.putLong("island", island);
@@ -134,6 +137,7 @@ public class Robot {
         Robot r = new Robot(java.util.Objects.requireNonNull(Kind.byId(t.getString("kind")), "unknown kind of robot"), t.getUUID("owner"), t.getInt("level"));
         r.autoSell = t.getBoolean("autoSell");
         r.island = t.getLong("island");
+        r.profile = t.getInt("profile");
         r.done = t.getLong("done");
         ContainerHelper.loadAllItems(t, r.storage, registries);
         return r;

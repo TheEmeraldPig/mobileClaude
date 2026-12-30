@@ -12,19 +12,25 @@ import net.minecraft.world.item.Items;
 public final class PlayerShop {
     private PlayerShop() {}
 
-    record Offer(UUID seller, ItemStack item, Currency currency, double price) {
+    record Offer(UUID seller, ItemStack item, Currency currency, double price, int profile) {
+        /** Whether it is from the profile that this player is playing. */
+        boolean by(ServerPlayer p) {
+            return seller.equals(p.getUUID()) && profile == PlayerData.of(p).profile;
+        }
+
         CompoundTag save(HolderLookup.Provider registries) {
             CompoundTag t = new CompoundTag();
             t.putUUID("seller", seller);
             t.put("item", item.save(registries));
             t.putString("currency", currency.name());
             t.putDouble("price", price);
+            t.putInt("profile", profile);
             return t;
         }
 
         static Offer load(CompoundTag t, HolderLookup.Provider registries) {
             return new Offer(t.getUUID("seller"), ItemStack.parse(registries, t.getCompound("item")).orElseThrow(() -> new IllegalArgumentException("unknown item")),
-                Currency.valueOf(t.getString("currency")), t.getDouble("price"));
+                Currency.valueOf(t.getString("currency")), t.getDouble("price"), t.getInt("profile"));
         }
     }
 
@@ -37,11 +43,11 @@ public final class PlayerShop {
             Text.send(p, s.isEmpty() ? "§cHold what you want to sell." : "§cThat price is too low.");
             return false;
         }
-        if (data.offers.stream().filter(o -> o.seller.equals(p.getUUID())).count() >= Config.general.maxListings) {
+        if (data.offers.stream().filter(o -> o.by(p)).count() >= Config.general.maxListings) {
             Text.send(p, "§cYou can offer " + Config.general.maxListings + " things at once.");
             return false;
         }
-        data.offers.addFirst(new Offer(p.getUUID(), s.copy(), currency, price));
+        data.offers.addFirst(new Offer(p.getUUID(), s.copy(), currency, price, PlayerData.of(p).profile));
         p.getInventory().setItem(slot, ItemStack.EMPTY);
         Text.send(p, "Offering §f" + s.getCount() + "x " + s.getHoverName().getString() + "§7 for " + currency.text(price));
         Sounds.coin(p);
@@ -52,7 +58,7 @@ public final class PlayerShop {
     static void take(ServerPlayer p, Offer o) {
         SkyData data = SkyData.get(p.server);
         String name = o.item.getCount() + "x " + o.item.getHoverName().getString();
-        boolean mine = o.seller.equals(p.getUUID());
+        boolean mine = o.by(p);
         if (!data.offers.contains(o)) {
             Text.send(p, "§cSomeone was faster.");
             return;
@@ -66,7 +72,7 @@ public final class PlayerShop {
             return;
         }
         PlayerData seller = data.players.get(o.seller);
-        if (seller != null) o.currency.pay(seller, o.price);
+        if (seller != null) Profiles.with(seller, o.profile, x -> o.currency.pay(x, o.price));
         Text.send(p, "Bought §f" + name + "§7 for " + o.currency.text(o.price));
         Currency.tell(p.server, o.seller, "§f" + p.getScoreboardName() + "§7 bought your §f" + name + "§7 for " + o.currency.text(o.price));
     }
@@ -92,7 +98,7 @@ public final class PlayerShop {
         }
 
         private List<Offer> find(Gui g) {
-            return SkyData.get(g.player.server).offers.stream().filter(o -> o.currency == currency && (!mine || o.seller.equals(g.player.getUUID()))).toList();
+            return SkyData.get(g.player.server).offers.stream().filter(o -> o.currency == currency && (!mine || o.by(g.player))).toList();
         }
 
         @Override
@@ -119,7 +125,7 @@ public final class PlayerShop {
 
         @Override
         void drawEntry(Gui g, int slot, Offer o) {
-            boolean own = o.seller.equals(g.player.getUUID()), op = Admin.allowed(g.player);
+            boolean own = o.by(g.player), op = Admin.allowed(g.player);
             ItemStack icon = Text.dress(o.item.copy(), null, "", "§7Price: " + o.currency.text(o.price), "§7Seller: §f" + Islands.name(SkyData.get(g.player.server), o.seller),
                 own ? "§eClick to take it back" : o == sure ? "§a§lClick again to buy" : "§eClick to buy", op && !own ? "§cRight-click: take it out of the shop (operator)" : null);
             g.set(slot, o == sure ? Text.glint(icon) : icon, c -> {

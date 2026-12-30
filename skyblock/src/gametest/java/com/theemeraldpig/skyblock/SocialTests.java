@@ -119,7 +119,7 @@ public class SocialTests implements FabricGameTest {
         // The seller is away.
         UUID away = UUID.randomUUID();
         data.players.put(away, new PlayerData());
-        PlayerShop.Offer o = new PlayerShop.Offer(away, new ItemStack(Items.APPLE), Currency.CASH, 20);
+        PlayerShop.Offer o = new PlayerShop.Offer(away, new ItemStack(Items.APPLE), Currency.CASH, 20, 0);
         data.offers.add(o);
         PlayerShop.take(b, o);
         h.assertTrue(data.players.get(away).balance == 20 && data.players.get(away).mail.size() == 1, "the seller got nothing");

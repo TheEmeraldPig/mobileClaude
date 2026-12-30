@@ -22,6 +22,10 @@ public final class Config {
         public double gemPrice = 1000, islandTypePrice = 1;
         /** How many things one player can offer in the player shops. */
         public int maxListings = 10;
+        /** The web store where ranks are sold for real money, such as https://example.tebex.io. Empty for none. */
+        public String storeLink = "";
+        /** How long players have to wait before they can reset a profile again. */
+        public double profileResetHours = 24;
         public double lotteryTicket = 1000;
         public int lotteryMinutes = 30;
         /** Coin flips against the house, in percent. At most 50. */
@@ -145,24 +149,38 @@ public final class Config {
     /** A rank of the server, worst first. Staff ranks can't be bought and only show a title. */
     public static class Rank {
         public String id = "", prefix = "", color = "gray", icon = "minecraft:paper";
-        public double price;
+        /** Price in gems, 0 for not for sale. Up to 1.9.0 ranks cost cash, which was called price. */
+        public double gems = -1;
+        private Double price;
+        /** How many profiles they can have. */
+        public int profiles;
         /** Percent more money from jobs, dungeons and daily rewards, and percent less waiting for dungeon gates. */
         public double bonus, gateWait;
         public boolean fly, staff;
 
         Rank() {}
 
-        Rank(String id, String prefix, String color, String icon, double price, double bonus, double gateWait, boolean fly) {
+        Rank(String id, String prefix, String color, String icon, double gems, int profiles, double bonus, double gateWait, boolean fly) {
             this.id = id;
             this.prefix = prefix;
             this.color = color;
             this.icon = icon;
-            this.price = price;
+            this.gems = Math.max(0, gems);
+            this.profiles = profiles;
             this.bonus = bonus;
             this.gateWait = gateWait;
             this.fly = fly;
-            staff = price < 0;
-            if (staff) this.price = 0;
+            staff = gems < 0;
+        }
+
+        /** Fills in what a file from before 1.10.0 doesn't have. Says whether there was anything to do. */
+        boolean update(List<Rank> defaults) {
+            Rank d = defaults.stream().filter(r -> r.id.equals(id)).findFirst().orElse(null);
+            boolean old = gems < 0 || profiles <= 0;
+            if (gems < 0) gems = price != null && general.gemPrice > 0 ? Math.ceil(price / general.gemPrice) : d != null ? d.gems : 0;
+            if (profiles <= 0) profiles = d != null ? d.profiles : 2;
+            price = null;
+            return old;
         }
 
         String title() {
@@ -199,7 +217,11 @@ public final class Config {
         challenges = updater.<List<Challenge>>read("challenges.json", new TypeToken<List<Challenge>>() {}.getType(), Defaults.challenges(),
             (mine, defaults) -> updater.mergeById("challenge:", mine, defaults, c -> c.id));
         ranks = updater.<List<Rank>>read("ranks.json", new TypeToken<List<Rank>>() {}.getType(), Defaults.ranks(),
-            (mine, defaults) -> updater.mergeById("rank:", mine, defaults, r -> r.id));
+            (mine, defaults) -> {
+                boolean changed = updater.mergeById("rank:", mine, defaults, r -> r.id);
+                for (Rank r : mine) if (r != null && r.id != null) changed |= r.update(defaults);
+                return changed;
+            });
         updater.finish();
         check(problems);
         problems.forEach(p -> SkyblockMod.LOG.warn("Config: {}", p));
