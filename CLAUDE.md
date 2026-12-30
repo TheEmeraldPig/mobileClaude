@@ -30,7 +30,7 @@
 - New menu buttons and items need an icon in `skyblock/tools/icons.py`; new quests need a place in `Quests.TREES`.
 - Updates must never break old worlds or configs: read "Working on it" in the README before renaming anything saved, and raise `mod_version`.
 - `gradle runGametest` must pass, including the check that no recipe makes infinite money.
-- Every player has their own island (`Islands.java`); visitors may not change anything, so new interactions must check `Hub.guarded(player)`.
+- Every player has their own island in its own dimension (`Islands.java`, `IslandWorlds.java`); find it with `IslandWorlds.of(server, plot)`, never `server.overworld()`; visitors may not change anything, so new interactions must check `Hub.guarded(player)`.
 - The server zip comes from `skyblock/server/` and must keep starting with a double click (the workflow tests this); the hub and its NPCs are in `Hub.java`, ranks in `Ranks.java`.
 - Islands and the hub are planned by `Nature` (natural shapes, seeded) and shown by `Projection`. Money goes through `Currency` (cash and gems). Operator commands are in `Admin.java`; anything players can earn or own needs a way to control it there.
 - `.github/workflows/skyblock.yml` releases the `.jar`. Keep `--latest=false`: Mote's updater uses the latest release.

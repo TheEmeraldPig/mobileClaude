@@ -69,6 +69,9 @@ public class PlayerData {
         }
     }
 
+    /** Not saved: joined just now, and may still stand where the island was before it had its own world. */
+    boolean moving;
+
     public CompoundTag save() {
         CompoundTag t = new CompoundTag();
         t.putDouble("balance", balance);

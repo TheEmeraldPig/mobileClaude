@@ -15,6 +15,7 @@ import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Brightness;
 import net.minecraft.world.entity.Display;
@@ -27,28 +28,39 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * The Island Guide's menu: a small island of real blocks that spins in front of the player, with what comes with it.
+ * The Island Guide's menu: an island of real blocks that spins in front of the player, with what comes with it, in an empty place far from everything.
  * Only that player sees it, and it exists only in packets, so it works without the mod. Scrolling changes the island.
  */
 final class Projection {
     private static final Map<UUID, Projection> OPEN = new HashMap<>();
     private static final int TURN = 20;
-    private static final float WIDTH = 2.7f;
+    /** The empty places, one for each player, in a row in the dimension of the hub where nothing else is. */
+    private static final int FAR = -20_000, APART = 1_000;
+    private static final float SIZE = 2;
 
     private final ServerPlayer p;
     private final Vec3 middle, start;
     private final Object level;
+    private final ServerLevel fromLevel;
+    private final Vec3 from;
+    private final float fromYaw, fromPitch;
+    private final int place;
     private final List<Display> spinning = new ArrayList<>(), all = new ArrayList<>();
     private Display.TextDisplay text;
     private int index, slot, opened, swung = -99;
     private boolean sure;
     private float yaw;
 
-    private Projection(ServerPlayer p, Vec3 middle) {
+    private Projection(ServerPlayer p, ServerLevel level, int place) {
         this.p = p;
-        this.middle = middle;
-        start = p.position();
-        level = p.level();
+        this.level = level;
+        this.place = place;
+        fromLevel = p.serverLevel();
+        from = p.position();
+        fromYaw = p.getYRot();
+        fromPitch = p.getXRot();
+        start = new Vec3(FAR - place * APART + 0.5, 100, 0.5);
+        middle = start.add(0, 1.62 - 0.55 * SIZE, -3.6 * SIZE);
         slot = p.getInventory().selected;
         opened = p.server.getTickCount();
     }
@@ -59,33 +71,43 @@ final class Projection {
 
     static void open(ServerPlayer p) {
         close(p.getUUID());
-        p.closeContainer();
-        // Turns the player to where there is the most room.
-        float best = p.getYRot();
-        double room = -1;
-        for (int i = 0; i < 8; i++) {
-            float yaw = p.getYRot() + (i + 1) / 2 * (i % 2 == 0 ? 45 : -45);
-            Vec3 at = middle(p, yaw);
-            double free = BlockPos.betweenClosedStream(BlockPos.containing(at.add(-1.4, -1, -1.4)), BlockPos.containing(at.add(1.4, 1.2, 1.4))).filter(b -> p.level().getBlockState(b).isAir()).count();
-            if (free > room + 2) {
-                room = free;
-                best = yaw;
-            }
+        ServerLevel level = p.server.getLevel(Hub.DIMENSION);
+        if (level == null || Dungeon.inside(p)) {
+            Text.send(p, "§cYou can't look at islands here.");
+            return;
         }
-        p.connection.teleport(p.getX(), p.getY(), p.getZ(), best, 0);
-        Projection x = new Projection(p, middle(p, best));
+        p.closeContainer();
+        int place = 0;
+        while (taken(place)) place++;
+        Projection x = new Projection(p, level, place);
         OPEN.put(p.getUUID(), x);
+        // Something to stand on that can't be seen.
+        for (BlockPos b : BlockPos.betweenClosed(BlockPos.containing(x.start).offset(-1, -1, -1), BlockPos.containing(x.start).offset(1, -1, 1))) level.setBlockAndUpdate(b, Blocks.BARRIER.defaultBlockState());
+        p.stopRiding();
+        p.teleportTo(level, x.start.x, x.start.y, x.start.z, 180, 0);
+        p.setDeltaMovement(0, 0, 0);
+        p.resetFallDistance();
         x.show();
-        p.displayClientMessage(Text.of("§eScroll§7: next island   §eLeft-click§7: choose   §eSneak§7: close"), true);
+        p.displayClientMessage(Text.of("§eScroll§7: next island   §eLeft-click§7: choose   §eSneak§7: go back"), true);
     }
 
-    private static Vec3 middle(ServerPlayer p, float yaw) {
-        return p.getEyePosition().add(Vec3.directionFromRotation(0, yaw).scale(3.6)).add(0, -0.55, 0);
+    private static boolean taken(int place) {
+        return OPEN.values().stream().anyMatch(x -> x.place == place);
+    }
+
+    /** Takes the player back to where they were, unless something else has moved them already. */
+    private void back() {
+        if (p.level() != level || !p.isAlive() || p.position().distanceTo(start) > 60) return;
+        p.teleportTo(fromLevel, from.x, from.y, from.z, fromYaw, fromPitch);
+        p.setDeltaMovement(0, 0, 0);
+        p.resetFallDistance();
     }
 
     static void close(UUID id) {
         Projection x = OPEN.remove(id);
-        if (x != null && !x.p.hasDisconnected()) x.hide();
+        if (x == null || x.p.hasDisconnected()) return;
+        x.hide();
+        x.back();
     }
 
     static void forget() {
@@ -108,7 +130,7 @@ final class Projection {
         all.clear();
         spinning.clear();
         Nature plan = IslandType.plan(type());
-        float scale = 1 / 8f;
+        float scale = SIZE / 8;
         plan.blocks.forEach((at, s) -> {
             boolean hidden = true;
             for (Direction d : Direction.values()) hidden &= plan.blocks.getOrDefault(at.relative(d), Blocks.AIR.defaultBlockState()).canOcclude();
@@ -116,22 +138,22 @@ final class Projection {
         });
         block(Blocks.CHEST.defaultBlockState(), new Vector3f(-4.5f, plan.top(-4, 0) - 0.5f, -0.5f).mul(scale), new Vector3f(scale));
         // The light that it seems to come from.
-        block(Blocks.SEA_LANTERN.defaultBlockState(), new Vector3f(-0.35f, -1.75f, -0.35f), new Vector3f(0.7f, 0.03f, 0.7f));
-        block(Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState(), new Vector3f(-0.6f, -1.73f, -0.6f), new Vector3f(1.2f, 0.04f, 1.2f));
+        block(Blocks.SEA_LANTERN.defaultBlockState(), new Vector3f(-0.35f, -1.75f, -0.35f).mul(SIZE), new Vector3f(0.7f, 0.03f, 0.7f).mul(SIZE));
+        block(Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState(), new Vector3f(-0.6f, -1.73f, -0.6f).mul(SIZE), new Vector3f(1.2f, 0.04f, 1.2f).mul(SIZE));
         Vec3 look = middle.subtract(start).multiply(1, 0, 1).normalize(), right = new Vec3(-look.z, 0, look.x);
         text = new Display.TextDisplay(EntityType.TEXT_DISPLAY, p.level());
         text.setBillboardConstraints(Display.BillboardConstraints.CENTER);
         text.setBackgroundColor(0xB0101828);
         text.setLineWidth(400);
         write();
-        add(text, middle.add(right.scale(-2.55)).add(look.scale(-0.4)).add(0, -0.35, 0), new Vector3f(), new Vector3f(0.42f));
+        add(text, middle.add(right.scale(-2.55 * SIZE)).add(look.scale(-0.4 * SIZE)).add(0, -0.35 * SIZE, 0), new Vector3f(), new Vector3f(0.42f * SIZE));
         ItemStack[] items = IslandType.chest(type());
         int row = Math.min(items.length, 6);
         for (int i = 0; i < row; i++) {
             Display.ItemDisplay d = new Display.ItemDisplay(EntityType.ITEM_DISPLAY, p.level());
             d.setItemStack(items[i]);
             d.setBillboardConstraints(Display.BillboardConstraints.VERTICAL);
-            add(d, middle.add(right.scale(-2.55 + (i - (row - 1) / 2.0) * 0.33)).add(look.scale(-0.4)).add(0, -0.62, 0), new Vector3f(), new Vector3f(0.28f));
+            add(d, middle.add(right.scale((-2.55 + (i - (row - 1) / 2.0) * 0.33) * SIZE)).add(look.scale(-0.4 * SIZE)).add(0, -0.62 * SIZE, 0), new Vector3f(), new Vector3f(0.28f * SIZE));
         }
         List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
         for (Display d : all) {
@@ -166,7 +188,7 @@ final class Projection {
         IslandType t = type();
         boolean mine = t == null || Islands.of(p).types.containsKey(t.id());
         StringBuilder b = new StringBuilder(t == null ? "§a§lYour Island" : t.title).append("\n§7").append(t == null ? "Where everything started" : t.about);
-        if (t != null) b.append("\n§7A new island near yours,\n§7with its own biome");
+        if (t != null) b.append("\n§7A new island beside yours,\n§7in your own world");
         b.append("\n\n§fIn the chest:");
         for (ItemStack s : IslandType.chest(t)) b.append("\n§7").append(s.getCount()).append("x §f").append(s.getHoverName().getString());
         b.append("\n\n").append(mine ? "§a§lYours §7- §eleft-click to go there" : "§7Price: " + Currency.GEMS.text(t.price()) + " §7(you have " + Text.number(PlayerData.of(p).gems) + ")");
@@ -184,8 +206,9 @@ final class Projection {
     private void tick() {
         int now = p.server.getTickCount();
         if (p.level() != level || !p.isAlive() || p.containerMenu != p.inventoryMenu || p.position().distanceTo(start) > 5 || p.isShiftKeyDown() && now - opened > 10) {
-            if (p.level() == level) hide();
             OPEN.remove(p.getUUID());
+            if (p.level() == level) hide();
+            back();
             return;
         }
         int selected = p.getInventory().selected;
@@ -221,15 +244,25 @@ final class Projection {
                 Sounds.click(p);
             } else {
                 sure = false;
-                IslandType.unlock(p, t, false);
+                // Straight to the new island.
+                if (IslandType.unlock(p, t, false)) {
+                    leave(t);
+                    return;
+                }
             }
             write();
             p.connection.send(new ClientboundSetEntityDataPacket(text.getId(), text.getEntityData().packDirty()));
             return;
         }
-        close(p.getUUID());
-        if (t == null) Island.goHome(p);
-        else Island.go(p, Islands.of(p).types.get(t.id()).above(), true);
+        leave(t);
+    }
+
+    private void leave(IslandType t) {
+        OPEN.remove(p.getUUID());
+        hide();
+        Islands.Plot x = Islands.of(p);
+        if (t == null) Island.go(p, x);
+        else Island.go(p, IslandWorlds.of(p.server, x), x.types.get(t.id()).above(), true);
     }
 
     /** For tests. */

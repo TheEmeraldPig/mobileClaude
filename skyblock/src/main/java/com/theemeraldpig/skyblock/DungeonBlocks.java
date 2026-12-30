@@ -58,7 +58,7 @@ public final class DungeonBlocks {
     /** What the hub is decorated with, and what stands in for each: full blocks, and plants. */
     static final Map<String, Block> DECOR = new java.util.LinkedHashMap<>();
     static final Map<String, Block> CUBES = Map.of("sky_stone", Blocks.ANDESITE, "mossy_sky_stone", Blocks.MOSSY_COBBLESTONE, "sky_bricks", Blocks.STONE_BRICKS, "rune_stone", Blocks.CHISELED_STONE_BRICKS,
-        "sky_path", Blocks.COBBLESTONE, "star_lantern", Blocks.SEA_LANTERN, "market_crate", Blocks.BARREL);
+        "sky_path", Blocks.COBBLESTONE, "star_lantern", Blocks.LANTERN, "market_crate", Blocks.BARREL);
     static final Map<String, Block> PLANTS = Map.of("sky_bloom", Blocks.BLUE_ORCHID, "star_grass", Blocks.FERN, "glowcap", Blocks.RED_MUSHROOM, "sky_crystal", Blocks.AMETHYST_CLUSTER, "glow_vine", Blocks.HANGING_ROOTS);
 
     private DungeonBlocks() {}
@@ -96,8 +96,9 @@ public final class DungeonBlocks {
         block("dungeon_spikes", SPIKES, false);
         block("dungeon_pot", POT, false);
         block("blessing_altar", ALTAR, false);
-        CUBES.keySet().forEach(n -> DECOR.put(n, block(n, new Block(BlockBehaviour.Properties.of().strength(1.5f, 6).sound(n.equals("market_crate") ? SoundType.WOOD : n.equals("star_lantern") ? SoundType.GLASS : SoundType.STONE)
-            .lightLevel(s -> n.equals("star_lantern") ? 15 : n.equals("rune_stone") ? 9 : 0)), true)));
+        CUBES.keySet().forEach(n -> DECOR.put(n, block(n, n.equals("star_lantern")
+            ? new Shaped(BlockBehaviour.Properties.of().strength(1, 6).sound(SoundType.LANTERN).lightLevel(s -> 15).noOcclusion(), Block.box(3, 0, 3, 13, 11, 13))
+            : new Block(BlockBehaviour.Properties.of().strength(1.5f, 6).sound(n.equals("market_crate") ? SoundType.WOOD : SoundType.STONE).lightLevel(s -> n.equals("rune_stone") ? 7 : 0)), true)));
         PLANTS.keySet().forEach(n -> DECOR.put(n, block(n, new Shaped(BlockBehaviour.Properties.of().instabreak().noOcclusion().noCollission().sound(n.equals("sky_crystal") ? SoundType.AMETHYST : SoundType.GRASS)
             .lightLevel(s -> n.equals("star_grass") ? 0 : n.equals("sky_bloom") ? 5 : 10), Block.box(2, 0, 2, 14, 13, 14)), true)));
         DECOR.put("sky_leaves", block("sky_leaves", new Block(BlockBehaviour.Properties.of().strength(0.2f).noOcclusion().sound(SoundType.CHERRY_LEAVES)), true));

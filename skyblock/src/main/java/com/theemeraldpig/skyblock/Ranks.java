@@ -78,7 +78,7 @@ public final class Ranks {
     }
 
     static boolean mayFly(ServerPlayer p) {
-        return of(PlayerData.of(p)).fly && (p.level().dimension() == Level.OVERWORLD || Hub.inside(p));
+        return of(PlayerData.of(p)).fly && (p.level().dimension() == Level.OVERWORLD || Islands.world(p.level()) || Hub.inside(p));
     }
 
     static void toggleFly(ServerPlayer p) {

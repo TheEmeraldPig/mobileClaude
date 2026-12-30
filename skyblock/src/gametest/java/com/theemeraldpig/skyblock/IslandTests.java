@@ -46,16 +46,17 @@ public class IslandTests implements FabricGameTest {
         try {
             Islands.Plot x = Islands.of(a), y = Islands.of(b);
             h.assertTrue(x != y && x.id != 0 && y.id != 0 && Islands.of(a) == x, "not two islands");
-            var level = a.server.overworld();
+            var level = IslandWorlds.of(a.server, x);
+            h.assertTrue(level != IslandWorlds.of(a.server, y) && level != a.server.overworld() && Islands.world(level), "not in worlds of their own");
             BlockPos chest = x.center().offset(-4, 1, 0), grass = x.center().offset(1, 0, 1);
             h.assertTrue(level.getBlockEntity(chest) instanceof ChestBlockEntity c && c.countItem(Items.LAVA_BUCKET) == 1 && level.getBlockState(grass).is(Blocks.GRASS_BLOCK), "island not built");
 
             // The save was lost: the island is still there and can be given back.
             data.islands.remove(x.id);
-            var lost = Islands.lost(level, data);
+            var lost = Islands.lost(a.server, data);
             h.assertTrue(lost.stream().anyMatch(l -> l.id == x.id) && lost.stream().noneMatch(l -> l.id == y.id), "lost island not found");
             data.islands.put(x.id, x);
-            h.assertTrue(Islands.give(a.server, b.getUUID(), PlayerData.of(b), x.home).contains("belongs to") && Islands.of(b) == y, "took somebody's island");
+            h.assertTrue(Islands.give(a.server, b.getUUID(), PlayerData.of(b), level, x.home).contains("belongs to") && Islands.of(b) == y, "took somebody's island");
 
             // The owner can do everything.
             Island.goHome(a);
@@ -71,6 +72,13 @@ public class IslandTests implements FabricGameTest {
             h.assertTrue(y.upgrade(Upgrade.REAPER) == 0 && data.main().upgrade(Upgrade.GENERATOR) == 0, "upgrades are shared");
             int points = Island.measure(a);
             h.assertTrue(x.level == points && y.level == 0, "level on the wrong island");
+
+            // The Nether leads back to the island, and portals can be lit there.
+            h.assertTrue(IslandWorlds.back(a.server.overworld(), a) == level && IslandWorlds.back(a.server.overworld(), b) == IslandWorlds.of(b.server, y), "portals lead somewhere else");
+            BlockPos fire = x.center().offset(0, 20, 0);
+            for (int fx = -1; fx <= 2; fx++) for (int fy = -1; fy <= 3; fy++) if (fx == -1 || fx == 2 || fy == -1 || fy == 3) level.setBlockAndUpdate(fire.offset(fx, fy, 0), Blocks.OBSIDIAN.defaultBlockState());
+            level.setBlockAndUpdate(fire, Blocks.FIRE.defaultBlockState());
+            h.assertTrue(level.getBlockState(fire).is(Blocks.NETHER_PORTAL), "no portal on the island");
 
             // A visitor can only look.
             Islands.visit(b, x);
@@ -95,12 +103,14 @@ public class IslandTests implements FabricGameTest {
             level.setBlockAndUpdate(grass.north(), Blocks.FARMLAND.defaultBlockState());
             FarmBlock.turnToDirt(b, level.getBlockState(grass.north()), level, grass.north());
             h.assertTrue(level.getBlockState(grass.north()).is(Blocks.FARMLAND), "a visitor trampled the field");
+            b.teleportTo(level, x.home.getX() + 2.5, x.home.getY(), 0.5, 0, 0);
+            b.setOnGround(true);
             Island.setHome(b);
             h.assertTrue(!y.home.equals(b.blockPosition()), "home on another island");
 
             // Closing the island sends visitors away.
             Islands.lock(a);
-            h.assertTrue(!Islands.visiting(b), "visitor still there");
+            h.assertTrue(!Islands.visiting(b) && b.level() == IslandWorlds.of(b.server, y), "visitor still there");
             Islands.visit(b, x);
             h.assertTrue(!Islands.visiting(b) && b.blockPosition().equals(y.home), "a closed island was visited");
 
@@ -118,7 +128,7 @@ public class IslandTests implements FabricGameTest {
 
             SkyData again = SkyData.load(data.save(new CompoundTag(), level.registryAccess()), level.registryAccess());
             Islands.Plot z = again.islands.get(x.id);
-            h.assertTrue(z.owner.equals(a.getUUID()) && !z.open && z.upgrade(Upgrade.REAPER) == 2 && z.home.equals(x.home) && again.players.get(b.getUUID()).island == y.id
+            h.assertTrue(z.owner.equals(a.getUUID()) && !z.open && z.upgrade(Upgrade.REAPER) == 2 && z.home.equals(x.home) && z.world && again.players.get(b.getUUID()).island == y.id
                 && again.placed.get(GlobalPos.of(level.dimension(), spawner)).island == x.id, "islands not saved");
         } finally {
             Islands.testing = false;
@@ -149,6 +159,25 @@ public class IslandTests implements FabricGameTest {
         Islands.Plot x = d.main();
         h.assertTrue(d.islands.size() == 1 && x.made && x.open && x.bestLevel == 9 && x.home.equals(new BlockPos(4, 70, -2)) && x.upgrade(Upgrade.CROPS) == 3, "island lost");
         h.assertTrue(x.owner.equals(ids[1]) && Islands.members(d, x).size() == 2, "players lost their island");
+        h.succeed();
+    }
+
+    /** Chunks from the overworld are moved so that the middle of the island is at 0, 0. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void savedChunksAreMoved(GameTestHelper h) throws Exception {
+        CompoundTag chunk = net.minecraft.nbt.TagParser.parseTag("{xPos:-128,zPos:129,structures:{References:{a:[L;1L]}},block_entities:[{id:\"minecraft:beehive\",x:-2047,y:65,z:2065,flower_pos:[I;-2040,64,2050],Items:[{components:{x:5}}]}],block_ticks:[{x:-2046,z:2066}]}");
+        IslandWorlds.shift(chunk, "region", new net.minecraft.world.level.ChunkPos(0, 1), 2048, -2048);
+        CompoundTag be = chunk.getList("block_entities", 10).getCompound(0);
+        h.assertTrue(chunk.getInt("xPos") == 0 && chunk.getInt("zPos") == 1 && be.getInt("x") == 1 && be.getInt("z") == 17 && be.getIntArray("flower_pos")[0] == 8 && be.getIntArray("flower_pos")[2] == 2
+            && be.getList("Items", 10).getCompound(0).getCompound("components").getInt("x") == 5 && chunk.getList("block_ticks", 10).getCompound(0).getInt("x") == 2 && chunk.getCompound("structures").isEmpty(), "chunk: " + chunk);
+        CompoundTag mobs = net.minecraft.nbt.TagParser.parseTag("{Position:[I;-128,129],Entities:[{Pos:[-2047.5d,65d,2064.5d],TileX:-2047,TileZ:2064,Brain:{memories:{home:{value:{dimension:\"minecraft:overworld\",pos:[I;-2048,64,2048]}}}},Passengers:[{Pos:[-2047.5d,66d,2064.5d]}]}]}");
+        IslandWorlds.shift(mobs, "entities", new net.minecraft.world.level.ChunkPos(0, 1), 2048, -2048);
+        CompoundTag mob = mobs.getList("Entities", 10).getCompound(0);
+        h.assertTrue(mob.getList("Pos", 6).getDouble(0) == 0.5 && mob.getInt("TileX") == 1 && mob.getList("Passengers", 10).getCompound(0).getList("Pos", 6).getDouble(2) == 16.5
+            && mob.getCompound("Brain").getCompound("memories").getCompound("home").getCompound("value").getIntArray("pos")[0] == 0, "entities: " + mobs);
+        CompoundTag poi = net.minecraft.nbt.TagParser.parseTag("{Sections:{\"4\":{Records:[{pos:[I;-2048,64,2048]}]}}}");
+        IslandWorlds.shift(poi, "poi", new net.minecraft.world.level.ChunkPos(0, 1), 2048, -2048);
+        h.assertTrue(poi.getCompound("Sections").getCompound("4").getList("Records", 10).getCompound(0).getIntArray("pos")[0] == 0, "poi: " + poi);
         h.succeed();
     }
 }

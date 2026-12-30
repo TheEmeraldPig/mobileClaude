@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 
 /** Gems, island types, player shops, trading, coin flips and what operators can do. */
 public class SocialTests implements FabricGameTest {
@@ -62,6 +63,12 @@ public class SocialTests implements FabricGameTest {
                 h.assertTrue(one.top(0, 0) == 0 && !one.blocks.containsKey(new BlockPos(0, 1, 0)) && !one.blocks.containsKey(new BlockPos(0, 2, 0)), t + ": no room to stand");
                 h.assertTrue(!one.blocks.containsKey(new BlockPos(-4, one.top(-4, 0) + 1, 0)), t + ": something is in place of the chest");
             }
+            var before = p.serverLevel();
+            Vec3 stood = p.position();
+            Projection.open(p);
+            h.assertTrue(Hub.inside(p) && p.getX() < -10_000, "not in an empty place");
+            Projection.close(p.getUUID());
+            h.assertTrue(p.serverLevel() == before && p.position().distanceTo(stood) < 0.01, "not brought back");
             Projection.open(p);
             Projection view = Projection.of(p);
             h.assertTrue(view != null && view.size() > 200 && view.size() < 2500, "nothing to see");
@@ -76,12 +83,11 @@ public class SocialTests implements FabricGameTest {
             view.choose();
             BlockPos at = x.types.get("cherry");
             h.assertTrue(at != null && d.gems == 3, "not bought");
-            var level = p.server.overworld();
+            var level = IslandWorlds.of(p.server, x);
+            h.assertTrue(Projection.of(p) == null && p.blockPosition().equals(at.above()) && p.level() == level, "not there");
             h.assertTrue(level.getBlockState(at).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) && level.getBiome(at).is(net.minecraft.world.level.biome.Biomes.CHERRY_GROVE), "not built");
             h.assertTrue(BlockPos.betweenClosedStream(at.offset(-4, 0, 0), at.offset(-4, 6, 0)).anyMatch(b -> level.getBlockEntity(b) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c && !c.isEmpty()), "no chest");
             h.assertTrue(!IslandType.unlock(p, IslandType.CHERRY, true), "built twice");
-            view.choose();
-            h.assertTrue(Projection.of(p) == null && p.blockPosition().equals(at.above()), "not there");
             SkyData copy = SkyData.load(data.save(new net.minecraft.nbt.CompoundTag(), h.getLevel().registryAccess()), h.getLevel().registryAccess());
             h.assertTrue(at.equals(copy.islands.get(x.id).types.get("cherry")), "not saved");
         } finally {

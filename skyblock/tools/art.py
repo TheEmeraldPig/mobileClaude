@@ -76,6 +76,11 @@ def cube(name, texture, **more):
     write(f"assets/soloskyblock/models/block/{name}.json", {"parent": "block/cube_all", "textures": {"all": "soloskyblock:block/" + texture}, **more})
 
 
+def turned(name):
+    """The same block in four directions, picked by where it stands, so that a big area doesn't show a pattern."""
+    return [{"model": "soloskyblock:block/" + name, "y": y} for y in (0, 90, 180, 270)]
+
+
 def box(a, b, texture="#all"):
     return {"from": a, "to": b, "faces": {f: {"texture": texture} for f in ("north", "south", "east", "west", "up", "down")}}
 
@@ -114,28 +119,34 @@ for name, t in THEMES.items():
 def decor(name):
     r, img = random.Random(name), new(16, 16)
     stone, moss, glow = rgb("8a9aae"), rgb("6f9a4c"), rgb("9ff0ff")
-    if name in ("sky_stone", "mossy_sky_stone", "sky_bricks", "rune_stone"):
-        img = rock("sky", ("8a9aae", "56647a")) if name.endswith("sky_stone") else bricks("sky", ("9aa8ba", "5d6a80", "9ff0ff"))
-        # Without the moss that bricks() draws, in the colours of the stone.
-        if not name.endswith("sky_stone"):
-            for y in range(16):
-                for x in range(16):
-                    joint = y % 8 == 7 or (x + y // 8 * 4) % 8 == 7
-                    img.putpixel((x, y), mul(rgb("5d6a80") if joint else rgb("9aa8ba"), 0.92 + r.random() * 0.14 + (0.1 if y % 8 == 0 else 0)))
-        if name == "mossy_sky_stone":
-            for x in range(16):
-                for y in range(16):
-                    if math.sin(x * 0.785 + 1) + math.sin(y * 0.785 + x * 0.39) + r.random() * 0.7 > 0.9: img.putpixel((x, y), mul(moss, 0.75 + r.random() * 0.35))
-        if name == "rune_stone":
-            for x, y in ((7, 3), (8, 3), (6, 4), (9, 4), (5, 5), (10, 5), (7, 6), (8, 6), (7, 7), (8, 7), (5, 8), (10, 8), (6, 9), (9, 9), (7, 10), (8, 10), (7, 12), (8, 12)): img.putpixel((x, y), mul(glow, 0.95 + r.random() * 0.1))
-    elif name == "sky_path":
-        # Rounded cobbles in sandy earth, in warm and cold tones.
-        lumps = [(r.randrange(16), r.randrange(16), r.choice(("a39a8a", "8f97a3", "b3a68e", "7f8794"))) for _ in range(11)]
+    if name in ("sky_stone", "mossy_sky_stone"):
+        # Quiet, so that a whole cliff of it doesn't show a pattern. Close to Minecraft's own stone, which stands beside it.
+        waves = [(r.randrange(1, 4), r.randrange(-3, 4), r.random() * 6.3) for _ in range(6)]
         for y in range(16):
             for x in range(16):
-                near = sorted((min(abs(x - a), 16 - abs(x - a)) ** 2 + min(abs(y - b), 16 - abs(y - b)) ** 2, b, c) for a, b, c in lumps)
-                gap = near[1][0] - near[0][0] < 4
-                img.putpixel((x, y), mul(rgb("7a6a4e") if gap else rgb(near[0][2]), (0.8 if gap else 1.1 if y < near[0][1] else 0.95) + r.random() * 0.1))
+                v = sum(math.sin((x * a + y * b) * math.pi / 8 + c) for a, b, c in waves) / 6
+                c = mul(rgb("7e8690"), (1.07 if v > 0.22 else 0.88 if v < -0.28 else 0.98) + r.random() * 0.07)
+                if name[0] == "m" and v + r.random() * 0.25 > 0.02: c = mul(rgb("66803f"), 0.85 + v * 0.3 + r.random() * 0.2)
+                img.putpixel((x, y), c)
+    elif name in ("sky_bricks", "rune_stone"):
+        for y in range(16):
+            for x in range(16):
+                joint = y % 8 == 7 or (x + y // 8 * 8) % 16 == 15
+                img.putpixel((x, y), mul(rgb("565c64") if joint else rgb("808791"), 0.94 + r.random() * 0.1 + (0.1 if y % 8 == 0 and not joint else 0)))
+        if name == "rune_stone":
+            for y in range(16):
+                for x in range(16):
+                    edge = min(x, y, 15 - x, 15 - y)
+                    img.putpixel((x, y), mul(rgb("565c64" if edge == 2 else "808791"), 0.94 + r.random() * 0.1 + (0.1 if edge == 0 else 0)))
+            for x, y in ((7, 4), (8, 4), (6, 5), (9, 5), (5, 6), (10, 6), (5, 7), (10, 7), (6, 8), (9, 8), (7, 9), (8, 9), (7, 10), (8, 10), (7, 11), (8, 11), (7, 6), (8, 7)): img.putpixel((x, y), mul(rgb("8fd8e4"), 0.95 + r.random() * 0.1))
+    elif name == "sky_path":
+        # Big flat stones that fit together, close in colour to the bricks around them.
+        lumps = [(2, 3, 1.0), (9, 1, 0.95), (14, 7, 1.03), (6, 9, 0.97), (12, 13, 1.0), (2, 13, 1.04)]
+        for y in range(16):
+            for x in range(16):
+                near = sorted((math.hypot(min(abs(x - a), 16 - abs(x - a)), min(abs(y - b), 16 - abs(y - b))), f) for a, b, f in lumps)
+                gap = near[1][0] - near[0][0] < 0.9
+                img.putpixel((x, y), mul(rgb("6b6a64") if gap else rgb("8a8b8a"), near[0][1] * (0.96 + r.random() * 0.07)))
     elif name == "star_lantern":
         for y in range(16):
             for x in range(16):
@@ -153,17 +164,17 @@ def decor(name):
             for x in range(16):
                 # Single small leaves: light on top, dark below, gaps between them.
                 v = r.random()
-                img.putpixel((x, y), mul(rgb("3c7f98"), 0.8 + v * 0.25) if v > 0.3 else (0, 0, 0, 0))
+                img.putpixel((x, y), mul(rgb("3f7f7c"), 0.8 + v * 0.25) if v > 0.3 else (0, 0, 0, 0))
         for _ in range(34):
             x, y, f = r.randrange(16), r.randrange(16), 0.85 + r.random() * 0.3
-            for dx, dy, c in ((0, 0, "7fd6d8"), (1, 0, "68c0c8"), (0, 1, "4fa9b8"), (1, 1, "44909f")): img.putpixel(((x + dx) % 16, (y + dy) % 16), mul(rgb(c), f))
+            for dx, dy, c in ((0, 0, "86c8b4"), (1, 0, "6fb5a5"), (0, 1, "579c92"), (1, 1, "478680")): img.putpixel(((x + dx) % 16, (y + dy) % 16), mul(rgb(c), f))
     else:
         rows = {"sky_bloom": ["................", "................", ".....oo.........", "....oooo..oo....", "...oowwoo.oooo..", "....oooo.oowoo..", ".....oo...ooo...", "......g....g....", ".oo...g...gg....", "oowo..gg..g.....", ".oo....g.gg.....", "..g..g.g.g..g...", "..gg.gg.gg.gg...", "...g..ggg.gg....", "...gg.ggggg.....", "....ggggg......."],
                 "star_grass": ["................", "................", "..........t.....", "...t......t.....", "...t..t...g...t.", "...g..t..g...t..", "t...g..g.g...g..", ".t..g..g.g..g..t", ".g...g.g.g..g.t.", "..g..g.gg..g.g..", "..g..g.gg..g.g..", "...g.ggg..gg.g..", "...g..gg.gg.g...", "....g.gggg.gg...", "....gggggggg....", ".....gggggg....."],
                 "glowcap": ["................", "................", "......oooo......", "....oowooooo....", "...ooooowoooo...", "...owoooooowo...", "...pppppppppp...", "......bbbb......", "......bbb...ooo.", "..oo...bb..owoo.", ".oooo..bb..pppp.", ".pppp..bbb..bb..", "..bb...bbb..bb..", "..bb..bbbb.bb...", "..bbb.bbbbbbb...", "...bbbbbbbb....."],
                 "sky_crystal": ["................", ".......w........", "......wco.......", "......wco...w...", "......wcoo.wco..", "..w..wccoo.wco..", ".wco.wccoo.wco..", ".wco.wccoo.wcoo.", ".wccowccoowccoo.", ".wccowccoowccoo.", "..wcowccoowcoo..", "..wccwccoowcoo..", "...wcwccoowco...", "...wcwccoowoo...", "....wwccoooo....", ".....wccooo....."],
                 "glow_vine": ["..g..gg...g..g..", "..g...g...g..g..", "..gg..g..gg..o..", "...g..gg.g..oyo.", "...g...g.g...o..", "..gg...g.gg..g..", "..o....g..g..g..", ".oyo..gg..g.....", "..o...g..gg.....", "..g...g..o......", "..g..gg.oyo.....", ".....g...o......", "....o....g......", "...oyo..........", "....o...........", "................"]}[name]
-        tones = {"sky_bloom": {"o": "6fb2ff", "w": "fff2a8", "g": "3f8a5c"}, "star_grass": {"t": "b8f4e0", "g": "4f9a86"}, "glowcap": {"o": "49c8d8", "w": "e8ffff", "p": "2a7f98", "b": "e4dcc4"},
+        tones = {"sky_bloom": {"o": "6fb2ff", "w": "fff2a8", "g": "3f8a5c"}, "star_grass": {"t": "c4ecc4", "g": "5d9660"}, "glowcap": {"o": "49c8d8", "w": "e8ffff", "p": "2a7f98", "b": "e4dcc4"},
                  "sky_crystal": {"w": "f0feff", "c": "9fe8ff", "o": "5aa8e8"}, "glow_vine": {"g": "3f8a5c", "o": "ffc860", "y": "fff6c8"}}[name]
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
@@ -177,6 +188,10 @@ for n in ("sky_stone", "mossy_sky_stone", "sky_bricks", "rune_stone", "sky_path"
     sheet.append(img)
     cube(n, n)
     if plant: write(f"assets/soloskyblock/models/block/{n}.json", {"parent": "block/cross", "textures": {"cross": "soloskyblock:block/" + n}})
+    if n in ("sky_stone", "mossy_sky_stone", "sky_path"): write(f"assets/soloskyblock/blockstates/{n}.json", {"variants": {"": turned(n)}})
+    if n == "star_lantern": write(f"assets/soloskyblock/models/block/{n}.json", {"parent": "block/block", "textures": {"all": "soloskyblock:block/" + n, "particle": "#all"}, "elements": [
+        {"from": [4, 0, 4], "to": [12, 9, 12], "faces": {f: {"texture": "#all", "uv": [0, 0, 16, 16]} for f in ("north", "south", "east", "west", "up", "down")}}, {"from": [3, 9, 3], "to": [13, 11, 13], "faces": {f: {"texture": "#all", "uv": [0, 0, 16, 1]} for f in ("north", "south", "east", "west", "up", "down")}},
+        {"from": [7, 11, 7], "to": [9, 16, 9], "faces": {f: {"texture": "#all", "uv": [0, 0, 1, 5]} for f in ("north", "south", "east", "west")}}]})
     write(f"assets/soloskyblock/models/item/{n}.json", {"parent": "item/generated", "textures": {"layer0": "soloskyblock:block/" + n}} if plant else {"parent": "soloskyblock:block/" + n})
     write(f"data/soloskyblock/loot_table/blocks/{n}.json", {"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": "soloskyblock:" + n}]}]})
 write("data/minecraft/tags/block/mineable/pickaxe.json", {"values": names})

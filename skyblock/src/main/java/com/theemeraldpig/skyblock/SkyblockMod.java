@@ -80,11 +80,13 @@ public class SkyblockMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTING.register(server ->
             SkyData.backup(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("soloskyblock.dat")));
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            // Everything that is on an island comes from the save, so this is the first thing that reads it.
+            IslandWorlds.start(server);
             Island.createIfNeeded(server);
             saveSoon();
             SkyData data = SkyData.get(server);
-            OreGenerator.level = pos -> {
-                Islands.Plot x = Islands.at(data, server.overworld(), pos);
+            OreGenerator.level = (level, pos) -> {
+                Islands.Plot x = Islands.at(data, level, pos);
                 return (x == null || !Islands.own(server) ? data.main() : x).upgrade(Upgrade.GENERATOR);
             };
         });
@@ -96,7 +98,7 @@ public class SkyblockMod implements ModInitializer {
             Islands.forget();
             Social.FLIPS.clear();
             Projection.forget();
-            OreGenerator.level = b -> 0;
+            OreGenerator.level = (l, b) -> 0;
         });
         ServerTickEvents.END_SERVER_TICK.register(SkyblockMod::tick);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> later(() -> onJoin(handler.player)));
@@ -122,7 +124,7 @@ public class SkyblockMod implements ModInitializer {
             || !(entity instanceof ServerPlayer p && (Hub.inside(p) || Islands.visiting(p))) && !(source.getEntity() instanceof ServerPlayer by && Hub.guarded(by)));
         // Without a bed everybody wakes up on the first island.
         ServerPlayerEvents.AFTER_RESPAWN.register((old, p, alive) -> later(() -> {
-            if (!p.hasDisconnected() && Islands.visiting(p)) Island.goHome(p);
+            if (!p.hasDisconnected() && (Islands.visiting(p) || p.level() == p.server.overworld() && Islands.own(p.server))) Island.goHome(p);
         }));
 
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
@@ -198,6 +200,8 @@ public class SkyblockMod implements ModInitializer {
         PlayerData d = PlayerData.of(p);
         boolean hub = p.server.isDedicatedServer() && Island.isSkyblock(p.server) && (Config.general.alwaysJoinInHub || !d.joined && Config.general.newPlayersInHub);
         d.name = p.getScoreboardName();
+        d.moving = true;
+        IslandWorlds.moveBed(p);
         Ranks.apply(p);
         if (!d.joined) {
             d.joined = true;
@@ -316,6 +320,7 @@ public class SkyblockMod implements ModInitializer {
         Robots.tick(server);
         Dungeon.tickAll();
         Social.tick(server);
+        IslandWorlds.tick(server);
         // Minecraft does this every five minutes only, and whoever closes the window loses everything since. /save-off still counts.
         if (--saveIn <= 0) {
             saveIn = SAVE_EVERY;
@@ -326,6 +331,7 @@ public class SkyblockMod implements ModInitializer {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             Rewards.tick(p);
             Island.rescue(p);
+            IslandWorlds.leaveOverworld(p);
             Hub.tick(p);
             Projection.tick(p);
             growCrops(p, Islands.of(p).upgrade(Upgrade.CROPS));

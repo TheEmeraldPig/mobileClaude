@@ -27,7 +27,9 @@ public final class Hub {
     static final ResourceKey<Level> DIMENSION = ResourceKey.create(Registries.DIMENSION, DungeonBlocks.id("hub"));
     private static final String NPC = "ssb_npc ";
     static final int TOP = 64;
-    static final BlockPos CENTER = new BlockPos(512, TOP, 0);
+    /** Raise this and move CENTER to build a new hub. The old ones stay where they are, because people may have changed them. */
+    static final int VERSION = 3;
+    static final BlockPos CENTER = new BlockPos(1024, TOP, 0);
 
     /** A stall with its NPC. They stand around the square, clockwise, with the waterfall in the north. */
     record Stall(String name, String command, VillagerProfession job, VillagerType clothes, Block roof, Block prop) {}
@@ -53,9 +55,9 @@ public final class Hub {
             return;
         }
         SkyData data = SkyData.get(p.server);
-        if (!data.newHub) {
+        if (data.hub < VERSION) {
             HubLand.build(level);
-            data.newHub = true;
+            data.hub = VERSION;
         }
         p.stopRiding();
         p.teleportTo(level, CENTER.getX() + 0.5, TOP + 1, CENTER.getZ() + 0.5, 180, -4);

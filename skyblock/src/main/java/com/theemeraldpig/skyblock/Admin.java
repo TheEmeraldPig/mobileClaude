@@ -23,6 +23,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.UserBanListEntry;
 import net.minecraft.world.item.Item;
@@ -215,19 +216,21 @@ public final class Admin {
                 .then(one("visit", (c, t) -> visit(c.getSource().getPlayerOrException(), t)))
                 .then(literal("lost").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayer();
-                    List<Islands.Plot> lost = Islands.lost(c.getSource().getServer().overworld(), SkyData.get(c.getSource().getServer()));
+                    List<Islands.Plot> lost = Islands.lost(c.getSource().getServer(), SkyData.get(c.getSource().getServer()));
                     c.getSource().sendSuccess(() -> Text.of(lost.isEmpty() ? "No island is without an owner." : lost.size() + " islands without an owner. Go there, then use /admin island give <player>."), false);
                     for (Islands.Plot x : lost) {
                         BlockPos at = x.center().above(2);
-                        if (p != null) Text.send(p, "Island at §f" + at.getX() + ", " + at.getZ(), "execute in minecraft:overworld run tp @s " + at.getX() + " " + at.getY() + " " + at.getZ());
-                        else c.getSource().sendSuccess(() -> Text.of("Island at " + at.getX() + ", " + at.getZ()), false);
+                        ServerLevel level = IslandWorlds.of(c.getSource().getServer(), x);
+                        String where = level.dimension().location().toString();
+                        if (p != null) Text.send(p, "Island at §f" + at.getX() + ", " + at.getZ() + "§7 in §f" + where, "execute in " + where + " run tp @s " + at.getX() + " " + at.getY() + " " + at.getZ());
+                        else c.getSource().sendSuccess(() -> Text.of("Island at " + at.getX() + ", " + at.getZ() + " in " + where), false);
                     }
                     return lost.size();
                 }))
                 .then(one("give", (c, t) -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
-                    if (p.level() != t.server.overworld() || !Islands.own(t.server)) return "§cStand on the island first.";
-                    return Islands.give(t.server, t.id, t.d, p.blockPosition());
+                    if (!Islands.own(t.server)) return "§cEverybody shares one island here.";
+                    return Islands.give(t.server, t.id, t.d, p.level(), p.blockPosition());
                 }))
                 .then(one("lock", (c, t) -> {
                     Islands.Plot x = plot(t);

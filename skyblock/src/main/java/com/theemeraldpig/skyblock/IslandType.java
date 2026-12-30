@@ -85,7 +85,7 @@ public enum IslandType {
             return false;
         }
         if (x.types.containsKey(t.id())) return false;
-        ServerLevel level = p.server.overworld();
+        ServerLevel level = IslandWorlds.of(p.server, x);
         BlockPos at = t.spot(level, x);
         if (at == null) {
             Text.send(p, "§cThere is no free space for it around your island.");

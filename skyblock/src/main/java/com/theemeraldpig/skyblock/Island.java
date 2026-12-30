@@ -36,11 +36,16 @@ public final class Island {
         SkyData data = SkyData.get(server);
         Islands.Plot main = data.main();
         if (main.made || !isSkyblock(server)) return;
-        ServerLevel level = server.overworld();
+        // Where everybody has their own, the first one gets a world like the others.
+        if (Islands.own(server)) {
+            main.world = true;
+            main.home = main.center().above();
+        }
+        ServerLevel level = IslandWorlds.of(server, main);
         // Never on top of what somebody built, if their data got lost.
         if (Islands.free(level, main.center())) IslandType.build(level, main.center(), null);
-        level.setDefaultSpawnPos(main.home, 0);
-        level.getGameRules().getRule(GameRules.RULE_SPAWN_RADIUS).set(0, server);
+        server.overworld().setDefaultSpawnPos(main.home, 0);
+        server.getGameRules().getRule(GameRules.RULE_SPAWN_RADIUS).set(0, server);
         main.made = true;
     }
 
@@ -49,14 +54,13 @@ public final class Island {
     }
 
     static void go(ServerPlayer p, Islands.Plot x) {
-        ServerLevel level = p.server.overworld();
+        ServerLevel level = IslandWorlds.of(p.server, x);
         BlockPos home = x.home;
         if (!isSkyblock(p.server) && !x.made && home.equals(new BlockPos(0, 65, 0))) home = level.getSharedSpawnPos();
-        go(p, home, x.made);
+        go(p, level, home, x.made);
     }
 
-    static void go(ServerPlayer p, BlockPos home, boolean repair) {
-        ServerLevel level = p.server.overworld();
+    static void go(ServerPlayer p, ServerLevel level, BlockPos home, boolean repair) {
         // Someone may have mined the ground away.
         BlockPos below = home.below();
         if (repair && level.getBlockState(below).getCollisionShape(level, below).isEmpty()) {
@@ -69,7 +73,7 @@ public final class Island {
     }
 
     static void setHome(ServerPlayer p) {
-        if (p.level() != p.server.overworld() || !p.onGround() || Islands.own(p.server) && Islands.at(SkyData.get(p.server), p.level(), p.blockPosition()) != Islands.of(p)) {
+        if (p.level() != IslandWorlds.of(p.server, Islands.of(p)) || !p.onGround() || Islands.own(p.server) && Islands.at(SkyData.get(p.server), p.level(), p.blockPosition()) != Islands.of(p)) {
             Text.send(p, "§cStand on solid ground on your island first.");
             return;
         }
@@ -80,16 +84,16 @@ public final class Island {
     /** Falling off the island brings you home instead of killing you. */
     public static void rescue(ServerPlayer p) {
         if (!Config.general.voidRescue || p.isSpectator() || !p.isAlive()) return;
-        if (p.level() != p.server.overworld() || p.getY() > p.level().getMinBuildHeight() - 5 || !isSkyblock(p.server)) return;
+        if (p.level() != p.server.overworld() && !Islands.world(p.level()) || p.getY() > p.level().getMinBuildHeight() - 5 || !isSkyblock(p.server)) return;
         goHome(p);
         Text.send(p, "You fell off the island, but the void spat you back out.");
     }
 
     /** Counts what the island is made of. Each new best level pays a reward. */
     public static int measure(ServerPlayer p) {
-        ServerLevel level = p.server.overworld();
         SkyData data = SkyData.get(p.server);
         Islands.Plot x = Islands.of(p);
+        ServerLevel level = IslandWorlds.of(p.server, x);
         ChunkPos middle = new ChunkPos(x.center());
         double[] points = {0};
         int r = Config.general.islandLevelChunkRadius;

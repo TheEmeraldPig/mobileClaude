@@ -22,7 +22,7 @@ import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
-/** Who has which island. They lie on a grid in the overworld; the one in the middle is as old as the world. */
+/** Who has which island. Each has a world of its own (IslandWorlds). Before 1.9.0 they lay on a grid in the overworld, whose cells are still their ids. */
 public final class Islands {
     static final int SIZE = 2048;
     /** Lets the tests use islands in a world that isn't a skyblock world. */
@@ -38,6 +38,8 @@ public final class Islands {
         public UUID owner;
         public BlockPos home;
         public boolean made, open = true;
+        /** Whether it has its own world. */
+        public boolean world;
         public int level, bestLevel;
         public final Map<String, Integer> upgrades = new ConcurrentHashMap<>();
         /** Bought island types, and where the middle of each is. */
@@ -50,6 +52,11 @@ public final class Islands {
 
         /** The grass block in the middle. */
         BlockPos center() {
+            return world ? new BlockPos(0, Island.TOP, 0) : grid();
+        }
+
+        /** Where the middle is in the overworld, or was. */
+        BlockPos grid() {
             return new BlockPos(ChunkPos.getX(id) * SIZE, Island.TOP, ChunkPos.getZ(id) * SIZE);
         }
 
@@ -63,6 +70,7 @@ public final class Islands {
             if (owner != null) t.putUUID("owner", owner);
             t.putLong("home", home.asLong());
             t.putBoolean("made", made);
+            t.putBoolean("world", world);
             t.putBoolean("open", open);
             t.putInt("level", level);
             t.putInt("bestLevel", bestLevel);
@@ -79,6 +87,7 @@ public final class Islands {
             if (t.hasUUID("owner")) x.owner = t.getUUID("owner");
             if (t.contains("home")) x.home = BlockPos.of(t.getLong("home"));
             x.made = t.getBoolean("made");
+            x.world = t.getBoolean("world");
             x.open = !t.contains("open") || t.getBoolean("open");
             x.level = t.getInt("level");
             x.bestLevel = t.getInt("bestLevel");
@@ -103,7 +112,7 @@ public final class Islands {
         Plot x = d.island == null ? null : data.islands.get(d.island);
         if (x != null) return x;
         x = data.islands.values().stream().filter(i -> p.getUUID().equals(i.owner)).findFirst().orElse(null);
-        if (x == null) x = data.main().owner == null ? data.main() : create(p.server.overworld(), data);
+        if (x == null) x = data.main().owner == null ? data.main() : create(p.server, data);
         x.owner = p.getUUID();
         d.island = x.id;
         // Kept from now on, whatever happens to the server.
@@ -111,17 +120,20 @@ public final class Islands {
         return x;
     }
 
-    /** Builds an island in the first free cell, going round the middle in growing squares. */
-    private static Plot create(ServerLevel level, SkyData data) {
+    /** Builds an island in a new world. Its id is the first free one, going round the middle in growing squares. */
+    private static Plot create(MinecraftServer server, SkyData data) {
+        java.util.Set<Long> taken = IslandWorlds.all(server);
         for (int ring = 1; ; ring++) {
             for (int x = -ring; x <= ring; x++) {
                 for (int z = -ring; z <= ring; z++) {
                     long id = ChunkPos.asLong(x, z);
-                    if (Math.max(Math.abs(x), Math.abs(z)) != ring || data.islands.containsKey(id)) continue;
+                    if (Math.max(Math.abs(x), Math.abs(z)) != ring || data.islands.containsKey(id) || taken.contains(id)) continue;
                     Plot plot = new Plot(id);
-                    // Somebody may have built out here before there were islands.
-                    if (!free(level, plot.center())) continue;
-                    IslandType.build(level, plot.center(), null);
+                    // An island that lost its owner may still be there. Its id has to stay free for it.
+                    if (!free(server.overworld(), plot.center())) continue;
+                    plot.world = true;
+                    plot.home = plot.center().above();
+                    IslandType.build(IslandWorlds.of(server, plot), plot.center(), null);
                     plot.made = true;
                     data.islands.put(id, plot);
                     return plot;
@@ -134,20 +146,27 @@ public final class Islands {
         return BlockPos.betweenClosedStream(center.offset(-9, -9, -9), center.offset(9, 9, 9)).allMatch(level::isEmptyBlock);
     }
 
-    /** Islands in the world that belong to nobody any more, because the save was lost. */
-    static List<Plot> lost(ServerLevel level, SkyData data) {
+    /** Islands that belong to nobody any more, because the save was lost. */
+    static List<Plot> lost(MinecraftServer server, SkyData data) {
         List<Plot> all = new ArrayList<>();
-        // New islands fill the rings from the inside, so after a ring without any there are no more.
+        java.util.Set<Long> worlds = IslandWorlds.all(server);
+        for (long id : worlds) {
+            Plot known = data.islands.get(id);
+            if (known != null && known.owner != null) continue;
+            Plot plot = known == null ? new Plot(id) : known;
+            plot.world = true;
+            if (known == null) plot.home = plot.center().above();
+            all.add(plot);
+        }
+        // In the overworld, from before islands had worlds. They filled the rings from the inside, so after a ring without any there are no more.
         for (int ring = 0, empty = 0; empty < 1 && ring < 12; ring++) {
             empty++;
             for (int x = -ring; x <= ring; x++) for (int z = -ring; z <= ring; z++) {
                 if (Math.max(Math.abs(x), Math.abs(z)) != ring) continue;
                 long id = ChunkPos.asLong(x, z);
-                Plot known = data.islands.get(id);
-                if (known != null && known.owner != null) empty = 0;
-                else {
-                    Plot plot = known == null ? new Plot(id) : known;
-                    if (free(level, plot.center())) continue;
+                Plot known = data.islands.get(id), plot = known == null ? new Plot(id) : known;
+                if (known != null && known.owner != null || worlds.contains(id)) empty = 0;
+                else if (!free(server.overworld(), plot.grid())) {
                     empty = 0;
                     all.add(plot);
                 }
@@ -157,12 +176,15 @@ public final class Islands {
     }
 
     /** Makes the land around this spot somebody's island. What they had is left where it is. */
-    static String give(MinecraftServer server, UUID to, PlayerData d, BlockPos pos) {
+    static String give(MinecraftServer server, UUID to, PlayerData d, Level level, BlockPos pos) {
         SkyData data = SkyData.get(server);
-        Plot x = at(data, server.overworld(), pos);
+        Plot x = at(data, level, pos);
+        Long world = IslandWorlds.id(level.dimension());
+        if (x == null && world == null && (level.dimension() != Level.OVERWORLD || data.islands.containsKey(gridId(pos)))) return "§cStand on the island first.";
         if (x != null && x.owner != null && !x.owner.equals(to)) return "§cThis island belongs to " + name(data, x.owner) + ".";
         if (x == null) {
-            x = new Plot(ChunkPos.asLong(Math.floorDiv(pos.getX() + SIZE / 2, SIZE), Math.floorDiv(pos.getZ() + SIZE / 2, SIZE)));
+            x = new Plot(world != null ? world : gridId(pos));
+            x.world = world != null;
             data.islands.put(x.id, x);
         }
         for (Plot other : data.islands.values()) if (other != x && to.equals(other.owner)) other.owner = null;
@@ -174,15 +196,31 @@ public final class Islands {
         return "This island now belongs to " + name(data, to) + ", with their home where you stand.";
     }
 
+    static long gridId(BlockPos pos) {
+        return ChunkPos.asLong(Math.floorDiv(pos.getX() + SIZE / 2, SIZE), Math.floorDiv(pos.getZ() + SIZE / 2, SIZE));
+    }
+
+    /** The island that is or was at this place in the overworld. */
+    static Plot cell(SkyData data, BlockPos pos) {
+        return data.islands.get(gridId(pos));
+    }
+
     /** The island whose land this is, or null. */
     static Plot at(SkyData data, Level level, BlockPos pos) {
-        return level.dimension() != Level.OVERWORLD ? null
-            : data.islands.get(ChunkPos.asLong(Math.floorDiv(pos.getX() + SIZE / 2, SIZE), Math.floorDiv(pos.getZ() + SIZE / 2, SIZE)));
+        Long world = IslandWorlds.id(level.dimension());
+        if (world != null) return data.islands.get(world);
+        Plot x = level.dimension() == Level.OVERWORLD ? cell(data, pos) : null;
+        return x == null || x.world ? null : x;
+    }
+
+    /** Whether this is the world of an island. */
+    public static boolean world(Level level) {
+        return IslandWorlds.id(level.dimension()) != null;
     }
 
     /** True on somebody else's island. Always false on the client, which doesn't know. */
     public static boolean visiting(Player player) {
-        if (!(player instanceof ServerPlayer p) || p.level().dimension() != Level.OVERWORLD || !own(p.server)) return false;
+        if (!(player instanceof ServerPlayer p) || !world(p.level()) && p.level().dimension() != Level.OVERWORLD || !own(p.server)) return false;
         Plot here = at(SkyData.get(p.server), p.level(), p.blockPosition());
         return here != null && here != of(p);
     }

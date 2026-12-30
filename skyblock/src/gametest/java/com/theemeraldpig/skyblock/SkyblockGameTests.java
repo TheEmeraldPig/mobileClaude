@@ -328,12 +328,12 @@ public class SkyblockGameTests implements FabricGameTest {
     public void generatorMakesOres(GameTestHelper h) {
         SkyData data = SkyData.get(h.getLevel().getServer());
         data.main().upgrades.put(Upgrade.GENERATOR.name(), 0);
-        OreGenerator.level = b -> 0;
-        for (int i = 0; i < 500; i++) h.assertTrue(OreGenerator.replace(BlockPos.ZERO, Blocks.COBBLESTONE.defaultBlockState()).is(Blocks.COBBLESTONE), "ore at level 0");
-        OreGenerator.level = b -> 8;
+        OreGenerator.level = (l, b) -> 0;
+        for (int i = 0; i < 500; i++) h.assertTrue(OreGenerator.replace(h.getLevel(), BlockPos.ZERO, Blocks.COBBLESTONE.defaultBlockState()).is(Blocks.COBBLESTONE), "ore at level 0");
+        OreGenerator.level = (l, b) -> 8;
         int ores = 0;
-        for (int i = 0; i < 5000; i++) if (!OreGenerator.replace(BlockPos.ZERO, Blocks.COBBLESTONE.defaultBlockState()).is(Blocks.COBBLESTONE)) ores++;
-        OreGenerator.level = b -> 0;
+        for (int i = 0; i < 5000; i++) if (!OreGenerator.replace(h.getLevel(), BlockPos.ZERO, Blocks.COBBLESTONE.defaultBlockState()).is(Blocks.COBBLESTONE)) ores++;
+        OreGenerator.level = (l, b) -> 0;
         h.assertTrue(ores > 2300 && ores < 2850, "expected about 51% ores, got " + ores + " of 5000");
         // The real thing: flowing lava next to water still makes cobblestone.
         floor(h);

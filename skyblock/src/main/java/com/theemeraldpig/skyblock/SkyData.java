@@ -49,11 +49,11 @@ public class SkyData extends SavedData {
     public final Map<UUID, Integer> lottery = new LinkedHashMap<>();
     public double lotteryPot;
     public long lotteryTicks;
-    /** The hub of 1.8.0 stands beside the first one, which people may have changed. */
-    public boolean newHub;
+    /** Which hub has been built: Hub.VERSION if it is the newest. */
+    public int hub;
 
     /** Raise this when old saves need converting, and convert them in load. */
-    static final int VERSION = 3;
+    static final int VERSION = 4;
 
     public static SkyData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "soloskyblock");
@@ -119,7 +119,7 @@ public class SkyData extends SavedData {
         t.put("lottery", tickets);
         t.putDouble("lotteryPot", lotteryPot);
         t.putLong("lotteryTicks", lotteryTicks);
-        t.putBoolean("newHub", newHub);
+        t.putInt("hub", hub);
         t.putInt("version", VERSION);
         t.putString("modVersion", SkyblockMod.version());
         return t;
@@ -158,7 +158,7 @@ public class SkyData extends SavedData {
         for (String k : tickets.getAllKeys()) entry("ticket " + k, () -> d.lottery.put(UUID.fromString(k), tickets.getInt(k)));
         d.lotteryPot = t.getDouble("lotteryPot");
         d.lotteryTicks = t.getLong("lotteryTicks");
-        d.newHub = t.getBoolean("newHub");
+        d.hub = t.getInt("hub");
         d.marketRise = t.getDouble("marketRise");
         CompoundTag prices = t.getCompound("market");
         for (String k : prices.getAllKeys()) d.market.put(k, prices.getDouble(k));

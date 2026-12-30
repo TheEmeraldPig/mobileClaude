@@ -30,7 +30,7 @@ For a server you already have: put the mod and Fabric API in `mods` and set `lev
 - **Ranks** (`/rank`): bought with money from the game, for a title, more pay, shorter dungeon waits and `/fly`. Edit them in
   `ranks.json`; `staff` ranks are only titles. `/rank set <player> <rank>` gives one.
 
-- **Islands**: everybody gets their own. Others can visit it (`/is visit`), but not touch anything. `/is invite <player>` lets a friend
+- **Islands**: everybody gets their own, in a world of its own with the island types they buy. Others can visit it (`/is visit`), but not touch anything. `/is invite <player>` lets a friend
   live on yours, `/is team` shows who does, `/is lock` keeps visitors out. With `ownIslands` off in `general.json` all share one island.
 
 Players without the mod open the menu with **Sneak + F** (swap hands) or `/menu` and see
@@ -77,8 +77,8 @@ blocks and monsters, and dungeon armor is dyed leather. Everything works the sam
 - **Upgrades**: ore generator, spawner speed, Reaper (more kills per blow), sell bonus, crop growth, crate luck.
 - **Quests** (`/quests`): six trees (Mining, Nature, Combat, Hunter, Machines, Wealth). Claiming one opens the next.
 - **Gems**: a second currency, bought with cash (`/gems`, `gemPrice` in `general.json`) and never sold back.
-- **Island types** (`/guide`, or the Island Guide in the hub): a small copy of the island spins in front of you. Scroll for the
-  next, left-click to buy or go there, sneak to close. Each of the seven (Desert to End) is built once beside your island, with its
+- **Island types** (`/guide`, or the Island Guide in the hub): you go to an empty place where the island spins in front of you. Scroll for the
+  next, left-click to buy or go there, sneak to go back. Each of the seven (Desert to End) is built once beside your island, with its
   own biome, a spawner and supplies. What you built is never touched.
 - **Player shops**: `/playershop` (also `/ah`) for cash and `/gemshop` for gems. Sell what you hold with `sell <price>` behind it.
 - **Other players** (`/community`): `/pay <player> <amount> [gems]`, `/trade <player>`, `/cf <amount> [gems]` or `/cf house <amount>`,
@@ -131,14 +131,17 @@ With the built-in pack off, menus are ordinary chests with Minecraft's own items
 - `Defaults.java` holds the default prices. With every bonus things sell for 3x, so keep sell prices under a third of
   the cheapest way to get the item. The `noInfiniteMoney` test checks this against every recipe.
 - World data (money, upgrades, spawner stacks) is in `SkyData`/`PlayerData`; add new fields to both save and load.
-- `Islands` hands out cells of a 2048 block grid in the overworld; cell 0 is the island from before 1.7.0, still shared by whoever
-  played there. Upgrades and level belong to a `Plot`; ask `Islands.of(player)`, or `island` of a spawner or robot. Anything new that
+- Every island has its own dimension (`IslandWorlds`, `soloskyblock:island_x_z`), made while the server runs, with the island at 0, 0.
+  Use `IslandWorlds.of(server, plot)`, never `server.overworld()`. Islands from before 1.9.0 lay on a 2048 block grid in the overworld;
+  at the first start their chunks are copied out and the old blocks stay as a backup nobody can reach. With `ownIslands` off, a new
+  world's island is in the overworld. Island worlds share time and weather: when everybody in one of them sleeps, it is morning for all.
+  Upgrades and level belong to a `Plot`; ask `Islands.of(player)`, or `island` of a spawner or robot. Anything new that
   changes the world must respect `Hub.guarded(player)`, which is true for visitors too.
 - `Nature` plans islands as a list of blocks: `HubLand` (the hub) and `IslandType` use it, and `Projection` shows such a plan in packets
   before it is built. The same seed must give the same plan, so take all chance from `Nature.r` and `Nature.noise`.
 - Money goes through `Currency`. A `Trade` leaves everything in the inventories until both agree and then checks it again.
-- `HubLand` builds the hub once (`SkyData.newHub`), so changes that players make there stay. The hub from before 1.8.0 still stands
-  around 0, 0 of the hub dimension; the new one is around 512, 0. NPCs are villagers with a tag that holds
+- `HubLand` builds the hub once (`SkyData.hub`), so changes that players make there stay. For a new one raise `Hub.VERSION` and move
+  `CENTER`; older hubs stay at 0, 0 and 512, 0 of the hub dimension. Far to the west there are the empty places for `Projection`. NPCs are villagers with a tag that holds
   their command. `Ranks` shows ranks through scoreboard teams.
 - `server/` is what goes into the server zip (`tools/serverzip.sh`). The workflow starts it on Windows and Linux before releasing.
 - `Market` moves the prices; every sale and purchase has to go through it. Buy and sell move together so that buying to

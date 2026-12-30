@@ -21,7 +21,7 @@ public class HubTests implements FabricGameTest {
         ServerPlayer p = h.makeMockServerPlayerInLevel();
         p.setGameMode(GameType.SURVIVAL);
         Hub.go(p);
-        h.assertTrue(Hub.inside(p) && SkyData.get(p.server).newHub, "not in the hub");
+        h.assertTrue(Hub.inside(p) && SkyData.get(p.server).hub == Hub.VERSION, "not in the hub");
         // Entities need a moment to appear in the new place.
         h.runAfterDelay(20, () -> {
             var people = p.serverLevel().getEntitiesOfClass(Villager.class, new AABB(BlockPos.containing(p.position())).inflate(30), Hub::isNpc);

@@ -123,7 +123,8 @@ public final class Guests {
         packed(DungeonBlocks.POT, leaves.setValue(LeavesBlock.DISTANCE, 2), leaves);
         packed(DungeonBlocks.ALTAR, leaves.setValue(LeavesBlock.DISTANCE, 3), leaves);
         packed(DungeonBlocks.DECOR.get("sky_leaves"), leaves.setValue(LeavesBlock.DISTANCE, 4), leaves);
-        for (int i = 1; i <= 4; i++) PACK_SWAPS.put(leaves.setValue(LeavesBlock.DISTANCE, i).setValue(LeavesBlock.WATERLOGGED, true), leaves.setValue(LeavesBlock.WATERLOGGED, true));
+        packed(DungeonBlocks.DECOR.get("star_lantern"), leaves.setValue(LeavesBlock.DISTANCE, 5), leaves);
+        for (int i = 1; i <= 5; i++) PACK_SWAPS.put(leaves.setValue(LeavesBlock.DISTANCE, i).setValue(LeavesBlock.WATERLOGGED, true), leaves.setValue(LeavesBlock.WATERLOGGED, true));
         packed(DungeonBlocks.SPIKES, Blocks.SUGAR_CANE.defaultBlockState().setValue(SugarCaneBlock.AGE, 15), Blocks.SUGAR_CANE.defaultBlockState());
         String url = pack.getProperty("url", ""), sha1 = pack.getProperty("sha1", "");
         ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
