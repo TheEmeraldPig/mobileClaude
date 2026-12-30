@@ -122,6 +122,11 @@ public final class Menus {
             g.set(36, stats, c -> g.show(new Leveling.StatsPage()));
             g.set(42, Text.icon(Items.ENDER_EYE, "§5§lDungeons", "§7Five kinds, three modes, six ranks:", "§7money, XP, crates, relics and gear"), c -> g.show(new Dungeon.GatesPage()));
             g.set(44, Text.icon(Items.SMITHING_TABLE, "§3§lForge", "§7Upgrade dungeon weapons", "§7and armor"), c -> g.show(new Gear.ForgePage()));
+            g.set(40, Text.look(Text.icon(Items.BELL, "§e§lHub", "§7Meet other players", "§7and the people who help you"), "hub"), c -> {
+                p.closeContainer();
+                Hub.go(p);
+            });
+            g.set(47, Text.look(Text.icon(Items.NAME_TAG, "§6§lRanks", "§7Yours: " + Ranks.shown(d).title(), "§7A title, more money and flying"), "ranks"), c -> g.show(new Ranks.RanksPage()));
             g.set(49, Text.icon(Items.OAK_SIGN, "§7Sidebar: " + (d.sidebar ? "§aon" : "§coff"), "§7Click to change"), c -> {
                 d.sidebar = !d.sidebar;
                 g.redraw();

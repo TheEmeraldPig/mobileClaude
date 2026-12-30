@@ -21,6 +21,9 @@ public class PlayerData {
     public long boostTicks;
     /** A crate reward that was won but not handed over yet, as "crate:index". */
     public String pendingCrate = "";
+    /** The bought rank, and a staff title that is shown in its place. */
+    public String rank = "", staff = "";
+    public boolean fly;
     public final Map<String, Long> stats = new HashMap<>();
     public final Set<String> claimed = new HashSet<>();
 
@@ -69,6 +72,9 @@ public class PlayerData {
         t.putDouble("boostMult", boostMult);
         t.putLong("boostTicks", boostTicks);
         t.putString("pendingCrate", pendingCrate);
+        t.putString("rank", rank);
+        t.putString("staff", staff);
+        t.putBoolean("fly", fly);
         CompoundTag s = new CompoundTag();
         stats.forEach(s::putLong);
         t.put("stats", s);
@@ -89,6 +95,9 @@ public class PlayerData {
         d.boostMult = Math.max(1, t.getDouble("boostMult"));
         d.boostTicks = t.getLong("boostTicks");
         d.pendingCrate = t.getString("pendingCrate");
+        d.rank = t.getString("rank");
+        d.staff = t.getString("staff");
+        d.fly = t.getBoolean("fly");
         CompoundTag s = t.getCompound("stats");
         for (String k : s.getAllKeys()) d.stats.put(k, s.getLong(k));
         for (Tag c : t.getList("claimed", Tag.TAG_STRING)) d.claimed.add(c.getAsString());

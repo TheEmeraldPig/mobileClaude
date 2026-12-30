@@ -94,7 +94,7 @@ public final class Leveling {
 
     /** Money from work and dungeons grows with Fortune. */
     static double bonus(ServerPlayer p) {
-        return 1 + 0.02 * Stat.FORTUNE.of(p);
+        return (1 + 0.02 * Stat.FORTUNE.of(p)) * Ranks.bonus(PlayerData.of(p));
     }
 
     public static void work(ServerPlayer p, Job job, long n) {

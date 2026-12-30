@@ -207,7 +207,7 @@ public final class Dungeon {
 
     static long cooldown(PlayerData d, Mode m, Rank r) {
         Long last = d.stats.get(m.key(r));
-        return last == null ? 0 : Math.max(0, last + COOLDOWN - d.playTicks);
+        return last == null ? 0 : Math.max(0, last + (long) (COOLDOWN * (1 - Math.min(100, Ranks.of(d).gateWait) / 100)) - d.playTicks);
     }
 
     static Dungeon enter(ServerPlayer p, Theme theme, Mode mode, Rank rank) {

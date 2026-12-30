@@ -41,6 +41,11 @@ public final class Text {
         return v == Math.rint(v) ? String.format(Locale.ROOT, "$%,.0f", v) : String.format(Locale.ROOT, "$%,.2f", v);
     }
 
+    /** Without a needless ".0". */
+    static String number(double v) {
+        return v == Math.rint(v) ? "" + (long) v : "" + v;
+    }
+
     public static String shortMoney(double v) {
         if (v >= 1e12) return String.format(Locale.ROOT, "$%.2fT", v / 1e12);
         if (v >= 1e9) return String.format(Locale.ROOT, "$%.2fB", v / 1e9);

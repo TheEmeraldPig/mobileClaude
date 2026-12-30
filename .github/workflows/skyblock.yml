@@ -37,12 +37,61 @@ jobs:
         run: |
           mkdir -p build/gametest && echo eula=true > build/gametest/eula.txt
           gradle runGametest --console=plain $PACK
+      - name: Pack the icons and the server
+        run: |
+          (cd src/main/resources/resourcepacks/skyblock_icons && zip -qr "$GITHUB_WORKSPACE/skyblock/build/solo-skyblock-icons.zip" .)
+          tools/serverzip.sh build/libs/solo-skyblock-*.jar build/solo-skyblock-server.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            skyblock/build/libs/solo-skyblock-*.jar
+            skyblock/build/solo-skyblock-*.zip
+
+  # Unzips the server and starts it the way people do, on a computer without Java 21.
+  start:
+    needs: build
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      JAVA_HOME: ''
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: build
+      - name: Start the server
+        run: |
+          unzip -q build/solo-skyblock-server.zip || 7z x -y build/solo-skyblock-server.zip > /dev/null
+          cd solo-skyblock-server
+          if [ "$RUNNER_OS" = Windows ]; then start() { cmd //c start.bat; }; else start() { sh start.sh; }; fi
+          echo no | start || true
+          if [ -e eula.txt ]; then echo "it started without a yes"; exit 1; fi
+          (echo yes | start > log.txt 2>&1) &
+          for i in $(seq 180); do grep -q 'Done (' log.txt && break; sleep 1; done
+          cat log.txt; ls java
+          grep -q 'Done (' log.txt
+          grep -q 'soloskyblock' server.properties
+          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM java.exe; else pkill java; fi
+
+  publish:
+    needs: start
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: build
       - name: Publish release skyblock-build-${{ github.run_number }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd src/main/resources/resourcepacks/skyblock_icons && zip -qr "$GITHUB_WORKSPACE/skyblock/build/solo-skyblock-icons.zip" .)
-          gh release create "skyblock-build-${{ github.run_number }}" build/libs/solo-skyblock-*.jar build/solo-skyblock-icons.zip build/solo-skyblock-server-pack.zip \
+          gh release create "skyblock-build-${{ github.run_number }}" build/libs/solo-skyblock-*.jar build/solo-skyblock-icons.zip build/solo-skyblock-server-pack.zip build/solo-skyblock-server.zip \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
             --title "Solo Skyblock build ${{ github.run_number }}" \
-            --notes "Minecraft Java 1.21.1 with Fabric. Put the .jar and Fabric API (https://modrinth.com/mod/fabric-api) in your mods folder, then make a new world with World > World Type > Skyblock Island. On a server only the server needs the mod; see skyblock/README.md. Updating: replace the old .jar; worlds and settings carry over. The icons are already in the .jar; the .zip files are only for changing them, and for servers, which offer the server pack to players without the mod by themselves."
+            --notes "Minecraft Java 1.21.1 with Fabric. Put the .jar and Fabric API (https://modrinth.com/mod/fabric-api) in your mods folder, then make a new world with World > World Type > Skyblock Island. On a server only the server needs the mod; to host one, unzip solo-skyblock-server.zip and double-click start.bat (README.txt inside has the rest). Updating: replace the old .jar; worlds and settings carry over. The icons are already in the .jar; the .zip files are only for changing them, and for servers, which offer the server pack to players without the mod by themselves."

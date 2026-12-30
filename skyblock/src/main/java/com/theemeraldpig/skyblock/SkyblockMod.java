@@ -20,6 +20,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -94,7 +95,15 @@ public class SkyblockMod implements ModInitializer {
         });
         ServerLivingEntityEvents.MOB_CONVERSION.register((from, to, keepEquipment) -> MobStacks.onConversion(from, to));
 
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer p && Hub.inside(p)) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY));
+
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (Hub.isNpc(entity)) {
+                if (player instanceof ServerPlayer p && !p.isSpectator() && hit != null && hand == InteractionHand.MAIN_HAND) Hub.talk(p, entity);
+                if (player instanceof ServerPlayer p) Guests.clicked(p);
+                return InteractionResult.SUCCESS;
+            }
+            if (Hub.guarded(player)) return InteractionResult.FAIL;
             if (player instanceof ServerPlayer p && !p.isSpectator() && PlacedBlocks.tracked(entity)) {
                 GlobalPos at = Robots.find(p.server, entity);
                 // Every click arrives twice; only one of them has the exact spot.
@@ -106,7 +115,7 @@ public class SkyblockMod implements ModInitializer {
             return InteractionResult.PASS;
         });
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
-            !level.isClientSide && PlacedBlocks.tracked(entity) ? InteractionResult.SUCCESS : InteractionResult.PASS);
+            Hub.guarded(player) || Hub.isNpc(entity) ? InteractionResult.FAIL : !level.isClientSide && PlacedBlocks.tracked(entity) ? InteractionResult.SUCCESS : InteractionResult.PASS);
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             InteractionResult result = useBlock(player, level, hand, hit);
             if (result != InteractionResult.PASS && player instanceof ServerPlayer p) Guests.clicked(p);
@@ -116,7 +125,7 @@ public class SkyblockMod implements ModInitializer {
         UseItemCallback.EVENT.register((player, level, hand) -> {
             ItemStack stack = player.getItemInHand(hand);
             if (player instanceof ServerPlayer p && Guests.again(p)) return InteractionResultHolder.fail(stack);
-            if (Dungeon.inside(player) && !player.isCreative() && stack.getItem() instanceof BucketItem) {
+            if (Dungeon.inside(player) && !player.isCreative() && stack.getItem() instanceof BucketItem || Hub.guarded(player) && !Hub.harmless(stack)) {
                 if (player instanceof ServerPlayer p) Guests.clicked(p);
                 return InteractionResultHolder.fail(stack);
             }
@@ -129,6 +138,7 @@ public class SkyblockMod implements ModInitializer {
         });
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> {
             if (!(level instanceof ServerLevel sl) || !(player instanceof ServerPlayer p)) return true;
+            if (Hub.guarded(p)) return false;
             if (Dungeon.inside(p) && state.is(DungeonBlocks.POT)) Dungeon.smash(p, pos);
             else if (Dungeon.inside(p) && !p.isCreative()) return false;
             if (!state.is(Blocks.SPAWNER) && !state.is(Blocks.ENDER_CHEST)) return true;
@@ -152,11 +162,14 @@ public class SkyblockMod implements ModInitializer {
     private static void onJoin(ServerPlayer p) {
         if (p.hasDisconnected()) return;
         PlayerData d = PlayerData.of(p);
+        boolean hub = p.server.isDedicatedServer() && Island.isSkyblock(p.server) && (Config.general.alwaysJoinInHub || !d.joined && Config.general.newPlayersInHub);
+        Ranks.apply(p);
         if (!d.joined) {
             d.joined = true;
             if (Island.isSkyblock(p.server)) {
                 Island.goHome(p);
-                Text.send(p, "Welcome to your island! Look in the chest to get started.");
+                if (hub) Text.send(p, "Welcome! Right-click the people here to talk to them. The §aIsland Guide§7 takes you to the island, where a chest gets you started.", "is");
+                else Text.send(p, "Welcome to your island! Look in the chest to get started.");
             } else {
                 Text.send(p, "§eThis isn't a skyblock world. For the island, make a new world and set World > World Type to §fSkyblock Island§e.");
             }
@@ -164,7 +177,8 @@ public class SkyblockMod implements ModInitializer {
             else Text.send(p, "Press §eM§7 for the menu. It is in your inventory and the pause screen too.", "menu");
         }
         // The game was closed in the middle of a dungeon.
-        if (Dungeon.lost(p)) Island.goHome(p);
+        if (hub) Hub.go(p);
+        else if (Dungeon.lost(p)) Island.goHome(p);
         Crates.deliverPending(p);
     }
 
@@ -195,6 +209,7 @@ public class SkyblockMod implements ModInitializer {
         // Nothing can be built in a dungeon: it would be gone afterwards.
         if (Dungeon.inside(player) && !player.isCreative() && !opens && (stack.getItem() instanceof BlockItem && !special || !Text.tag(stack, "robot").isEmpty()
             || !Text.tag(stack, "spawner").isEmpty())) return InteractionResult.FAIL;
+        if (Hub.guarded(player) && (stack.isEmpty() || !special || !Hub.harmless(stack))) return InteractionResult.FAIL;
         if (level.isClientSide) {
             // Don't guess on the client; the server decides.
             return special || state.is(Blocks.SPAWNER) && !sneaking ? InteractionResult.SUCCESS : InteractionResult.PASS;
@@ -251,12 +266,14 @@ public class SkyblockMod implements ModInitializer {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             Rewards.tick(p);
             Island.rescue(p);
+            Hub.tick(p);
             growCrops(p, data.upgrade(Upgrade.CROPS));
             if (p.containerMenu instanceof Gui g) g.page().tick(g);
             if (now % 20 == 0) {
                 Leveling.tick(p);
                 Crates.convertKeys(p);
                 Relic.tick(p);
+                Ranks.tick(p);
                 Sidebar.update(p);
             }
         }

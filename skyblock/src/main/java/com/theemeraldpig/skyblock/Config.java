@@ -33,6 +33,8 @@ public final class Config {
         public int maxRobots = 25;
         /** Killing one mob of a stack recharges your attack at once. */
         public boolean noCooldownOnStackKill = true;
+        /** On a server, new players start in the hub; with alwaysJoinInHub everyone does, every time. */
+        public boolean newPlayersInHub = true, alwaysJoinInHub = false;
         /** Offers players without the mod a resource pack when they join. */
         public boolean guestResourcePack = true;
         /** How many percent selling a full stack takes off that item's price and adds to every other. 0 turns it off. */
@@ -129,12 +131,44 @@ public final class Config {
         }
     }
 
+    /** A rank of the server, worst first. Staff ranks can't be bought and only show a title. */
+    public static class Rank {
+        public String id = "", prefix = "", color = "gray", icon = "minecraft:paper";
+        public double price;
+        /** Percent more money from jobs, dungeons and daily rewards, and percent less waiting for dungeon gates. */
+        public double bonus, gateWait;
+        public boolean fly, staff;
+
+        Rank() {}
+
+        Rank(String id, String prefix, String color, String icon, double price, double bonus, double gateWait, boolean fly) {
+            this.id = id;
+            this.prefix = prefix;
+            this.color = color;
+            this.icon = icon;
+            this.price = price;
+            this.bonus = bonus;
+            this.gateWait = gateWait;
+            this.fly = fly;
+            staff = price < 0;
+            if (staff) this.price = 0;
+        }
+
+        String title() {
+            return prefix == null || prefix.isEmpty() ? "§7Member" : prefix.replace('&', '§');
+        }
+    }
+
+    /** Ranks with their own icon in tools/icons.py. */
+    static final List<String> RANK_ICONS = List.of("member", "vip", "mvp", "elite", "legend");
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     public static General general = new General();
     public static List<Category> shop = new ArrayList<>();
     public static List<Crate> crates = new ArrayList<>();
     public static List<Challenge> challenges = new ArrayList<>();
+    public static List<Rank> ranks = new ArrayList<>();
     private static final Map<Item, ShopItem> BY_ITEM = new HashMap<>();
 
     private Config() {}
@@ -153,6 +187,8 @@ public final class Config {
             updater::mergeCrates);
         challenges = updater.<List<Challenge>>read("challenges.json", new TypeToken<List<Challenge>>() {}.getType(), Defaults.challenges(),
             (mine, defaults) -> updater.mergeById("challenge:", mine, defaults, c -> c.id));
+        ranks = updater.<List<Rank>>read("ranks.json", new TypeToken<List<Rank>>() {}.getType(), Defaults.ranks(),
+            (mine, defaults) -> updater.mergeById("rank:", mine, defaults, r -> r.id));
         updater.finish();
         check(problems);
         problems.forEach(p -> SkyblockMod.LOG.warn("Config: {}", p));
@@ -193,11 +229,21 @@ public final class Config {
             if (c.rewards.isEmpty()) problems.add("crates.json: " + c.id + " has no rewards");
             return c.rewards.isEmpty();
         });
+        ranks.removeIf(r -> r == null || r.id == null || r.id.isEmpty());
+        for (Rank r : ranks) {
+            if (r.icon == null || Text.item(r.icon) == Items.AIR) r.icon = "minecraft:paper";
+            if (r.color == null) r.color = "gray";
+        }
         challenges.removeIf(c -> c == null || c.id == null || c.stat == null);
     }
 
     public static Crate crate(String id) {
         for (Crate c : crates) if (c.id.equals(id)) return c;
+        return null;
+    }
+
+    public static Rank rank(String id) {
+        for (Rank r : ranks) if (r.id.equals(id)) return r;
         return null;
     }
 

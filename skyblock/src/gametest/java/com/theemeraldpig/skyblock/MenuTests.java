@@ -61,6 +61,7 @@ public class MenuTests implements FabricGameTest {
             pages.add(page);
         }
         for (Config.Category c : Config.shop) pages.add(new Menus.CategoryPage(c));
+        pages.add(new Ranks.RanksPage());
         for (Config.Crate c : Config.crates) pages.add(new Menus.CratePage(c));
         for (Gui.Page page : pages) {
             Gui.open(p, page);

@@ -16,11 +16,19 @@ everything. Other keys: **B** shop, **J** quests, **K** stats, **G** dungeons. C
 
 ## On a server
 
-1. Install a [Fabric server](https://fabricmc.net/use/server/) for Minecraft 1.21.1 and put the mod and Fabric API in its
-   `mods` folder.
-2. Before the first start, set `level-type=soloskyblock\:skyblock` in `server.properties`. To use a world from single
-   player instead, copy it into the server's folder and set `level-name` to its name.
-3. Friends join with normal Minecraft 1.21.1. Opening a single player world to LAN works for them as well.
+1. Unzip `solo-skyblock-server.zip` from the [release](https://github.com/TheEmeraldPig/mobileClaude/releases) and double-click
+   `start.bat` (`sh start.sh` on Linux and Mac). It gets Java and Minecraft by itself; `README.txt` inside has the rest.
+2. Friends join with normal Minecraft 1.21.1. Opening a single player world to LAN works for them as well.
+
+For a server you already have: put the mod and Fabric API in `mods` and set `level-type=soloskyblock\:skyblock` in
+`server.properties` before the first start. To use a world from single player, copy it in and set `level-name` to its name.
+
+- **Hub** (`/hub`): new players on a server start here (`newPlayersInHub`, `alwaysJoinInHub` in `general.json`). Only players in
+  creative mode can change it.
+- **NPCs**: `/npc add "&aName" shop` puts one where you stand; whoever clicks it runs `/shop`, with their own rights. `/npc remove`
+  takes away the nearest.
+- **Ranks** (`/rank`): bought with money from the game, for a title, more pay, shorter dungeon waits and `/fly`. Edit them in
+  `ranks.json`; `staff` ranks are only titles. `/rank set <player> <rank>` gives one.
 
 Everybody shares one island. Players without the mod open the menu with **Sneak + F** (swap hands) or `/menu` and see
 chest menus. When they join, the game offers them a **resource pack** (about 0.4 MB, downloaded from this project's release
@@ -103,6 +111,9 @@ With the built-in pack off, menus are ordinary chests with Minecraft's own items
 - `Defaults.java` holds the default prices. With every bonus things sell for 3x, so keep sell prices under a third of
   the cheapest way to get the item. The `noInfiniteMoney` test checks this against every recipe.
 - World data (money, upgrades, spawner stacks) is in `SkyData`/`PlayerData`; add new fields to both save and load.
+- `Hub` builds the hub once (`SkyData.hubMade`), so changes that players make there stay. NPCs are villagers with a tag that holds
+  their command. `Ranks` shows ranks through scoreboard teams.
+- `server/` is what goes into the server zip (`tools/serverzip.sh`). The workflow starts it on Windows and Linux before releasing.
 - `Market` moves the prices; every sale and purchase has to go through it. Buy and sell move together so that buying to
   sell again never pays.
 - `Guests` is for players without the mod: while something is written for one, our blocks, items and monsters are swapped

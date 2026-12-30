@@ -45,3 +45,6 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
 java { sourceCompatibility = targetCompatibility = JavaVersion.VERSION_21 }
+
+// What an earlier run saved must not decide how a test ends.
+tasks.matching { it.name == 'runGametest' }.configureEach { doFirst { delete layout.buildDirectory.dir('gametest/world') } }

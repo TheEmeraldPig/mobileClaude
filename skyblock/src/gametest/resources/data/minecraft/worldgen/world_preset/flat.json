@@ -43,6 +43,19 @@
           "scale": 7
         }
       }
+    },
+    "soloskyblock:hub": {
+      "type": "soloskyblock:hub",
+      "generator": {
+        "type": "minecraft:flat",
+        "settings": {
+          "biome": "soloskyblock:hub",
+          "layers": [],
+          "structure_overrides": [],
+          "features": false,
+          "lakes": false
+        }
+      }
     }
   }
 }

@@ -61,6 +61,7 @@ public final class Sidebar {
         long spawners = data.placed.values().stream().filter(s -> !s.crate).mapToLong(s -> s.count).sum();
         List<String> l = new ArrayList<>();
         l.add("§r ");
+        if (!Ranks.shown(d).prefix.isEmpty()) l.add("§7Rank: " + Ranks.shown(d).title());
         l.add("§7Balance: §a" + Text.shortMoney(d.balance));
         l.add("§7Level: §b" + Leveling.level(d) + " §8(" + Dungeon.Rank.of(Leveling.level(d)) + "-Rank)");
         l.add("§7Island level: §b" + data.level);

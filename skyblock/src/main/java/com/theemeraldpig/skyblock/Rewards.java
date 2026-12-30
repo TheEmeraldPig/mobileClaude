@@ -95,7 +95,7 @@ public final class Rewards {
         long now = System.currentTimeMillis();
         d.streak = now - d.lastDaily < 48 * HOUR ? d.streak + 1 : 1;
         d.lastDaily = now;
-        double money = dailyMoney(d.streak);
+        double money = Math.round(dailyMoney(d.streak) * Ranks.bonus(d));
         d.pay(money);
         Text.send(p, "Day §f" + d.streak + "§7 reward: §a" + Text.money(money));
         giveCrate(p, d.streak % 7 == 0 ? "epic" : d.streak % 3 == 0 ? "rare" : "common", 1);

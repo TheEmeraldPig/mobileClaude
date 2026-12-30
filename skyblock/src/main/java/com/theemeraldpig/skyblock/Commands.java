@@ -71,6 +71,38 @@ public final class Commands {
                 .then(page("menu", Menus.IslandPage::new))
                 .then(simple("sethome", Island::setHome)));
         }
+        for (String name : List.of("hub", "spawn", "lobby")) d.register(simple(name, Hub::go));
+        d.register(simple("fly", Ranks::toggleFly));
+        for (String name : List.of("rank", "ranks")) {
+            d.register(page(name, Ranks.RanksPage::new).then(literal("set").requires(s -> s.hasPermission(3))
+                .then(argument("player", EntityArgument.player()).then(argument("rank", StringArgumentType.word())
+                    .suggests((c, b) -> SharedSuggestionProvider.suggest(Config.ranks.stream().map(r -> r.id), b))
+                    .executes(c -> {
+                        ServerPlayer p = EntityArgument.getPlayer(c, "player");
+                        Config.Rank r = Config.rank(StringArgumentType.getString(c, "rank"));
+                        if (r == null) return done(c, "§cNo such rank. See ranks.json.");
+                        Ranks.set(p, r);
+                        return done(c, p.getScoreboardName() + " is now " + r.title());
+                    })))));
+        }
+        // /npc add "&aName" shop: whoever clicks the NPC runs /shop.
+        d.register(literal("npc").requires(s -> s.hasPermission(2))
+            .then(literal("add").then(argument("name", StringArgumentType.string()).then(argument("command", StringArgumentType.greedyString()).executes(c -> {
+                ServerPlayer p = c.getSource().getPlayerOrException();
+                String command = StringArgumentType.getString(c, "command");
+                Hub.npc(p.serverLevel(), p.position(), p.getYRot(), StringArgumentType.getString(c, "name").replace('&', '§'),
+                    command.startsWith("/") ? command.substring(1) : command,
+                    BuiltInRegistries.VILLAGER_PROFESSION.getRandom(p.getRandom()).orElseThrow().value(), BuiltInRegistries.VILLAGER_TYPE.getRandom(p.getRandom()).orElseThrow().value());
+                return done(c, "NPC placed where you stand. §e/npc remove§r takes away the nearest one.");
+            }))))
+            .then(literal("remove").executes(c -> {
+                ServerPlayer p = c.getSource().getPlayerOrException();
+                var near = p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, p.getBoundingBox().inflate(5), Hub::isNpc);
+                near.sort(java.util.Comparator.comparingDouble(p::distanceToSqr));
+                if (near.isEmpty()) return done(c, "§cNo NPC within 5 blocks.");
+                near.get(0).discard();
+                return done(c, "Removed " + near.get(0).getScoreboardName() + ".");
+            })));
         d.register(literal("pay").then(argument("player", EntityArgument.player())
             .then(argument("amount", DoubleArgumentType.doubleArg(0.01)).executes(c -> {
                 ServerPlayer from = c.getSource().getPlayerOrException(), to = EntityArgument.getPlayer(c, "player");

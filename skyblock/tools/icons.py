@@ -46,6 +46,8 @@ ICONS = {
     "pickup": "p 7.5 1 13 6 2 6 orange; r 6 6 9 10 orange; r 1 12 14 14 gray", "range": "e 1 1 14 14 red; e 3 3 12 12 white; e 5 5 10 10 red; r 7 7 8 8 white",
     "pointer": "p 7.5 13 13 5 2 5 gold", "pointer_up": "p 7.5 2 13 10 2 10 gold", "booster": FLASK.format("pink"),
     "spawner": "r 1 1 14 14 dark; r 3 3 6 6 black; r 9 3 12 6 black; r 3 9 6 12 black; r 9 9 12 12 black; e 5 5 10 10 orange; r 7 7 8 8 y",
+    "hub": "r 1 11 14 14 gray; r 3 5 4 10 tan; r 11 5 12 10 tan; p 7.5 1 14 5 1 5 red; r 6 7 9 10 sky", "ranks": "r 2 5 13 11 tan; e 3 7 5 9 black; r 7 7 11 7 brown; r 7 9 10 9 brown",
+    "rank_member": "e 5 1 10 6 gray; e 2 8 13 18 gray", **{"rank_" + n: f"p 1 4 4 8 7.5 2 11 8 14 4 12 13 3 13 {c}; r 3 12 12 13 {c}; e 6 8 9 11 white" for n, c in (("vip", "lime"), ("mvp", "sky"), ("elite", "pink"), ("legend", "gold"))},
     # Quest trees
     "tree_mining": PICK.format("sky"), "tree_nature": "r 6 9 9 14 brown; e 1 4 14 11 green; e 4 1 11 7 lime",
     "tree_combat": SWORD.format("white", "gold"), "tree_hunter": GATE.format("blue", "sky"), "tree_machines": BOT.format("orange", "y"),

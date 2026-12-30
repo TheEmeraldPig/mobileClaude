@@ -30,4 +30,5 @@
 - New menu buttons and items need an icon in `skyblock/tools/icons.py`; new quests need a place in `Quests.TREES`.
 - Updates must never break old worlds or configs: read "Working on it" in the README before renaming anything saved, and raise `mod_version`.
 - `gradle runGametest` must pass, including the check that no recipe makes infinite money.
+- The server zip comes from `skyblock/server/` and must keep starting with a double click (the workflow tests this); the hub and its NPCs are in `Hub.java`, ranks in `Ranks.java`.
 - `.github/workflows/skyblock.yml` releases the `.jar`. Keep `--latest=false`: Mote's updater uses the latest release.

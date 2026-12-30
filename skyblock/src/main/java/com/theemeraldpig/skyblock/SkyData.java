@@ -30,7 +30,7 @@ public class SkyData extends SavedData {
     public final Map<UUID, PlayerData> players = new HashMap<>();
     public final Map<String, Integer> upgrades = new HashMap<>();
     public final Map<GlobalPos, Placed> placed = new LinkedHashMap<>();
-    public boolean islandMade;
+    public boolean islandMade, hubMade;
     public BlockPos home = new BlockPos(0, 65, 0);
     public int bestLevel;
     public int level;
@@ -80,6 +80,7 @@ public class SkyData extends SavedData {
         });
         t.put("placed", list);
         t.putBoolean("islandMade", islandMade);
+        t.putBoolean("hubMade", hubMade);
         t.putLong("home", home.asLong());
         t.putInt("bestLevel", bestLevel);
         t.putInt("level", level);
@@ -122,6 +123,7 @@ public class SkyData extends SavedData {
             entry("robot " + c, () -> d.robots.put(position(c), Robot.load(c, registries)));
         }
         d.islandMade = t.getBoolean("islandMade");
+        d.hubMade = t.getBoolean("hubMade");
         if (t.contains("home")) d.home = BlockPos.of(t.getLong("home"));
         d.bestLevel = t.getInt("bestLevel");
         d.level = t.getInt("level");
