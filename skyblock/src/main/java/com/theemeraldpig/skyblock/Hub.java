@@ -70,9 +70,9 @@ public final class Hub {
         return e.level().dimension() == DIMENSION;
     }
 
-    /** Only players in creative mode can change the hub. */
+    /** Only players in creative mode can change the hub or somebody else's island. */
     static boolean guarded(Player p) {
-        return inside(p) && !(p instanceof ServerPlayer s ? s.gameMode.isCreative() : p.isCreative());
+        return (inside(p) || Islands.visiting(p)) && !(p instanceof ServerPlayer s ? s.gameMode.isCreative() : p.isCreative());
     }
 
     /** Whether something can be used in the hub: food, armor and the mod's own items, but nothing that is thrown or placed. */

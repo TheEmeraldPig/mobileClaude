@@ -1,5 +1,7 @@
 package com.theemeraldpig.skyblock;
 
+import java.util.function.ToIntFunction;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -21,15 +23,15 @@ public final class OreGenerator {
         {70, 40, 120, 80, 70, 70, 40, 20, 3},
     };
     private static final RandomSource RANDOM = RandomSource.createThreadSafe();
-    /** Current upgrade level; refreshed every tick from the world's data. */
-    public static volatile int level;
+    /** The upgrade level at a place. */
+    public static volatile ToIntFunction<BlockPos> level = b -> 0;
 
     private OreGenerator() {}
 
-    public static BlockState replace(BlockState state) {
+    public static BlockState replace(BlockPos pos, BlockState state) {
         if (!state.is(Blocks.COBBLESTONE)) return state;
         int roll = RANDOM.nextInt(1000);
-        int[] tier = TIERS[Math.min(level, TIERS.length - 1)];
+        int[] tier = TIERS[Math.min(level.applyAsInt(pos), TIERS.length - 1)];
         for (int i = 0; i < tier.length; i++) {
             if ((roll -= tier[i]) < 0) return ORES[i].defaultBlockState();
         }

@@ -3,6 +3,7 @@
   "id": "soloskyblock-tests",
   "version": "1.0.0",
   "environment": "*",
-  "entrypoints": { "fabric-gametest": ["com.theemeraldpig.skyblock.SkyblockGameTests", "com.theemeraldpig.skyblock.UpdateTests", "com.theemeraldpig.skyblock.GadgetTests", "com.theemeraldpig.skyblock.HunterTests", "com.theemeraldpig.skyblock.MenuTests", "com.theemeraldpig.skyblock.DungeonTests", "com.theemeraldpig.skyblock.MarketTests", "com.theemeraldpig.skyblock.HubTests"] },
+  "entrypoints": { "fabric-gametest": ["com.theemeraldpig.skyblock.SkyblockGameTests", "com.theemeraldpig.skyblock.UpdateTests", "com.theemeraldpig.skyblock.GadgetTests", "com.theemeraldpig.skyblock.HunterTests", "com.theemeraldpig.skyblock.MenuTests", "com.theemeraldpig.skyblock.DungeonTests", "com.theemeraldpig.skyblock.MarketTests", "com.theemeraldpig.skyblock.HubTests",
+      "com.theemeraldpig.skyblock.IslandTests"] },
   "depends": { "soloskyblock": "*" }
 }

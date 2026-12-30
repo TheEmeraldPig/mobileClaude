@@ -31,6 +31,12 @@ FOR ADMINS
 
 FOR PLAYERS
   /hub  /is  /menu (or Sneak + F)  /rank  /fly
+  Everybody has their own island. Others can visit, but not touch anything.
+  /is invite <player>          Lets a friend live on your island.
+  /is team                     Who lives there. Click somebody to take them off.
+  /is visit                    All islands, the best first.
+  /is lock                     Keeps visitors out, or lets them in again.
+  /is leave                    Moves you off a shared island, to your own.
 
 SETTINGS
   config/soloskyblock/ranks.json    ranks, prices and perks

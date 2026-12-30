@@ -41,7 +41,7 @@ public final class Menus {
     }
 
     /** A list over the top five rows with arrows below. */
-    private abstract static class ListPage<T> extends Gui.Page {
+    abstract static class ListPage<T> extends Gui.Page {
         private int page;
 
         abstract List<T> entries();
@@ -111,10 +111,10 @@ public final class Menus {
                 Rewards.daily(p);
                 g.redraw();
             });
-            g.set(33, Text.icon(Items.GRASS_BLOCK, "§2§lIsland", "§7Level: §b" + data.level + " §8(best " + data.bestLevel + ")",
+            g.set(33, Text.icon(Items.GRASS_BLOCK, "§2§lIsland", "§7Level: §b" + Islands.of(p).level + " §8(best " + Islands.of(p).bestLevel + ")",
                 "§7Go home, set your home and", "§7work out your island level"), c -> g.show(new IslandPage()));
             g.set(53, balance(p));
-            g.set(38, Text.icon(Items.DISPENSER, "§b§lRobots", "§7Farm, mine, chop and hunt for you", "§7Placed: §f" + data.robots.size() + "/" + Config.general.maxRobots,
+            g.set(38, Text.icon(Items.DISPENSER, "§b§lRobots", "§7Farm, mine, chop and hunt for you", "§7Placed: §f" + Islands.robots(data, Islands.of(p)).size() + "/" + Config.general.maxRobots,
                 "§8Buy them in the shop"), c -> g.show(new RobotsPage()));
             long points = Leveling.free(d);
             ItemStack stats = Text.icon(Items.NETHER_STAR, "§b§lStats and Jobs", "§7Level: §f" + Leveling.level(d), "§7Get paid for work, level up", "§7and grow stronger",
@@ -151,8 +151,8 @@ public final class Menus {
             ServerPlayer p = g.player;
             SkyData data = SkyData.get(p.server);
             PlayerData d = PlayerData.of(p);
-            g.set(4, Text.icon(Items.GRASS_BLOCK, "§2§lYour Island", "§7Level: §b" + data.level + " §8(best " + data.bestLevel + ")",
-                "§7Spawners: §f" + data.placed.values().stream().filter(s -> !s.crate).mapToLong(s -> s.count).sum(), "§7Robots: §f" + data.robots.size()));
+            g.set(4, Text.icon(Items.GRASS_BLOCK, "§2§lYour Island", "§7Level: §b" + Islands.of(p).level + " §8(best " + Islands.of(p).bestLevel + ")",
+                "§7Spawners: §f" + Islands.spawners(data, Islands.of(p)), "§7Robots: §f" + Islands.robots(data, Islands.of(p)).size()));
             g.set(20, Text.icon(Items.RED_BED, "§a§lGo home"), c -> {
                 p.closeContainer();
                 Island.goHome(p);
@@ -162,6 +162,16 @@ public final class Menus {
                 islandLevel(p);
                 g.redraw();
             });
+            if (Islands.own(p.server)) {
+                Islands.Plot x = Islands.of(p);
+                g.set(29, Text.look(Text.icon(Items.PLAYER_HEAD, "§d§lTeam", "§7Live here: §f" + Islands.members(data, x).size() + "/" + Config.general.maxIslandMembers,
+                    "§7Invite friends to live and", "§7build on your island"), "team"), c -> g.show(new Islands.TeamPage()));
+                g.set(31, Text.look(Text.icon(Items.SPYGLASS, "§6§lVisit islands", "§7See what others have built,", "§7the best island first"), "visit"), c -> g.show(new Islands.VisitPage()));
+                g.set(33, Text.look(Text.icon(Items.OAK_DOOR, "§e§lVisitors: " + (x.open ? "§aallowed" : "§cnot allowed"), "§7They can look, but never", "§7take or change anything", "§eClick to change"), x.open ? "home" : "locked"), c -> {
+                    Islands.lock(p);
+                    g.redraw();
+                });
+            }
             g.set(40, Text.icon(Items.OAK_SIGN, "§7Sidebar: " + (d.sidebar ? "§aon" : "§coff"), "§7Click to change"), c -> {
                 d.sidebar = !d.sidebar;
                 g.redraw();
@@ -363,16 +373,16 @@ public final class Menus {
 
         @Override
         public void draw(Gui g) {
-            SkyData data = SkyData.get(g.player.server);
+            Islands.Plot x = Islands.of(g.player);
             for (Upgrade u : Upgrade.values()) {
-                int level = data.upgrade(u);
+                int level = x.upgrade(u);
                 boolean max = level >= u.max;
                 g.set(SLOTS[u.ordinal()], Text.look(Text.icon(u.icon, "§6§l" + u.title + " §7" + level + "/" + u.max, "§7" + u.about, "",
                     "§7Now: §f" + u.effect.apply(level), max ? null : "§7Next: §a" + u.effect.apply(level + 1),
                     max ? "§aFully upgraded" : "§7Price: §e" + Text.money(u.cost(level))), "up_" + u.name().toLowerCase(java.util.Locale.ROOT)), c -> {
-                    int now = data.upgrade(u);
+                    int now = x.upgrade(u);
                     if (now >= u.max || !Economy.charge(g.player, u.cost(now))) return;
-                    data.upgrades.put(u.name(), now + 1);
+                    x.upgrades.put(u.name(), now + 1);
                     Text.send(g.player, "§aUpgraded §f" + u.title + "§a to level " + (now + 1) + "!");
                     Sounds.levelUp(g.player);
                     g.redraw();
@@ -482,7 +492,7 @@ public final class Menus {
 
         @Override
         public void draw(Gui g) {
-            robots = new ArrayList<>(SkyData.get(g.player.server).robots.keySet());
+            robots = Islands.robots(SkyData.get(g.player.server), Islands.of(g.player));
             if (robots.isEmpty()) {
                 g.set(22, Text.icon(Items.DISPENSER, "§7You have no robots yet", "§eClick to see them in the shop"), c ->
                     g.show(Config.shop.stream().filter(x -> x.id.equals("robots")).findFirst().<Gui.Page>map(CategoryPage::new).orElseGet(ShopPage::new)));

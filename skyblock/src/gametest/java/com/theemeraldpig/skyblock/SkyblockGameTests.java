@@ -327,13 +327,13 @@ public class SkyblockGameTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
     public void generatorMakesOres(GameTestHelper h) {
         SkyData data = SkyData.get(h.getLevel().getServer());
-        data.upgrades.put(Upgrade.GENERATOR.name(), 0);
-        OreGenerator.level = 0;
-        for (int i = 0; i < 500; i++) h.assertTrue(OreGenerator.replace(Blocks.COBBLESTONE.defaultBlockState()).is(Blocks.COBBLESTONE), "ore at level 0");
-        OreGenerator.level = 8;
+        data.main().upgrades.put(Upgrade.GENERATOR.name(), 0);
+        OreGenerator.level = b -> 0;
+        for (int i = 0; i < 500; i++) h.assertTrue(OreGenerator.replace(BlockPos.ZERO, Blocks.COBBLESTONE.defaultBlockState()).is(Blocks.COBBLESTONE), "ore at level 0");
+        OreGenerator.level = b -> 8;
         int ores = 0;
-        for (int i = 0; i < 5000; i++) if (!OreGenerator.replace(Blocks.COBBLESTONE.defaultBlockState()).is(Blocks.COBBLESTONE)) ores++;
-        OreGenerator.level = 0;
+        for (int i = 0; i < 5000; i++) if (!OreGenerator.replace(BlockPos.ZERO, Blocks.COBBLESTONE.defaultBlockState()).is(Blocks.COBBLESTONE)) ores++;
+        OreGenerator.level = b -> 0;
         h.assertTrue(ores > 2300 && ores < 2850, "expected about 51% ores, got " + ores + " of 5000");
         // The real thing: flowing lava next to water still makes cobblestone.
         floor(h);
@@ -353,17 +353,17 @@ public class SkyblockGameTests implements FabricGameTest {
         d.claimed.add("log1");
         java.util.UUID id = java.util.UUID.randomUUID();
         a.players.put(id, d);
-        a.upgrades.put("REAPER", 3);
+        a.main().upgrades.put("REAPER", 3);
         a.placed.put(net.minecraft.core.GlobalPos.of(h.getLevel().dimension(), new BlockPos(-5, 70, 9)), new Placed(false, "minecraft:zombie", 42));
-        a.islandMade = true;
-        a.home = new BlockPos(-3, 66, 8);
-        a.bestLevel = 12;
+        a.main().made = true;
+        a.main().home = new BlockPos(-3, 66, 8);
+        a.main().bestLevel = 12;
         SkyData b = SkyData.load(a.save(new CompoundTag(), h.getLevel().registryAccess()), h.getLevel().registryAccess());
         PlayerData e = b.players.get(id);
         h.assertTrue(e.balance == 1234.56 && e.streak == 4 && e.pendingCrate.equals("rare:3") && e.stat("kills") == 77 && e.claimed.contains("log1"), "player data lost");
         Placed s = b.placed.get(net.minecraft.core.GlobalPos.of(h.getLevel().dimension(), new BlockPos(-5, 70, 9)));
         h.assertTrue(s != null && s.count == 42 && s.type.equals("minecraft:zombie"), "spawner lost");
-        h.assertTrue(b.upgrade(Upgrade.REAPER) == 3 && b.islandMade && b.home.equals(a.home) && b.bestLevel == 12, "world data lost");
+        h.assertTrue(b.main().upgrade(Upgrade.REAPER) == 3 && b.main().made && b.main().home.equals(a.main().home) && b.main().bestLevel == 12, "world data lost");
         h.succeed();
     }
 }

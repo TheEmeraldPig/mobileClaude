@@ -30,7 +30,10 @@ For a server you already have: put the mod and Fabric API in `mods` and set `lev
 - **Ranks** (`/rank`): bought with money from the game, for a title, more pay, shorter dungeon waits and `/fly`. Edit them in
   `ranks.json`; `staff` ranks are only titles. `/rank set <player> <rank>` gives one.
 
-Everybody shares one island. Players without the mod open the menu with **Sneak + F** (swap hands) or `/menu` and see
+- **Islands**: everybody gets their own. Others can visit it (`/is visit`), but not touch anything. `/is invite <player>` lets a friend
+  live on yours, `/is team` shows who does, `/is lock` keeps visitors out. With `ownIslands` off in `general.json` all share one island.
+
+Players without the mod open the menu with **Sneak + F** (swap hands) or `/menu` and see
 chest menus. When they join, the game offers them a **resource pack** (about 0.4 MB, downloaded from this project's release
 page): with it they get the custom icons, blocks, armor, monsters and menu window too. Without it dungeons are made of normal
 blocks and monsters, and dungeon armor is dyed leather. Everything works the same either way. `guestResourcePack: false` in
@@ -111,6 +114,9 @@ With the built-in pack off, menus are ordinary chests with Minecraft's own items
 - `Defaults.java` holds the default prices. With every bonus things sell for 3x, so keep sell prices under a third of
   the cheapest way to get the item. The `noInfiniteMoney` test checks this against every recipe.
 - World data (money, upgrades, spawner stacks) is in `SkyData`/`PlayerData`; add new fields to both save and load.
+- `Islands` hands out cells of a 2048 block grid in the overworld; cell 0 is the island from before 1.7.0, still shared by whoever
+  played there. Upgrades and level belong to a `Plot`; ask `Islands.of(player)`, or `island` of a spawner or robot. Anything new that
+  changes the world must respect `Hub.guarded(player)`, which is true for visitors too.
 - `Hub` builds the hub once (`SkyData.hubMade`), so changes that players make there stay. NPCs are villagers with a tag that holds
   their command. `Ranks` shows ranks through scoreboard teams.
 - `server/` is what goes into the server zip (`tools/serverzip.sh`). The workflow starts it on Windows and Linux before releasing.

@@ -58,13 +58,13 @@ public final class Sidebar {
 
     private static List<String> lines(ServerPlayer p, PlayerData d) {
         SkyData data = SkyData.get(p.server);
-        long spawners = data.placed.values().stream().filter(s -> !s.crate).mapToLong(s -> s.count).sum();
+        long spawners = Islands.spawners(data, Islands.of(p));
         List<String> l = new ArrayList<>();
         l.add("§r ");
         if (!Ranks.shown(d).prefix.isEmpty()) l.add("§7Rank: " + Ranks.shown(d).title());
         l.add("§7Balance: §a" + Text.shortMoney(d.balance));
         l.add("§7Level: §b" + Leveling.level(d) + " §8(" + Dungeon.Rank.of(Leveling.level(d)) + "-Rank)");
-        l.add("§7Island level: §b" + data.level);
+        l.add("§7Island level: §b" + Islands.of(p).level);
         l.add("§7Spawners: §d" + spawners);
         l.add("§7Crates: §e" + Crates.allOwned(p));
         l.add("§7Mob kills: §c" + String.format(java.util.Locale.ROOT, "%,d", d.stat("kills")));

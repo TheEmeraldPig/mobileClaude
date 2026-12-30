@@ -5,7 +5,7 @@ import java.util.function.IntFunction;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
-/** Island upgrades. They belong to the world, not to one player. */
+/** Island upgrades. They belong to the island, not to one player. */
 public enum Upgrade {
     GENERATOR(Items.DIAMOND_ORE, "Ore Generator", 8, 500, 3.2, "Your cobblestone generator makes better ores", l -> OreGenerator.describe(l)),
     SPAWNER_SPEED(Items.SPAWNER, "Spawner Speed", 10, 3000, 1.9, "Spawners work faster", l -> "+" + Math.round(100 / (1 - 0.06 * l) - 100) + "% speed"),

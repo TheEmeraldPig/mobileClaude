@@ -19,6 +19,9 @@ public class Placed {
     Entity hologram;
     String hologramText = "";
 
+    /** The island it belongs to. */
+    public long island;
+
     public Placed(boolean crate, String type, int count) {
         this.crate = crate;
         this.type = type;
@@ -31,7 +34,7 @@ public class Placed {
 
     /** Ticks between spawns. */
     int interval(SkyData data) {
-        return (int) Math.max(20, Config.general.spawnerIntervalTicks * (1 - 0.06 * data.upgrade(Upgrade.SPAWNER_SPEED)) * Math.pow(0.88, addon(Addon.SPEED)));
+        return (int) Math.max(20, Config.general.spawnerIntervalTicks * (1 - 0.06 * data.upgrade(island, Upgrade.SPAWNER_SPEED)) * Math.pow(0.88, addon(Addon.SPEED)));
     }
 
     /** Fewest mobs per spawn; the most is twice as many. */

@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -23,7 +24,7 @@ import net.minecraft.world.level.levelgen.FlatLevelSource;
 
 /** The starting island, going home, and the island level. */
 public final class Island {
-    private static final int TOP = 64;
+    static final int TOP = 64;
     private static final Map<Block, Double> POINTS = Map.ofEntries(
         Map.entry(Blocks.COAL_BLOCK, 10d), Map.entry(Blocks.COPPER_BLOCK, 15d), Map.entry(Blocks.REDSTONE_BLOCK, 10d),
         Map.entry(Blocks.LAPIS_BLOCK, 10d), Map.entry(Blocks.IRON_BLOCK, 50d), Map.entry(Blocks.GOLD_BLOCK, 80d),
@@ -41,16 +42,16 @@ public final class Island {
 
     public static void createIfNeeded(MinecraftServer server) {
         SkyData data = SkyData.get(server);
-        if (data.islandMade || !isSkyblock(server)) return;
+        Islands.Plot main = data.main();
+        if (main.made || !isSkyblock(server)) return;
         ServerLevel level = server.overworld();
-        build(level);
-        data.home = new BlockPos(0, TOP + 1, 0);
-        level.setDefaultSpawnPos(data.home, 0);
+        build(level, main.center());
+        level.setDefaultSpawnPos(main.home, 0);
         level.getGameRules().getRule(GameRules.RULE_SPAWN_RADIUS).set(0, server);
-        data.islandMade = true;
+        main.made = true;
     }
 
-    static void build(ServerLevel level) {
+    static void build(ServerLevel level, BlockPos center) {
         RandomSource random = RandomSource.create(level.getSeed());
         for (int depth = 0; depth < 8; depth++) {
             double radius = 6.3 - depth * depth * 0.09 - depth * 0.15;
@@ -59,19 +60,19 @@ public final class Island {
                     double edge = Math.sqrt(x * x + z * z) + (depth > 0 ? random.nextDouble() * 1.4 : 0);
                     if (edge > radius) continue;
                     BlockState s = (depth == 0 ? Blocks.GRASS_BLOCK : depth < 3 ? Blocks.DIRT : Blocks.STONE).defaultBlockState();
-                    level.setBlock(new BlockPos(x, TOP - depth, z), s, Block.UPDATE_CLIENTS);
+                    level.setBlock(center.offset(x, -depth, z), s, Block.UPDATE_CLIENTS);
                 }
             }
         }
-        level.setBlock(new BlockPos(0, TOP - 4, 0), Blocks.BEDROCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(center.below(4), Blocks.BEDROCK.defaultBlockState(), Block.UPDATE_CLIENTS);
 
-        BlockPos tree = new BlockPos(3, TOP + 1, 3);
+        BlockPos tree = center.offset(3, 1, 3);
         var oak = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getOrThrow(TreeFeatures.OAK);
         if (!oak.place(level, level.getChunkSource().getGenerator(), random, tree)) {
             level.setBlock(tree, Blocks.OAK_SAPLING.defaultBlockState(), Block.UPDATE_ALL);
         }
 
-        BlockPos chest = new BlockPos(-4, TOP + 1, 0);
+        BlockPos chest = center.offset(-4, 1, 0);
         level.setBlock(chest, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.EAST), Block.UPDATE_ALL);
         if (level.getBlockEntity(chest) instanceof ChestBlockEntity c) {
             ItemStack[] items = {new ItemStack(Items.LAVA_BUCKET), new ItemStack(Items.ICE, 2), new ItemStack(Items.OAK_SAPLING, 2),
@@ -87,13 +88,16 @@ public final class Island {
     }
 
     public static void goHome(ServerPlayer p) {
+        go(p, Islands.of(p));
+    }
+
+    static void go(ServerPlayer p, Islands.Plot x) {
         ServerLevel level = p.server.overworld();
-        SkyData data = SkyData.get(p.server);
-        BlockPos home = data.home;
-        if (!isSkyblock(p.server) && !data.islandMade && home.equals(new BlockPos(0, 65, 0))) home = level.getSharedSpawnPos();
+        BlockPos home = x.home;
+        if (!isSkyblock(p.server) && !x.made && home.equals(new BlockPos(0, 65, 0))) home = level.getSharedSpawnPos();
         // Someone may have mined the ground away.
         BlockPos below = home.below();
-        if (data.islandMade && level.getBlockState(below).getCollisionShape(level, below).isEmpty()) {
+        if (x.made && level.getBlockState(below).getCollisionShape(level, below).isEmpty()) {
             level.setBlockAndUpdate(below, Blocks.DIRT.defaultBlockState());
         }
         p.stopRiding();
@@ -103,11 +107,11 @@ public final class Island {
     }
 
     static void setHome(ServerPlayer p) {
-        if (p.level() != p.server.overworld() || !p.onGround() || Dungeon.inside(p)) {
+        if (p.level() != p.server.overworld() || !p.onGround() || Islands.own(p.server) && Islands.at(SkyData.get(p.server), p.level(), p.blockPosition()) != Islands.of(p)) {
             Text.send(p, "§cStand on solid ground on your island first.");
             return;
         }
-        SkyData.get(p.server).home = p.blockPosition();
+        Islands.of(p).home = p.blockPosition();
         Text.send(p, "§aHome set.");
     }
 
@@ -123,11 +127,13 @@ public final class Island {
     public static int measure(ServerPlayer p) {
         ServerLevel level = p.server.overworld();
         SkyData data = SkyData.get(p.server);
+        Islands.Plot x = Islands.of(p);
+        ChunkPos middle = new ChunkPos(x.center());
         double[] points = {0};
         int r = Config.general.islandLevelChunkRadius;
         for (int cx = -r; cx < r; cx++) {
             for (int cz = -r; cz < r; cz++) {
-                for (LevelChunkSection section : level.getChunk(cx, cz).getSections()) {
+                for (LevelChunkSection section : level.getChunk(middle.x + cx, middle.z + cz).getSections()) {
                     if (section.hasOnlyAir()) continue;
                     section.getStates().count((state, n) -> {
                         if (state.isAir() || state.getBlock() instanceof LiquidBlock) return;
@@ -139,20 +145,20 @@ public final class Island {
         for (Config.Category c : Config.shop) {
             for (Config.ShopItem i : c.items) {
                 if (i.spawner == null) continue;
-                long owned = data.placed.values().stream().filter(s -> !s.crate && s.type.equals(i.spawner)).mapToLong(s -> s.count).sum();
+                long owned = data.placed.values().stream().filter(s -> !s.crate && s.island == x.id && s.type.equals(i.spawner)).mapToLong(s -> s.count).sum();
                 points[0] += owned * i.buy / 1000;
             }
         }
-        data.level = (int) (points[0] / 100);
-        if (data.level > data.bestLevel) {
-            int gained = data.level - data.bestLevel, crates = data.level / 10 - data.bestLevel / 10;
-            data.bestLevel = data.level;
+        x.level = (int) (points[0] / 100);
+        if (x.level > x.bestLevel) {
+            int gained = x.level - x.bestLevel, crates = x.level / 10 - x.bestLevel / 10;
+            x.bestLevel = x.level;
             PlayerData d = PlayerData.of(p);
             d.pay(gained * 500.0);
             Text.send(p, "§aNew best island level! §7Reward: §a" + Text.money(gained * 500.0));
             if (crates > 0) Rewards.giveCrate(p, "rare", crates);
-            if (data.level > d.stat("level")) d.count(p, "level", data.level - d.stat("level"));
+            if (x.level > d.stat("level")) d.count(p, "level", x.level - d.stat("level"));
         }
-        return data.level;
+        return x.level;
     }
 }

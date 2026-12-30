@@ -59,7 +59,7 @@ public final class PlacedBlocks {
 
         int want = crate || !p.isShiftKeyDown() ? 1 : stack.getCount();
         if (!crate) {
-            BlockPos target = findMerge(level, hit.getBlockPos(), type);
+            BlockPos target = findMerge(p, level, hit.getBlockPos(), type);
             if (target != null) {
                 Placed s = at(level, target);
                 int n = Math.min(want, Config.general.spawnerMaxStack - s.count);
@@ -82,7 +82,9 @@ public final class PlacedBlocks {
         int n = crate ? 1 : Math.min(want, Config.general.spawnerMaxStack);
         level.setBlock(pos, state, Block.UPDATE_ALL);
         if (!crate) showMob(level, pos, type);
-        SkyData.get(level.getServer()).placed.put(GlobalPos.of(level.dimension(), pos), new Placed(crate, type, n));
+        Placed made = new Placed(crate, type, n);
+        made.island = Islands.idFor(p, pos);
+        SkyData.get(level.getServer()).placed.put(GlobalPos.of(level.dimension(), pos), made);
         stack.consume(n, p);
         level.playSound(null, pos, SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 1f, 0.9f);
         if (!crate) countSpawners(p);
@@ -90,13 +92,13 @@ public final class PlacedBlocks {
     }
 
     /** The clicked spawner if it matches, otherwise the closest match in range that has room. */
-    private static BlockPos findMerge(ServerLevel level, BlockPos clicked, String type) {
+    private static BlockPos findMerge(ServerPlayer p, ServerLevel level, BlockPos clicked, String type) {
         BlockPos best = null;
         double bestDist = Config.general.spawnerMergeRadius * Config.general.spawnerMergeRadius + 0.01;
         for (Map.Entry<GlobalPos, Placed> e : SkyData.get(level.getServer()).placed.entrySet()) {
             Placed s = e.getValue();
             if (s.crate || !s.type.equals(type) || s.count >= Config.general.spawnerMaxStack) continue;
-            if (e.getKey().dimension() != level.dimension()) continue;
+            if (e.getKey().dimension() != level.dimension() || !Islands.mine(p, s.island)) continue;
             double d = e.getKey().pos().distSqr(clicked);
             if (d <= bestDist) {
                 bestDist = d;
@@ -108,7 +110,7 @@ public final class PlacedBlocks {
 
     /** The challenge counts the most spawners ever placed at once, so moving one doesn't count twice. */
     private static void countSpawners(ServerPlayer p) {
-        long total = SkyData.get(p.server).placed.values().stream().filter(s -> !s.crate).mapToLong(s -> s.count).sum();
+        long total = Islands.spawners(SkyData.get(p.server), Islands.of(p));
         PlayerData d = PlayerData.of(p);
         if (total > d.stat("spawners")) d.count(p, "spawners", total - d.stat("spawners"));
     }

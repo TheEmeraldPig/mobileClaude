@@ -227,7 +227,7 @@ public final class MobStacks {
             return;
         }
         if (n > 1) {
-            if (killer != null) extra = 2 * (SkyData.get(level.getServer()).upgrade(Upgrade.REAPER) + Enchants.level(killer, "stack_slayer"));
+            if (killer != null) extra = 2 * (Islands.of(killer).upgrade(Upgrade.REAPER) + Enchants.level(killer, "stack_slayer"));
             else if (source.getEntity() == null && Config.general.grinderKillsWholeStack) extra = n - 1;
             extra = Math.min(extra, n - 1);
             int left = n - 1 - extra;

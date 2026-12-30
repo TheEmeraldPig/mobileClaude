@@ -15,6 +15,9 @@ import net.minecraft.world.item.Items;
 /** Settings, shop, crates and challenges. All are JSON files in config/soloskyblock/ and can be edited. */
 public final class Config {
     public static class General {
+        /** Everybody gets their own island. Turned off, all live on the first one. */
+        public boolean ownIslands = true;
+        public int maxIslandMembers = 5;
         public double startingMoney = 250;
         public int spawnerIntervalTicks = 300;
         public int spawnerPlayerRange = 32;

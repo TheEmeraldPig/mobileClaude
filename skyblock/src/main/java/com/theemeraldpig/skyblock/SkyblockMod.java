@@ -5,6 +5,7 @@ import java.util.Queue;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -74,12 +75,21 @@ public class SkyblockMod implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> Commands.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTING.register(server ->
             SkyData.backup(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("soloskyblock.dat")));
-        ServerLifecycleEvents.SERVER_STARTED.register(Island::createIfNeeded);
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            Island.createIfNeeded(server);
+            SkyData data = SkyData.get(server);
+            OreGenerator.level = pos -> {
+                Islands.Plot x = Islands.at(data, server.overworld(), pos);
+                return (x == null || !Islands.own(server) ? data.main() : x).upgrade(Upgrade.GENERATOR);
+            };
+        });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> Dungeon.endAll());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             LATER.clear();
             Attacks.clear();
             PlacedBlocks.reset();
+            Islands.forget();
+            OreGenerator.level = b -> 0;
         });
         ServerTickEvents.END_SERVER_TICK.register(SkyblockMod::tick);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> later(() -> onJoin(handler.player)));
@@ -95,7 +105,13 @@ public class SkyblockMod implements ModInitializer {
         });
         ServerLivingEntityEvents.MOB_CONVERSION.register((from, to, keepEquipment) -> MobStacks.onConversion(from, to));
 
-        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer p && Hub.inside(p)) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY));
+        // Visitors can't be hurt, and can't hurt what lives on the island.
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+            || !(entity instanceof ServerPlayer p && (Hub.inside(p) || Islands.visiting(p))) && !(source.getEntity() instanceof ServerPlayer by && Hub.guarded(by)));
+        // Without a bed everybody wakes up on the first island.
+        ServerPlayerEvents.AFTER_RESPAWN.register((old, p, alive) -> later(() -> {
+            if (!p.hasDisconnected() && Islands.visiting(p)) Island.goHome(p);
+        }));
 
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (Hub.isNpc(entity)) {
@@ -107,7 +123,8 @@ public class SkyblockMod implements ModInitializer {
             if (player instanceof ServerPlayer p && !p.isSpectator() && PlacedBlocks.tracked(entity)) {
                 GlobalPos at = Robots.find(p.server, entity);
                 // Every click arrives twice; only one of them has the exact spot.
-                if (at != null && hit != null && hand == InteractionHand.MAIN_HAND) later(() -> Gui.open(p, new Menus.RobotPage(at)));
+                if (at != null && !Islands.mine(p, SkyData.get(p.server).robots.get(at).island)) Text.send(p, "§cThat robot belongs to another island.");
+                else if (at != null && hit != null && hand == InteractionHand.MAIN_HAND) later(() -> Gui.open(p, new Menus.RobotPage(at)));
                 Guests.clicked(p);
                 return InteractionResult.SUCCESS;
             }
@@ -142,6 +159,11 @@ public class SkyblockMod implements ModInitializer {
             if (Dungeon.inside(p) && state.is(DungeonBlocks.POT)) Dungeon.smash(p, pos);
             else if (Dungeon.inside(p) && !p.isCreative()) return false;
             if (!state.is(Blocks.SPAWNER) && !state.is(Blocks.ENDER_CHEST)) return true;
+            Placed s = PlacedBlocks.at(sl, pos);
+            if (s != null && !Islands.mine(p, s.island)) {
+                Text.send(p, "§cThat belongs to another island.");
+                return false;
+            }
             // Sneaking takes the whole stack.
             if (PlacedBlocks.take(p, sl, pos, p.isShiftKeyDown() ? Integer.MAX_VALUE : 1)) return false;
             return !PlacedBlocks.silkTouch(p, sl, pos, be);
@@ -163,12 +185,13 @@ public class SkyblockMod implements ModInitializer {
         if (p.hasDisconnected()) return;
         PlayerData d = PlayerData.of(p);
         boolean hub = p.server.isDedicatedServer() && Island.isSkyblock(p.server) && (Config.general.alwaysJoinInHub || !d.joined && Config.general.newPlayersInHub);
+        d.name = p.getScoreboardName();
         Ranks.apply(p);
         if (!d.joined) {
             d.joined = true;
             if (Island.isSkyblock(p.server)) {
                 Island.goHome(p);
-                if (hub) Text.send(p, "Welcome! Right-click the people here to talk to them. The §aIsland Guide§7 takes you to the island, where a chest gets you started.", "is");
+                if (hub) Text.send(p, "Welcome! Right-click the people here to talk to them. The §aIsland Guide§7 takes you to your island, where a chest gets you started.", "is");
                 else Text.send(p, "Welcome to your island! Look in the chest to get started.");
             } else {
                 Text.send(p, "§eThis isn't a skyblock world. For the island, make a new world and set World > World Type to §fSkyblock Island§e.");
@@ -204,12 +227,16 @@ public class SkyblockMod implements ModInitializer {
         BlockState state = level.getBlockState(pos);
         boolean special = Text.special(stack) && !(stack.getItem() instanceof ArmorItem), sneaking = player.isShiftKeyDown();
         boolean opens = !sneaking && state.getMenuProvider(level, pos) != null;
+        if (Hub.guarded(player)) {
+            if (stack.isEmpty() || !special || !Hub.harmless(stack)) return InteractionResult.FAIL;
+            if (player instanceof ServerPlayer p) useSpecial(p, stack, hand);
+            return InteractionResult.SUCCESS;
+        }
         // Relics are held in fights, so chests still have to open with one in hand.
         if ((opens || state.is(DungeonBlocks.ALTAR)) && !(Text.tag(stack, "relic") + Text.tag(stack, "gear")).isEmpty()) return InteractionResult.PASS;
         // Nothing can be built in a dungeon: it would be gone afterwards.
         if (Dungeon.inside(player) && !player.isCreative() && !opens && (stack.getItem() instanceof BlockItem && !special || !Text.tag(stack, "robot").isEmpty()
             || !Text.tag(stack, "spawner").isEmpty())) return InteractionResult.FAIL;
-        if (Hub.guarded(player) && (stack.isEmpty() || !special || !Hub.harmless(stack))) return InteractionResult.FAIL;
         if (level.isClientSide) {
             // Don't guess on the client; the server decides.
             return special || state.is(Blocks.SPAWNER) && !sneaking ? InteractionResult.SUCCESS : InteractionResult.PASS;
@@ -218,6 +245,10 @@ public class SkyblockMod implements ModInitializer {
         ServerLevel sl = (ServerLevel) level;
         Placed placed = PlacedBlocks.at(sl, pos);
         if (!Text.tag(stack, "spawner").isEmpty()) return PlacedBlocks.place(p, hand, hit);
+        if (placed != null && !placed.crate && !sneaking && !Islands.mine(p, placed.island)) {
+            Text.send(p, "§cThat spawner belongs to another island.");
+            return InteractionResult.FAIL;
+        }
         if (placed != null && placed.crate && !sneaking && Text.tag(stack, "crate").isEmpty()) {
             Config.Crate c = Config.crate(placed.type);
             if (c != null) {
@@ -251,9 +282,7 @@ public class SkyblockMod implements ModInitializer {
     }
 
     private static void tick(MinecraftServer server) {
-        SkyData data = SkyData.get(server);
         int now = server.getTickCount();
-        OreGenerator.level = data.upgrade(Upgrade.GENERATOR);
         for (int n = LATER.size(); n > 0; n--) {
             Runnable r = LATER.poll();
             if (r != null) r.run();
@@ -267,7 +296,7 @@ public class SkyblockMod implements ModInitializer {
             Rewards.tick(p);
             Island.rescue(p);
             Hub.tick(p);
-            growCrops(p, data.upgrade(Upgrade.CROPS));
+            growCrops(p, Islands.of(p).upgrade(Upgrade.CROPS));
             if (p.containerMenu instanceof Gui g) g.page().tick(g);
             if (now % 20 == 0) {
                 Leveling.tick(p);

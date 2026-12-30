@@ -24,6 +24,9 @@ public class PlayerData {
     /** The bought rank, and a staff title that is shown in its place. */
     public String rank = "", staff = "";
     public boolean fly;
+    /** The id of the island this player lives on, or null before they have one. See Islands.of. */
+    public Long island;
+    public String name = "";
     public final Map<String, Long> stats = new HashMap<>();
     public final Set<String> claimed = new HashSet<>();
 
@@ -75,6 +78,8 @@ public class PlayerData {
         t.putString("rank", rank);
         t.putString("staff", staff);
         t.putBoolean("fly", fly);
+        if (island != null) t.putLong("island", island);
+        t.putString("name", name);
         CompoundTag s = new CompoundTag();
         stats.forEach(s::putLong);
         t.put("stats", s);
@@ -98,6 +103,8 @@ public class PlayerData {
         d.rank = t.getString("rank");
         d.staff = t.getString("staff");
         d.fly = t.getBoolean("fly");
+        if (t.contains("island")) d.island = t.getLong("island");
+        d.name = t.getString("name");
         CompoundTag s = t.getCompound("stats");
         for (String k : s.getAllKeys()) d.stats.put(k, s.getLong(k));
         for (Tag c : t.getList("claimed", Tag.TAG_STRING)) d.claimed.add(c.getAsString());

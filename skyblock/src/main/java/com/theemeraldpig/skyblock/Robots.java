@@ -53,16 +53,21 @@ public final class Robots {
         GlobalPos at = GlobalPos.of(level.dimension(), pos);
         if (kind == null || !p.mayBuild() || level.isOutsideBuildHeight(pos) || data.robots.containsKey(at)
             || !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) return InteractionResult.FAIL;
-        if (data.robots.size() >= Config.general.maxRobots) {
-            Text.send(p, "§cYou can have " + Config.general.maxRobots + " robots at once.");
+        long island = Islands.idFor(p, pos);
+        Islands.Plot home = data.islands.getOrDefault(island, data.main());
+        if (Islands.robots(data, home).size() >= Config.general.maxRobots) {
+            Text.send(p, "§cAn island can have " + Config.general.maxRobots + " robots at once.");
             return InteractionResult.FAIL;
         }
         String lv = Text.tag(stack, "level");
-        data.robots.put(at, new Robot(kind, p.getUUID(), lv.matches("\\d{1,2}") ? Integer.parseInt(lv) : 1));
+        Robot r = new Robot(kind, p.getUUID(), lv.matches("\\d{1,2}") ? Integer.parseInt(lv) : 1);
+        r.island = island;
+        data.robots.put(at, r);
         stack.consume(1, p);
         level.playSound(null, pos, SoundEvents.IRON_GOLEM_REPAIR, SoundSource.BLOCKS, 0.6f, 1.5f);
         PlayerData d = PlayerData.of(p);
-        if (data.robots.size() > d.stat("robots")) d.count(p, "robots", data.robots.size() - d.stat("robots"));
+        int have = Islands.robots(data, home).size();
+        if (have > d.stat("robots")) d.count(p, "robots", have - d.stat("robots"));
         return InteractionResult.SUCCESS;
     }
 
@@ -146,7 +151,7 @@ public final class Robots {
                 r.storage.set(i, ItemStack.EMPTY);
             }
             if (total > 0 && owner != null) Economy.earn(owner, total * Economy.multiplier(owner));
-            else if (total > 0) d.pay(total * (1 + 0.05 * data.upgrade(Upgrade.SELL_BONUS)));
+            else if (total > 0) d.pay(total * (1 + 0.05 * data.upgrade(r.island, Upgrade.SELL_BONUS)));
         }
         for (Direction side : Direction.values()) {
             Container c = HopperBlockEntity.getContainerAt(level, pos.relative(side));

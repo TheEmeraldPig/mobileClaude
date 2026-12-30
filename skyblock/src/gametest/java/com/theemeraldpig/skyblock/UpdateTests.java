@@ -91,7 +91,7 @@ public class UpdateTests implements FabricGameTest {
         h.assertTrue(p.balance == 1000 && p.stat("crates") == 1 && p.streak == 1 && p.joined, "player data lost");
         Placed s = d.placed.values().iterator().next();
         h.assertTrue(s.type.equals("minecraft:chicken") && s.count == 1 && s.radius == 4 && s.addons.isEmpty(), "spawner lost");
-        h.assertTrue(d.islandMade && d.home.getY() == 65, "island lost");
+        h.assertTrue(d.main().made && d.main().home.getY() == 65 && d.players.containsKey(d.main().owner) && p.island == 0, "island lost");
 
         // One damaged entry doesn't take the rest with it.
         CompoundTag bad = old.copy();

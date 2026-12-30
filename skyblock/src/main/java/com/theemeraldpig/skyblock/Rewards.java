@@ -61,7 +61,7 @@ public final class Rewards {
 
     private static void luckyCrate(ServerPlayer p, double chance) {
         if (p.isCreative()) return;
-        chance *= 1 + 0.25 * (SkyData.get(p.server).upgrade(Upgrade.KEY_LUCK) + Enchants.level(p, "key_finder"));
+        chance *= 1 + 0.25 * (Islands.of(p).upgrade(Upgrade.KEY_LUCK) + Enchants.level(p, "key_finder"));
         if (p.getRandom().nextDouble() >= chance) return;
         double r = p.getRandom().nextDouble();
         giveCrate(p, r < 0.02 ? "epic" : r < 0.15 ? "rare" : "common", 1);

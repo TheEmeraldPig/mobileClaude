@@ -69,7 +69,19 @@ public final class Commands {
                 .then(simple("home", Island::goHome))
                 .then(simple("level", Menus::islandLevel))
                 .then(page("menu", Menus.IslandPage::new))
-                .then(simple("sethome", Island::setHome)));
+                .then(simple("sethome", Island::setHome))
+                .then(page("team", Islands.TeamPage::new))
+                .then(simple("lock", Islands::lock))
+                .then(simple("accept", Islands::accept))
+                .then(simple("leave", Islands::leave))
+                .then(literal("invite").then(argument("player", EntityArgument.player()).executes(c -> {
+                    Islands.invite(c.getSource().getPlayerOrException(), EntityArgument.getPlayer(c, "player"));
+                    return 1;
+                })))
+                .then(page("visit", Islands.VisitPage::new).then(argument("player", EntityArgument.player()).executes(c -> {
+                    Islands.visit(c.getSource().getPlayerOrException(), Islands.of(EntityArgument.getPlayer(c, "player")));
+                    return 1;
+                }))));
         }
         for (String name : List.of("hub", "spawn", "lobby")) d.register(simple(name, Hub::go));
         d.register(simple("fly", Ranks::toggleFly));

@@ -54,6 +54,8 @@ public class Robot {
     public final UUID owner;
     public int level;
     public boolean autoSell;
+    /** The island it belongs to. */
+    public long island;
     public final NonNullList<ItemStack> storage = NonNullList.withSize(27, ItemStack.EMPTY);
     public long done;
 
@@ -122,6 +124,7 @@ public class Robot {
         t.putUUID("owner", owner);
         t.putInt("level", level);
         t.putBoolean("autoSell", autoSell);
+        t.putLong("island", island);
         t.putLong("done", done);
         ContainerHelper.saveAllItems(t, storage, registries);
         return t;
@@ -130,6 +133,7 @@ public class Robot {
     static Robot load(CompoundTag t, HolderLookup.Provider registries) {
         Robot r = new Robot(java.util.Objects.requireNonNull(Kind.byId(t.getString("kind")), "unknown kind of robot"), t.getUUID("owner"), t.getInt("level"));
         r.autoSell = t.getBoolean("autoSell");
+        r.island = t.getLong("island");
         r.done = t.getLong("done");
         ContainerHelper.loadAllItems(t, r.storage, registries);
         return r;

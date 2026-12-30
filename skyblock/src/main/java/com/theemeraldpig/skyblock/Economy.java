@@ -11,7 +11,7 @@ public final class Economy {
 
     public static double multiplier(ServerPlayer p) {
         PlayerData d = PlayerData.of(p);
-        return (1 + 0.05 * SkyData.get(p.server).upgrade(Upgrade.SELL_BONUS)) * (d.boostTicks > 0 ? d.boostMult : 1);
+        return (1 + 0.05 * Islands.of(p).upgrade(Upgrade.SELL_BONUS)) * (d.boostTicks > 0 ? d.boostMult : 1);
     }
 
     /** Damaged, enchanted, renamed and special items are never sold by accident. */

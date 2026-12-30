@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
@@ -28,12 +29,10 @@ public class SkyData extends SavedData {
     private static final Factory<SkyData> FACTORY = new Factory<>(SkyData::new, SkyData::load, null);
 
     public final Map<UUID, PlayerData> players = new HashMap<>();
-    public final Map<String, Integer> upgrades = new HashMap<>();
+    /** By their cell of the grid. The game itself asks for these from other threads now and then. */
+    public final Map<Long, Islands.Plot> islands = new ConcurrentHashMap<>();
     public final Map<GlobalPos, Placed> placed = new LinkedHashMap<>();
-    public boolean islandMade, hubMade;
-    public BlockPos home = new BlockPos(0, 65, 0);
-    public int bestLevel;
-    public int level;
+    public boolean hubMade;
     public final Map<GlobalPos, Robot> robots = new LinkedHashMap<>();
 
     /** What Market remembers: how much everything rose, and how far each item is from that. */
@@ -41,14 +40,20 @@ public class SkyData extends SavedData {
     public final Map<String, Double> market = new HashMap<>();
 
     /** Raise this when old saves need converting, and convert them in load. */
-    static final int VERSION = 2;
+    static final int VERSION = 3;
 
     public static SkyData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "soloskyblock");
     }
 
-    public int upgrade(Upgrade u) {
-        return Math.min(u.max, upgrades.getOrDefault(u.name(), 0));
+    /** The island in the middle of the world. */
+    public Islands.Plot main() {
+        return islands.computeIfAbsent(0L, Islands.Plot::new);
+    }
+
+    /** What an island has reached; one that is gone counts as the one in the middle. */
+    public int upgrade(long island, Upgrade u) {
+        return islands.getOrDefault(island, main()).upgrade(u);
     }
 
     @Override
@@ -61,9 +66,9 @@ public class SkyData extends SavedData {
         CompoundTag ps = new CompoundTag();
         players.forEach((id, d) -> ps.put(id.toString(), d.save()));
         t.put("players", ps);
-        CompoundTag us = new CompoundTag();
-        upgrades.forEach(us::putInt);
-        t.put("upgrades", us);
+        ListTag plots = new ListTag();
+        islands.values().forEach(x -> plots.add(x.save()));
+        t.put("islands", plots);
         ListTag list = new ListTag();
         placed.forEach((pos, p) -> {
             CompoundTag c = new CompoundTag();
@@ -73,17 +78,14 @@ public class SkyData extends SavedData {
             c.putString("type", p.type);
             c.putInt("count", p.count);
             c.putInt("radius", p.radius);
+            c.putLong("island", p.island);
             CompoundTag addons = new CompoundTag();
             p.addons.forEach((a, n) -> addons.putInt(a.id(), n));
             c.put("addons", addons);
             list.add(c);
         });
         t.put("placed", list);
-        t.putBoolean("islandMade", islandMade);
         t.putBoolean("hubMade", hubMade);
-        t.putLong("home", home.asLong());
-        t.putInt("bestLevel", bestLevel);
-        t.putInt("level", level);
         ListTag bots = new ListTag();
         robots.forEach((pos, r) -> {
             CompoundTag c = r.save(registries);
@@ -106,13 +108,17 @@ public class SkyData extends SavedData {
         SkyData d = new SkyData();
         CompoundTag ps = t.getCompound("players");
         for (String k : ps.getAllKeys()) entry("player " + k, () -> d.players.put(UUID.fromString(k), PlayerData.load(ps.getCompound(k))));
-        CompoundTag us = t.getCompound("upgrades");
-        for (String k : us.getAllKeys()) d.upgrades.put(k, us.getInt(k));
+        for (Tag e : t.getList("islands", Tag.TAG_COMPOUND)) {
+            Islands.Plot x = Islands.Plot.load((CompoundTag) e);
+            d.islands.put(x.id, x);
+        }
+        if (!t.contains("islands")) d.shareOldIsland(t);
         for (Tag e : t.getList("placed", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) e;
             entry("placed block " + c, () -> {
                 Placed p = new Placed(c.getBoolean("crate"), c.getString("type"), Math.max(1, c.getInt("count")));
                 if (c.contains("radius")) p.radius = c.getInt("radius");
+                p.island = c.getLong("island");
                 CompoundTag addons = c.getCompound("addons");
                 for (String k : addons.getAllKeys()) if (Addon.byId(k) != null) p.addons.put(Addon.byId(k), addons.getInt(k));
                 d.placed.put(position(c), p);
@@ -122,15 +128,25 @@ public class SkyData extends SavedData {
             CompoundTag c = (CompoundTag) e;
             entry("robot " + c, () -> d.robots.put(position(c), Robot.load(c, registries)));
         }
-        d.islandMade = t.getBoolean("islandMade");
         d.hubMade = t.getBoolean("hubMade");
-        if (t.contains("home")) d.home = BlockPos.of(t.getLong("home"));
-        d.bestLevel = t.getInt("bestLevel");
-        d.level = t.getInt("level");
         d.marketRise = t.getDouble("marketRise");
         CompoundTag prices = t.getCompound("market");
         for (String k : prices.getAllKeys()) d.market.put(k, prices.getDouble(k));
         return d;
+    }
+
+    /** Up to 1.6.0 everybody shared one island. It stays theirs; whoever played most owns it. */
+    private void shareOldIsland(CompoundTag t) {
+        CompoundTag old = t.copy();
+        old.putLong("id", 0);
+        old.putBoolean("made", t.getBoolean("islandMade"));
+        Islands.Plot x = Islands.Plot.load(old);
+        islands.put(x.id, x);
+        players.forEach((id, d) -> {
+            if (!d.joined) return;
+            d.island = x.id;
+            if (x.owner == null || d.playTicks > players.get(x.owner).playTicks) x.owner = id;
+        });
     }
 
     private static GlobalPos position(CompoundTag c) {
