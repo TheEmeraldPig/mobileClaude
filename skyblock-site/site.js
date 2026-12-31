@@ -1,4 +1,6 @@
 {
+// The first address of the website.
+if (location.hostname.endsWith("github.io")) location.replace("https://solo-skyblock.onrender.com/" + location.pathname.split("/").pop() + location.hash);
 const $ = id => document.getElementById(id), all = q => document.querySelectorAll(q);
 const fill = (id, list, f) => { if ($(id)) $(id).innerHTML = list.map(f).join(""); };
 const item = ([icon, title, text, more]) => `<div class="item"><img class="px" src="img/${icon}.png" alt=""><h3>${title}</h3><p>${text}</p>${more ? `<p>${more}</p>` : ""}</div>`;
