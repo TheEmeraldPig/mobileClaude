@@ -18,11 +18,11 @@ public final class Config {
         /** Everybody gets their own island. Turned off, all live on the first one. */
         public boolean ownIslands = true;
         public int maxIslandMembers = 5;
-        /** What one gem costs, and what the prices of island types are multiplied by. */
-        public double gemPrice = 1000, islandTypePrice = 1;
+        /** What the prices of island types are multiplied by. */
+        public double islandTypePrice = 1;
         /** How many things one player can offer in the player shops. */
         public int maxListings = 10;
-        /** The web store where ranks are sold for real money, such as https://example.tebex.io. Empty for none. */
+        /** The web store where gems and ranks are sold for real money, such as https://example.tebex.io. Empty for none. */
         public String storeLink = "";
         /** How long players have to wait before they can reset a profile again. */
         public double profileResetHours = 24;
@@ -174,10 +174,14 @@ public final class Config {
         }
 
         /** Fills in what a file from before 1.10.0 doesn't have. Says whether there was anything to do. */
-        boolean update(List<Rank> defaults) {
+        boolean update(List<Rank> defaults, boolean newPrices) {
             Rank d = defaults.stream().filter(r -> r.id.equals(id)).findFirst().orElse(null);
             boolean old = gems < 0 || profiles <= 0;
-            if (gems < 0) gems = price != null && general.gemPrice > 0 ? Math.ceil(price / general.gemPrice) : d != null ? d.gems : 0;
+            if (newPrices && d != null && Double.valueOf(gems).equals(Map.of("vip", 50d, "mvp", 500d, "elite", 5000d, "legend", 50_000d).get(id))) {
+                gems = d.gems;
+                old = true;
+            }
+            if (gems < 0) gems = d != null ? d.gems : price != null ? Math.ceil(price / 1000) : 0;
             if (profiles <= 0) profiles = d != null ? d.profiles : 2;
             price = null;
             return old;
@@ -219,7 +223,9 @@ public final class Config {
         ranks = updater.<List<Rank>>read("ranks.json", new TypeToken<List<Rank>>() {}.getType(), Defaults.ranks(),
             (mine, defaults) -> {
                 boolean changed = updater.mergeById("rank:", mine, defaults, r -> r.id);
-                for (Rank r : mine) if (r != null && r.id != null) changed |= r.update(defaults);
+                // The first prices in gems were made for gems that cost cash.
+                boolean newPrices = updater.isNew("prices:1.11.0");
+                for (Rank r : mine) if (r != null && r.id != null) changed |= r.update(defaults, newPrices);
                 return changed;
             });
         updater.finish();

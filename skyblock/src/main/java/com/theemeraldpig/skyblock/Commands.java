@@ -156,11 +156,10 @@ public final class Commands {
         d.register(page("community", Social.CommunityPage::new));
         for (String name : List.of("guide", "islandtypes")) d.register(simple(name, Projection::open));
         d.register(page("baltop", Social.TopPage::new));
-        d.register(literal("gems").executes(c -> open(c, Social.gems(c.getSource().getPlayerOrException())))
-            .then(literal("buy").then(argument("gems", IntegerArgumentType.integer(1)).executes(c -> {
-                Currency.buyGems(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "gems"));
-                return 1;
-            }))));
+        d.register(simple("gems", p -> {
+            Text.send(p, "You have " + Currency.GEMS.text(PlayerData.of(p).gems) + "§7.");
+            Ranks.openStore(p);
+        }));
         for (String name : List.of("playershop", "ah", "gemshop")) {
             Currency m = name.equals("gemshop") ? Currency.GEMS : Currency.CASH;
             d.register(page(name, () -> new PlayerShop.ShopPage(m)).then(literal("sell").then(argument("price", DoubleArgumentType.doubleArg(0.01, 1e12)).executes(c -> {

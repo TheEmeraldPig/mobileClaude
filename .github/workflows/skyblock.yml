@@ -41,6 +41,7 @@ jobs:
         run: |
           (cd src/main/resources/resourcepacks/skyblock_icons && zip -qr "$GITHUB_WORKSPACE/skyblock/build/solo-skyblock-icons.zip" .)
           tools/serverzip.sh build/libs/solo-skyblock-*.jar build/solo-skyblock-server.zip
+          zip -qr build/solo-skyblock-website.zip website
       - uses: actions/upload-artifact@v4
         with:
           name: release
@@ -91,7 +92,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "skyblock-build-${{ github.run_number }}" build/libs/solo-skyblock-*.jar build/solo-skyblock-icons.zip build/solo-skyblock-server-pack.zip build/solo-skyblock-server.zip \
+          gh release create "skyblock-build-${{ github.run_number }}" build/libs/solo-skyblock-*.jar build/solo-skyblock-icons.zip build/solo-skyblock-server-pack.zip build/solo-skyblock-server.zip build/solo-skyblock-website.zip \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
             --title "Solo Skyblock build ${{ github.run_number }}" \
             --notes "Minecraft Java 1.21.1 with Fabric. Put the .jar and Fabric API (https://modrinth.com/mod/fabric-api) in your mods folder, then make a new world with World > World Type > Skyblock Island. On a server only the server needs the mod; to host one, unzip solo-skyblock-server.zip and double-click start.bat (README.txt inside has the rest). Updating: replace the old .jar; worlds and settings carry over. The icons are already in the .jar; the .zip files are only for changing them, and for servers, which offer the server pack to players without the mod by themselves."

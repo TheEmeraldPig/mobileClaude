@@ -78,7 +78,7 @@ public final class Ranks {
 
     static void openStore(ServerPlayer p) {
         if (store().isEmpty()) Text.send(p, p.hasPermissions(2) ? "§cThere is no web store yet. Put its https:// link in storeLink in config/soloskyblock/general.json, then type /ssb reload." : "§cThis server has no web store.");
-        else p.sendSystemMessage(Text.of("§b§lSkyblock §8» §7Ranks for real money: §e§n" + store()).copy()
+        else p.sendSystemMessage(Text.of("§b§lSkyblock §8» §7Gems and ranks: §e§n" + store()).copy()
             .withStyle(s -> s.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.OPEN_URL, store()))));
     }
 
@@ -164,11 +164,10 @@ public final class Ranks {
                 toggleFly(g.player);
                 g.redraw();
             });
-            if (!store().isEmpty() || g.player.hasPermissions(2)) g.set(42, Text.look(Text.icon(Items.GOLD_INGOT, "§a§lWeb store", "§7Buy a rank with real money", store().isEmpty() ? "§cNot set up yet. Only operators see this" : "§eClick for the link"), "coins"), c -> {
+            if (!store().isEmpty() || g.player.hasPermissions(2)) g.set(42, Text.look(Text.icon(Items.GOLD_INGOT, "§a§lWeb store", "§7Gems and ranks for real money", store().isEmpty() ? "§cNot set up yet. Only operators see this" : "§eClick for the link"), "coins"), c -> {
                 g.player.closeContainer();
                 openStore(g.player);
             });
-            g.set(38, Text.look(Text.icon(Items.AMETHYST_SHARD, "§d§lGet gems", "§7You have " + Currency.GEMS.text(d.gems)), "gems"), c -> g.show(Social.gems(g.player)));
             g.set(48, Text.icon(Items.OAK_DOOR, "§cBack"), c -> g.show(new Menus.MainPage()));
             g.set(50, Menus.balance(g.player));
             g.fill(0, Gui.SIZE - 1);

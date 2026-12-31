@@ -34,10 +34,10 @@ final class Defaults {
     static List<Config.Rank> ranks() {
         return new ArrayList<>(List.of(
             new Config.Rank("member", "", "gray", "minecraft:paper", 0, 2, 0, 0, false),
-            new Config.Rank("vip", "&a[VIP]", "green", "minecraft:emerald", 50, 3, 10, 0, false),
-            new Config.Rank("mvp", "&b[MVP]", "aqua", "minecraft:diamond", 500, 4, 20, 15, false),
-            new Config.Rank("elite", "&d[ELITE]", "light_purple", "minecraft:amethyst_shard", 5_000, 5, 35, 30, true),
-            new Config.Rank("legend", "&6&l[LEGEND]", "gold", "minecraft:nether_star", 50_000, 5, 50, 50, true),
+            new Config.Rank("vip", "&a[VIP]", "green", "minecraft:emerald", 500, 3, 10, 0, false),
+            new Config.Rank("mvp", "&b[MVP]", "aqua", "minecraft:diamond", 1000, 4, 20, 15, false),
+            new Config.Rank("elite", "&d[ELITE]", "light_purple", "minecraft:amethyst_shard", 2000, 5, 35, 30, true),
+            new Config.Rank("legend", "&6&l[LEGEND]", "gold", "minecraft:nether_star", 4000, 5, 50, 50, true),
             new Config.Rank("helper", "&3[Helper]", "dark_aqua", "minecraft:book", -1, 2, 0, 0, false),
             new Config.Rank("mod", "&2[Mod]", "dark_green", "minecraft:shield", -1, 2, 0, 0, false),
             new Config.Rank("admin", "&c[Admin]", "red", "minecraft:redstone", -1, 2, 0, 0, false),

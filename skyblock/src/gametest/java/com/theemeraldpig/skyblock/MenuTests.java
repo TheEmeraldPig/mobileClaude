@@ -70,7 +70,6 @@ public class MenuTests implements FabricGameTest {
         pages.add(new Social.CommunityPage());
         pages.add(new Social.FlipPage());
         pages.add(new Social.TopPage());
-        pages.add(Social.gems(p));
         pages.add(Social.trade());
         pages.add(new Social.Choice("Pay with", c -> Social.trade()));
         for (Currency c : Currency.values()) pages.add(new PlayerShop.ShopPage(c));

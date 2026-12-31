@@ -14,6 +14,12 @@ Press **M** in the game, or the **Skyblock Menu** button in your inventory or th
 everything. Other keys: **B** shop, **J** quests, **K** stats, **G** dungeons. Change them, or set more, in the menu's
 **Keys** tab. The commands below work too.
 
+## Website
+
+`website/` is a page for the server with a store: open `index.html` and fill in the block at the top (address, store link, prices).
+It needs no build step, so any web host works. It never takes payments itself; its basket leads to your web store (such as Tebex).
+Keep prices, perks and gem costs there the same as in the store, `ranks.json` and `IslandType`.
+
 ## On a server
 
 1. Unzip `solo-skyblock-server.zip` from the [release](https://github.com/TheEmeraldPig/mobileClaude/releases) and double-click
@@ -31,7 +37,7 @@ For a server you already have: put the mod and Fabric API in `mods` and set `lev
   profiles and `/fly`. Edit them in `ranks.json`; `staff` ranks are only titles. `/rank set <player> <rank>` sets one. For a store, put
   its link in `storeLink` in `general.json` (`/store` shows it) and let it run `rank give <player> <rank>` after somebody has paid; that
   also works while they are away and never takes a better rank off.
-- **Profiles** (`/profile`): up to five separate games for each player, two without a rank. Each has its own island, money, gems, level,
+- **Profiles** (`/profile`): up to five separate games for each player, two without a rank. Each has its own island, money, level,
   quests, inventory, ender chest and XP. `/profile reset` starts the current one over, once a day (`profileResetHours`).
 - **Islands**: everybody gets their own, in a world of its own with the island types they buy. Others can visit it (`/is visit`), but not touch anything. `/is invite <player>` lets a friend
   live on yours, `/is team` shows who does, `/is lock` keeps visitors out. With `ownIslands` off in `general.json` all share one island.
@@ -79,7 +85,8 @@ blocks and monsters, and dungeon armor is dyed leather. Everything works the sam
 - **Relics**: items with a right-click power (dash, leap, storm, heal, shadow wolves...), from the shop and dungeons.
 - **Upgrades**: ore generator, spawner speed, Reaper (more kills per blow), sell bonus, crop growth, crate luck.
 - **Quests** (`/quests`): six trees (Mining, Nature, Combat, Hunter, Machines, Wealth). Claiming one opens the next.
-- **Gems**: a second currency, bought with cash (`/gems`, `gemPrice` in `general.json`) and never sold back.
+- **Gems**: a second currency, only sold for real money in your web store (`storeLink` in `general.json`, shown by `/gems`). Let the store run
+  `admin gems give <player> <amount>` after a sale. Players keep them when they reset, and share them between their profiles.
 - **Island types** (`/guide`, or the Island Guide in the hub): you go to an empty place where the island spins in front of you. Scroll for the
   next, left-click to buy or go there, sneak to go back. Each of the seven (Desert to End) is built once beside your island, with its
   own biome, a spawner and supplies. What you built is never touched.

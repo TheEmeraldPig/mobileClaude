@@ -93,7 +93,7 @@ final class ConfigUpdater {
     }
 
     /** True for a default this player has never had. */
-    private boolean isNew(String key) {
+    boolean isNew(String key) {
         offered.add(key);
         return fromFirstVersion ? Defaults.addedSinceFirstVersion(key) : !known.contains(key);
     }

@@ -106,14 +106,6 @@ public final class Social {
     }
 
     // ---- Screens ----
-    static Gui.Page gems(ServerPlayer p) {
-        double price = Config.general.gemPrice;
-        return new Picker.Amount("Buy gems", Currency.GEMS, price <= 0 ? 0 : PlayerData.of(p).balance / price, n -> "§7Price: §a" + Text.money(n * price) + " §8(" + Text.money(price) + " each)", (g, n) -> {
-            Currency.buyGems(p, n);
-            g.show(gems(p));
-        }, CommunityPage::new);
-    }
-
     private static Gui.Page pay() {
         return new Picker.Players("Pay a player", "Click to pay them", false, (g, id) -> g.show(new Choice("Pay with", c -> new Picker.Amount("Pay " + Islands.name(SkyData.get(g.player.server), id), c, c.of(PlayerData.of(g.player)),
             n -> "§7To §f" + Islands.name(SkyData.get(g.player.server), id), (x, n) -> {
@@ -174,7 +166,10 @@ public final class Social {
             SkyData data = SkyData.get(p.server);
             g.set(10, Text.look(Text.icon(Items.EMERALD, "§a§lPlayer Shop", "§7Buy from other players", "§7and sell to them for cash"), "pshop"), c -> g.show(new PlayerShop.ShopPage(Currency.CASH)));
             g.set(12, Text.look(Text.icon(Items.AMETHYST_CLUSTER, "§d§lGem Shop", "§7The same, but for gems"), "gshop"), c -> g.show(new PlayerShop.ShopPage(Currency.GEMS)));
-            g.set(14, Text.look(Text.icon(Items.AMETHYST_SHARD, "§d§lBuy gems", "§7You have " + Currency.GEMS.text(PlayerData.of(p).gems), "§7One costs §a" + Text.money(Config.general.gemPrice)), "gems"), c -> g.show(gems(p)));
+            g.set(14, Text.look(Text.icon(Items.AMETHYST_SHARD, "§d§lBuy gems", "§7You have " + Currency.GEMS.text(PlayerData.of(p).gems), "§7For real money, in the web store"), "gems"), c -> {
+                p.closeContainer();
+                Ranks.openStore(p);
+            });
             g.set(16, Text.look(Text.icon(Items.FILLED_MAP, "§2§lIsland Types", "§7More islands for your land,", "§7each with its own biome"), "types"), c -> Projection.open(g.player));
             g.set(28, Text.icon(Items.SUNFLOWER, "§e§lPay", "§7Give somebody cash or gems"), c -> g.show(pay()));
             g.set(30, Text.look(Text.icon(Items.CHEST, "§6§lTrade", "§7Swap items, cash and gems", "§7with somebody, safely"), "trade"), c -> g.show(trade()));

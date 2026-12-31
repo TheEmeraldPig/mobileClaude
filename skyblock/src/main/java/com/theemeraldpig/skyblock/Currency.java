@@ -3,7 +3,7 @@ package com.theemeraldpig.skyblock;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
-/** The two kinds of money. Gems are bought with cash, only come in whole numbers and never turn back into cash. */
+/** The two kinds of money. Gems are only bought with real money, in the web store. They belong to the player and not to a profile, only come in whole numbers and never turn back into cash. */
 public enum Currency {
     CASH, GEMS;
 
@@ -46,15 +46,6 @@ public enum Currency {
         Text.send(from, "Sent " + c.text(amount) + "§7 to " + to.getScoreboardName());
         Text.send(to, "Got " + c.text(amount) + "§7 from " + from.getScoreboardName());
         Sounds.coin(to);
-    }
-
-    static void buyGems(ServerPlayer p, double gems) {
-        gems = Math.floor(gems);
-        double price = gems * Config.general.gemPrice;
-        if (gems < 1 || !Economy.charge(p, price)) return;
-        PlayerData.of(p).gems += Math.round(gems);
-        Text.send(p, "Bought " + GEMS.text(gems) + "§7 for §c" + Text.money(price));
-        Sounds.coin(p);
     }
 
     /** Tells somebody something, now or when they next join. */

@@ -50,16 +50,18 @@ FOR PLAYERS
 
   /profile                     Up to 5 separate games, 2 without a rank.
   /profile reset               Starts the profile you play over.
-  /guide                       More island types, for gems. /gems buys gems.
+  /guide                       More island types, for gems. /gems shows yours.
   /playershop  /gemshop        Buy from other players. To sell what you hold:
                                /playershop sell 500
   /pay <player> <amount>       /trade <player>   /cf <amount>   /lottery
 
-RANKS FOR REAL MONEY
-  Players can buy ranks with gems. To sell them for real money as well, make a
+SELLING GEMS AND RANKS
+  Gems can't be bought with cash from the game, and ranks cost gems. So make a
   web store (such as Tebex) and connect it to this server the way it explains.
-  Let the store run this command after a sale, with its placeholder for the
-  buyer's name:    rank give <player> vip
+  Let the store run one of these after a sale, with its placeholder for the
+  buyer's name:
+    admin gems give <player> 100
+    rank give <player> vip
   Then put the store's https:// link in storeLink in general.json.
   Check the Minecraft usage guidelines first: what a server may sell is limited.
 

@@ -81,7 +81,7 @@ public final class Profiles {
         String bad = change(p.server, p.getUUID(), d, d.profile, null, p.getScoreboardName());
         if (bad != null) return fail(p, bad);
         d.resetAt = System.currentTimeMillis();
-        Text.send(p, "§aProfile " + (d.profile + 1) + " starts over.§7 You kept your rank.", "is");
+        Text.send(p, "§aProfile " + (d.profile + 1) + " starts over.§7 You kept your rank and gems.", "is");
         for (ServerPlayer o : p.server.getPlayerList().getPlayers()) {
             if (o != p && Admin.allowed(o)) Text.send(o, "§f" + p.getScoreboardName() + "§7 reset profile " + (d.profile + 1) + ". The backup:", "admin backups " + p.getScoreboardName());
         }
@@ -180,6 +180,9 @@ public final class Profiles {
                 data.offers.add(new PlayerShop.Offer(x.seller(), x.item(), x.currency(), x.price(), slot));
             }
             next.remove("backup");
+            // Only backups from 1.10.0 have any.
+            d.gems += next.getLong("gems");
+            next.remove("gems");
         } else {
             // Or everybody would reset for another daily reward.
             next.putLong("lastDaily", info(d.backups.getLast()).contains("time") ? d.backups.getLast().getLong("lastDaily") : 0);
@@ -280,8 +283,8 @@ public final class Profiles {
                 return 1;
             })).then(Commands.literal("reset").executes(c -> {
                 ServerPlayer p = c.getSource().getPlayerOrException();
-                Text.send(p, "§cThis deletes everything in profile " + (PlayerData.of(p).profile + 1) + ": §7island, money, gems, levels, quests and all your items, also those in your ender chest. "
-                    + "Only your rank stays, and only an operator can bring the rest back. If you are sure, type §e/profile reset confirm");
+                Text.send(p, "§cThis deletes everything in profile " + (PlayerData.of(p).profile + 1) + ": §7island, money, levels, quests and all your items, also those in your ender chest. "
+                    + "Only your rank and gems stay, and only an operator can bring the rest back. If you are sure, type §e/profile reset confirm");
                 return 1;
             }).then(Commands.literal("confirm").executes(c -> {
                 ServerPlayer p = c.getSource().getPlayerOrException();
@@ -293,7 +296,7 @@ public final class Profiles {
 
     private static List<String> about(SkyData data, PlayerData x) {
         Islands.Plot home = x.island == null ? null : data.islands.get(x.island);
-        return List.of("§7Balance: §a" + Text.money(x.balance), "§7Gems: §d" + x.gems, "§7Level: §f" + Leveling.level(x),
+        return List.of("§7Balance: §a" + Text.money(x.balance), "§7Level: §f" + Leveling.level(x),
             "§7Island level: §b" + (home == null ? 0 : home.level), "§7Time played: §f" + Text.time(x.playTicks / 20));
     }
 
@@ -315,7 +318,7 @@ public final class Profiles {
             ServerPlayer p = g.player;
             PlayerData d = PlayerData.of(p);
             SkyData data = SkyData.get(p.server);
-            g.set(4, Text.look(Text.icon(Items.ARMOR_STAND, "§b§lProfiles", "§7Each is a game of its own, with its", "§7own island, money, level and items.", "§7Your rank counts in all of them.",
+            g.set(4, Text.look(Text.icon(Items.ARMOR_STAND, "§b§lProfiles", "§7Each is a game of its own, with its", "§7own island, money, level and items.", "§7Rank and gems count in all of them.",
                 "§7Your rank has room for §f" + allowed(d)), "profiles"));
             for (int i = 0; i < MAX; i++) {
                 int n = i;
@@ -337,7 +340,7 @@ public final class Profiles {
                     else if (n != d.profile) g.show(new Ranks.RanksPage());
                 });
             }
-            g.set(40, Text.look(Text.icon(Items.TNT, "§c§lReset profile " + (d.profile + 1), "§7Deletes its island, money, gems,", "§7levels, quests and all your items.", "§7Only your rank stays.", "§cOnly an operator can undo this!", "",
+            g.set(40, Text.look(Text.icon(Items.TNT, "§c§lReset profile " + (d.profile + 1), "§7Deletes its island, money,", "§7levels, quests and all your items.", "§7Only your rank and gems stay.", "§cOnly an operator can undo this!", "",
                 sure == 0 ? "§eClick to start over" : sure == 1 ? "§cAre you sure? Click again" : "§4§lLast warning: click to delete it all"), "reset"), c -> {
                 if (++sure > 2) {
                     sure = 0;

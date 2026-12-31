@@ -54,7 +54,7 @@ public class ProfileTests implements FabricGameTest {
             h.assertFalse(Profiles.play(p, 2), "a third profile without a rank");
             h.assertTrue(Profiles.play(p, 1), "no second profile");
             Islands.Plot second = Islands.of(p);
-            h.assertTrue(PlayerData.of(p) == d && d.balance == Config.general.startingMoney && d.gems == 0 && d.stats.isEmpty() && d.claimed.isEmpty() && d.joined, "the new profile isn't new");
+            h.assertTrue(PlayerData.of(p) == d && d.balance == Config.general.startingMoney && d.gems == 7 && d.stats.isEmpty() && d.claimed.isEmpty() && d.joined, "the new profile isn't new");
             h.assertTrue(p.getInventory().isEmpty() && p.getEnderChestInventory().isEmpty() && p.experienceLevel == 0 && p.getActiveEffects().isEmpty() && p.getRespawnPosition() == null
                 && p.getMaxHealth() == 20 && p.getHealth() == 20, "something came along");
             h.assertTrue(second != first && first.owner.equals(p.getUUID()) && p.level() == IslandWorlds.of(p.server, second), "not on a new island");
@@ -87,12 +87,18 @@ public class ProfileTests implements FabricGameTest {
                 && p.getInventory().offhand.get(0).is(Items.SHIELD) && p.getEnderChestInventory().getItem(4).getCount() == 9, "items lost");
             h.assertTrue(p.experienceLevel == 12 && p.hasEffect(MobEffects.JUMP) && first.home.equals(p.getRespawnPosition()) && p.getMaxHealth() == health, "the body is not the same");
 
+            data.offers.add(offer = new PlayerShop.Offer(p.getUUID(), new ItemStack(Items.APPLE), Currency.GEMS, 3, 1));
+            PlayerData.of(friend).gems = 3;
+            PlayerShop.take(friend, offer);
+            h.assertTrue(d.gems == 10 && PlayerData.of(friend).gems == 0, "gems not paid to the player");
+            d.gems = 7;
+
             // Starting over only touches the profile that is being played.
             d.rank = "vip";
             d.lastDaily = 99;
             h.assertTrue(Profiles.reset(p, false), "no reset");
             Islands.Plot fresh = Islands.of(p);
-            h.assertTrue(d.balance == Config.general.startingMoney && d.gems == 0 && d.stats.isEmpty() && p.getInventory().isEmpty() && p.getEnderChestInventory().isEmpty(), "something is left");
+            h.assertTrue(d.balance == Config.general.startingMoney && d.gems == 7 && d.stats.isEmpty() && p.getInventory().isEmpty() && p.getEnderChestInventory().isEmpty(), "something is left");
             h.assertTrue(d.rank.equals("vip") && d.lastDaily == 99 && d.profile == 0 && d.parked.containsKey(1), "lost what stays");
             h.assertTrue(first.owner == null && second.owner.equals(p.getUUID()) && fresh != first && fresh != second, "wrong island");
             h.assertFalse(Profiles.reset(p, false), "reset twice in a row");
@@ -141,6 +147,25 @@ public class ProfileTests implements FabricGameTest {
         h.succeed();
     }
 
+    /** In 1.10.0 every profile had its own gems. None may get lost. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void gemsOfOldProfilesAreAddedUp(GameTestHelper h) {
+        ServerPlayer p = player(h);
+        PlayerData d = PlayerData.of(p);
+        Profiles.play(p, 1);
+        Profiles.reset(p, true);
+        d.gems = 1;
+        d.parked.get(0).putLong("gems", 20);
+        d.backups.get(0).putLong("gems", 300);
+        PlayerData x = PlayerData.load(PlayerData.load(d.save()).save());
+        h.assertTrue(x.gems == 21, "parked gems: " + x.gems);
+        SkyData.get(p.server).players.put(p.getUUID(), x);
+        Profiles.change(new Admin.Target(p.server, p.getUUID(), x), 1, Profiles.info(x.backups.get(0)).getLong("time"), "Op");
+        h.assertTrue(x.gems == 321, "gems of the backup: " + x.gems);
+        h.assertTrue(Profiles.play(p, 0) && x.gems == 321 && Profiles.reset(p, true) && x.gems == 321, "gems changed");
+        h.succeed();
+    }
+
     @GameTest(template = EMPTY_STRUCTURE)
     public void theStoreGivesRanks(GameTestHelper h) {
         ServerPlayer p = player(h);
@@ -170,10 +195,20 @@ public class ProfileTests implements FabricGameTest {
             for (int i = 0; i < 2; i++) {
                 h.assertTrue(Config.load(dir).isEmpty(), "problems");
                 Config.Rank vip = Config.rank("vip"), mine = Config.rank("mine");
-                h.assertTrue(vip.gems == 75 && vip.bonus == 12 && vip.profiles == 3 && mine.gems == 2 && mine.profiles == 2, "vip " + vip.gems + " mine " + mine.gems);
-                h.assertTrue(Config.rank("member").gems == 0 && Config.rank("member").profiles == 2 && Config.rank("owner").staff && Config.rank("legend").gems == 50_000, "other ranks");
+                h.assertTrue(vip.gems == 500 && vip.bonus == 12 && vip.profiles == 3 && mine.gems == 2 && mine.profiles == 2, "vip " + vip.gems + " mine " + mine.gems);
+                h.assertTrue(Config.rank("member").gems == 0 && Config.rank("member").profiles == 2 && Config.rank("owner").staff && Config.rank("legend").gems == 4000, "other ranks");
             }
             h.assertFalse(Files.readString(dir.resolve("ranks.json")).contains("price"), "old price still there");
+            // From 1.10.0: its own prices change once, somebody's own never do.
+            String known = Files.readString(dir.resolve("known.json"));
+            Files.writeString(dir.resolve("known.json"), known.replace("prices:1.11.0", "x"));
+            Files.writeString(dir.resolve("ranks.json"), """
+                [{"id": "vip", "color": "green", "gems": 60.0, "profiles": 3}, {"id": "mvp", "color": "green", "gems": 500.0, "profiles": 4}]""");
+            Config.load(dir);
+            h.assertTrue(Config.rank("vip").gems == 60 && Config.rank("mvp").gems == 1000, "prices of 1.10.0");
+            Files.writeString(dir.resolve("ranks.json"), Files.readString(dir.resolve("ranks.json")).replace("1000.0", "500.0"));
+            Config.load(dir);
+            h.assertTrue(Config.rank("mvp").gems == 500, "changed a price twice");
         } finally {
             Config.load();
         }

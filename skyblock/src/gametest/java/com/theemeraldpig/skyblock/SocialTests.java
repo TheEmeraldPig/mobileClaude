@@ -31,17 +31,18 @@ public class SocialTests implements FabricGameTest {
     public void gemsAndPaying(GameTestHelper h) {
         ServerPlayer a = player(h), b = player(h);
         PlayerData x = PlayerData.of(a), y = PlayerData.of(b);
-        x.balance = Config.general.gemPrice * 2.5;
-        Currency.buyGems(a, 3);
-        h.assertTrue(x.gems == 0, "bought without the money");
-        Currency.buyGems(a, 2);
-        h.assertTrue(x.gems == 2 && x.balance == Config.general.gemPrice / 2, "wrong price");
+        x.balance = 5000;
+        // Only for real money.
+        a.server.getCommands().performPrefixedCommand(a.createCommandSourceStack(), "gems");
+        a.server.getCommands().performPrefixedCommand(a.createCommandSourceStack(), "gems buy 3");
+        h.assertTrue(x.gems == 0 && x.balance == 5000, "bought gems with cash");
+        x.gems = 2;
         Currency.send(a, b, Currency.GEMS, 1.9);
         Currency.send(a, b, Currency.CASH, -5);
         Currency.send(a, b, Currency.CASH, Double.NaN);
         Currency.send(a, a, Currency.CASH, 5);
         Currency.send(a, b, Currency.CASH, 1e9);
-        h.assertTrue(x.gems == 1 && y.gems == 1 && y.balance == 0 && x.balance == Config.general.gemPrice / 2, "paying is wrong");
+        h.assertTrue(x.gems == 1 && y.gems == 1 && y.balance == 0 && x.balance == 5000, "paying is wrong");
         PlayerData copy = PlayerData.load(x.save());
         h.assertTrue(copy.gems == 1, "gems not saved");
         h.succeed();

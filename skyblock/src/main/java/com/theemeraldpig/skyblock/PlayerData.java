@@ -40,7 +40,7 @@ public class PlayerData {
     public final List<CompoundTag> backups = new ArrayList<>();
     public String waiting = "";
     /** What is the same in every profile. */
-    private static final List<String> ACCOUNT = List.of("joined", "sidebar", "rank", "staff", "fly", "name", "mutedUntil", "mail", "profile", "parked", "resetAt", "backups", "waiting");
+    private static final List<String> ACCOUNT = List.of("gems", "joined", "sidebar", "rank", "staff", "fly", "name", "mutedUntil", "mail", "profile", "parked", "resetAt", "backups", "waiting");
     public final Map<String, Long> stats = new HashMap<>();
     public final Set<String> claimed = new HashSet<>();
 
@@ -173,7 +173,13 @@ public class PlayerData {
         d.profile = t.getInt("profile");
         d.parked.clear();
         CompoundTag others = t.getCompound("parked");
-        for (String k : others.getAllKeys()) d.parked.put(Integer.parseInt(k), others.getCompound(k));
+        for (String k : others.getAllKeys()) {
+            CompoundTag x = others.getCompound(k);
+            // In 1.10.0 every profile had its own.
+            d.gems += x.getLong("gems");
+            x.remove("gems");
+            d.parked.put(Integer.parseInt(k), x);
+        }
         d.resetAt = t.getLong("resetAt");
         d.backups.clear();
         for (Tag b : t.getList("backups", Tag.TAG_COMPOUND)) d.backups.add((CompoundTag) b);

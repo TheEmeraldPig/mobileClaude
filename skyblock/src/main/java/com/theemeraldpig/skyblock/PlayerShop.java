@@ -72,7 +72,8 @@ public final class PlayerShop {
             return;
         }
         PlayerData seller = data.players.get(o.seller);
-        if (seller != null) Profiles.with(seller, o.profile, x -> o.currency.pay(x, o.price));
+        if (seller != null && o.currency == Currency.GEMS) seller.gems += Math.round(o.price);
+        else if (seller != null) Profiles.with(seller, o.profile, x -> o.currency.pay(x, o.price));
         Text.send(p, "Bought §f" + name + "§7 for " + o.currency.text(o.price));
         Currency.tell(p.server, o.seller, "§f" + p.getScoreboardName() + "§7 bought your §f" + name + "§7 for " + o.currency.text(o.price));
     }
