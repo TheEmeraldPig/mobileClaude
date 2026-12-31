@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Solo Skyblock server</title>
+<meta name="claude:search" content="Website of a Minecraft skyblock server. Visitors copy the server address, see what the game offers, and put gems, ranks and island types in a basket that leads to the store's checkout. Pixel art on sky blue with in-game screenshots.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="img/island.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light;--sky:#8fd0ff;--deep:#123a63;--night:#0b2442;--ink:#0b2442;--paper:#fff;--gem:#8b35d6;--gold:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.logo,.btn{font-family:"Pixelify Sans",Rubik,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,6vw,64px)}h2{font-size:clamp(32px,4vw,44px)}h3{font-size:24px}
+p{margin:0;max-width:64ch}img{max-width:100%;display:block}
+.px{image-rendering:pixelated}
+a{color:inherit}
+.band{padding:clamp(48px,7vw,96px) max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:10px 20px;border:0;font-size:20px;text-decoration:none;cursor:pointer;background:var(--gold);color:var(--night);box-shadow:inset 0 -5px #d99a00,inset 0 3px #fff0a8}
+.btn:hover{filter:brightness(1.06)}.btn:active{transform:translateY(2px)}
+.btn[disabled]{background:#c9d3dd;color:#33475c;box-shadow:inset 0 -5px #a4b1be;cursor:default;filter:none;transform:none}
+.btn.quiet{background:#fff;box-shadow:inset 0 -5px #b9d9ee}
+:focus-visible{outline:3px solid var(--gem);outline-offset:3px}
+nav{position:sticky;top:0;z-index:5;background:var(--night);color:#fff;padding:8px max(5vw,16px)}
+nav .in{display:flex;align-items:center;gap:4px 26px}
+nav a{text-decoration:none;padding:11px 0;font-weight:500}nav a:hover{text-decoration:underline;text-underline-offset:5px}
+.logo{display:flex;align-items:center;gap:10px;font-size:24px;margin-right:auto}
+.logo img{width:36px}
+#bag,#copy,#pay .btn{font-family:inherit;font-weight:700}#bag{min-height:44px;padding:6px 14px;font-size:18px}
+.hero{position:relative;min-height:min(780px,88vh);display:flex;align-items:flex-end;background:var(--sky) url(img/hub.jpg) center 60%/cover;color:#fff}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(#0b244200 15%,#0b2442f5 85%)}
+.hero .in{position:relative;width:100%;display:grid;gap:18px}
+.hero h1,.hero p{text-shadow:0 2px 0 var(--night),0 0 18px var(--night)}.hero p{font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.sky{background:var(--sky)}.dark{background:var(--night);color:#fff}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 56px;align-items:center}
+.two+.two{margin-top:64px}.two>div{display:grid;gap:14px}
+.two>img{width:100%;aspect-ratio:16/9;object-fit:cover}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:30px 40px;margin-top:40px}
+.more div{display:grid;grid-template-columns:56px 1fr;gap:2px 16px}.more img{width:56px;grid-row:span 2}
+.head{display:grid;gap:12px;margin-bottom:32px}
+.goods{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
+.card{background:#fff;color:var(--ink);padding:20px;display:grid;gap:12px;grid-template-rows:auto auto 1fr auto auto;box-shadow:inset 0 -6px #bfe0f5}
+.card>img{width:80px}
+.card ul{margin:0;padding-left:20px}.price{font-size:26px;font-weight:700;color:var(--gem)}.card h3{font-family:inherit;font-weight:700;font-size:22px}
+.set{margin-top:56px;display:grid;gap:18px}
+.types{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px 28px}
+.types div{display:grid;grid-template-columns:56px 1fr;gap:0 14px;align-items:center}.types img{width:56px;grid-row:span 2}
+.types b{font-size:18px}.types span{color:var(--gem);font-weight:700}
+ol{margin:0;padding-left:26px;display:grid;gap:12px;max-width:60ch}
+details{border-bottom:2px solid #ffffff33;padding:16px 0;max-width:820px}summary{font-weight:700;font-size:19px;cursor:pointer}details p{padding-top:8px}
+dialog{border:0;padding:0;width:min(440px,100vw);max-width:none;height:100dvh;max-height:none;margin:0 0 0 auto;color:var(--ink);background:#fff}
+dialog::backdrop{background:#0b2442b3}
+.bag{min-height:100%;padding:22px;display:grid;gap:16px;align-content:start}
+.line{display:grid;grid-template-columns:44px 1fr auto auto;gap:12px;align-items:center}.line img{width:44px}
+.x{width:44px;height:44px;border:0;background:#e6f3fc;font-size:22px;cursor:pointer;color:var(--ink)}
+.top{display:flex;justify-content:space-between;align-items:center}
+.note{font-size:15px}
+footer{background:#061730;color:#cfe4f6;padding:36px max(5vw,16px)}footer .in{display:grid;gap:12px}
+@media(max-width:760px){nav .hide{display:none}body{font-size:16px}.hero{min-height:82vh}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<script>
+/* ---------------------------------------------------------------------------
+   EVERYTHING YOU MAY WANT TO CHANGE IS HERE
+   --------------------------------------------------------------------------- */
+const SITE = {
+  name: "Solo Skyblock",
+  address: "",      // What players type into Minecraft, e.g. "play.example.com". Empty shows "Coming soon".
+  store: "",        // Your web store, e.g. "https://example.tebex.io". Empty turns buying off.
+  discord: "",      // An invite link, e.g. "https://discord.gg/example". Empty hides it.
+  currency: "USD",
+};
+// price: keep it the same as in your web store, which is what players really pay there.
+// link: the page of that item in your store. Empty leads to the front of the store.
+const GEMS = [
+  { name: "200 gems",   price: 1.99,  link: "", about: "Enough for the Cherry, Jungle or Desert island." },
+  { name: "550 gems",   price: 4.99,  link: "", about: "The VIP rank, with a little left over." },
+  { name: "1,200 gems", price: 9.99,  link: "", about: "MVP, or two of the bigger islands." },
+  { name: "2,500 gems", price: 19.99, link: "", about: "Elite, and a bigger island on top." },
+];
+const RANKS = [
+  { name: "VIP",    icon: "rank_vip",    price: 4.99,  link: "", perks: ["10% more from jobs, dungeons and daily rewards", "Up to 3 profiles", "A green [VIP] by your name"] },
+  { name: "MVP",    icon: "rank_mvp",    price: 9.99,  link: "", perks: ["20% more from jobs, dungeons and daily rewards", "Dungeon gates reopen 15% sooner", "Up to 4 profiles", "A blue [MVP] by your name"] },
+  { name: "Elite",  icon: "rank_elite",  price: 19.99, link: "", perks: ["35% more from jobs, dungeons and daily rewards", "Dungeon gates reopen 30% sooner", "Fly on your island and in the hub", "Up to 5 profiles", "A pink [ELITE] by your name"] },
+  { name: "Legend", icon: "rank_legend", price: 39.99, link: "", perks: ["50% more from jobs, dungeons and daily rewards", "Dungeon gates reopen 50% sooner", "Fly on your island and in the hub", "Up to 5 profiles", "A golden [LEGEND] by your name"] },
+];
+// What island types cost in the game, in gems.
+const COST = { desert: 50, snowy: 50, jungle: 75, cherry: 100, mushroom: 150, nether: 250, end: 500 };
+// ---------------------------------------------------------------------------
+</script>
+<nav><div class="in">
+  <a class="logo" href="#home"><img class="px" src="img/island.png" alt=""><span data-name>Solo Skyblock</span></a>
+  <a class="hide" href="#game">The game</a><a class="hide" href="#store">Store</a><a class="hide" href="#join">How to join</a><a class="hide" data-discord hidden>Discord</a>
+  <button class="btn" id="bag">Basket (0)</button>
+</div></nav>
+
+<header class="hero band" id="home"><div class="in">
+  <h1>One island. All yours.</h1>
+  <p>A Minecraft skyblock server with your own island world, dungeons, robots and spawners that stack. No mods needed.</p>
+  <div class="row"><button class="btn" id="copy">Coming soon</button><a class="btn quiet" href="#store">Open the store</a></div>
+  <p class="note" id="said" role="status">Minecraft Java Edition 1.21.1</p>
+</div></header>
+
+<main>
+<section class="band" id="game"><div class="in">
+  <div class="two"><img src="img/island.jpg" alt="A floating grass island with a tree and a chest under a blue sky"><div>
+    <h2>Start with a tree and a chest</h2>
+    <p>Everyone gets a private world with one small island. Mine, farm and trade until it's a big one, then invite up to four friends to live there with you.</p>
+    <p>Want a second try? Keep separate profiles, each with its own island, money and items.</p></div></div>
+  <div class="two"><div>
+    <h2>Fight through living caves</h2>
+    <p>Five kinds of dungeon, from a frozen keep to a void citadel, and every run is a new cave. Clear four dens in any order, then face the boss.</p>
+    <p>Bring back weapons and armor in six tiers, and make them stronger at the forge.</p></div><img src="img/dungeon.jpg" alt="A dungeon cave with glowing lamps"></div>
+  <div class="more" id="more"></div>
+</div></section>
+
+<section class="band sky" id="store"><div class="in">
+  <div class="head"><h2>Store</h2><p>Gems buy ranks and island types in the game. You keep them when you start over, and they count in all your profiles.</p><p class="note" id="closed" hidden><b>The store opens soon.</b> Prices can still change until then.</p></div>
+  <div class="set" style="margin-top:0"><h3>Gems</h3><div class="goods" id="gems"></div></div>
+  <div class="set"><h3>Ranks</h3><p>A rank lasts forever. You can also get one with gems in the game: type /rank.</p><div class="goods" id="ranks"></div></div>
+  <div class="set"><h3>What island types cost in gems</h3><p>Each is a whole extra island in your own world, with a chest to get you started. Type /guide in the game to see them spin before you choose.</p><div class="types" id="types"></div></div>
+</div></section>
+
+<section class="band dark" id="join"><div class="in two">
+  <div><h2>How to join</h2><ol>
+    <li>Open Minecraft Java Edition and choose version 1.21.1 in the launcher.</li>
+    <li>Click Multiplayer, then Add Server.</li>
+    <li>Paste the address: <b data-address>coming soon</b></li>
+    <li>Say yes to the resource pack. It shows the custom blocks, monsters and menus.</li>
+    <li>In the hub, right-click the Island Guide. Hold Sneak and press F for the menu.</li></ol></div>
+  <div style="gap:0"><h2>Good to know</h2>
+    <details><summary>Do I need to install a mod?</summary><p>No. Plain Minecraft Java Edition works. The resource pack downloads by itself when you say yes.</p></details>
+    <details><summary>Can I play on Bedrock, a phone or a console?</summary><p>Not at the moment. The server is for Java Edition.</p></details>
+    <details><summary>When do I get what I bought?</summary><p>Usually within a few minutes after paying. Join the server once before you buy, so it knows your name.</p></details>
+    <details><summary>Do I lose gems or ranks if I reset my profile?</summary><p>No. Both belong to you and not to a profile. Island types do belong to a profile.</p></details>
+    <details><summary>I'm under 18. Can I buy something?</summary><p>Ask a parent or guardian first.</p></details>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="in">
+  <p><b data-name>Solo Skyblock</b> <a data-discord hidden>Discord</a></p>
+  <p class="note">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+</div></footer>
+
+<dialog id="basket" aria-label="Basket"><div class="bag">
+  <div class="top"><h2>Basket</h2><button class="x" id="shut" aria-label="Close">&times;</button></div>
+  <div id="lines" style="display:grid;gap:14px"></div>
+  <div class="top"><b>Total</b><span class="price" id="total"></span></div>
+  <div id="pay" style="display:grid;gap:10px"></div>
+  <p class="note">You pay in our web store, not on this page. Enter your Minecraft name there exactly as it is in the game.</p>
+</div></dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id), all = q => document.querySelectorAll(q);
+const web = u => /^https:\/\//.test(u || "") ? u : "";
+const store = web(SITE.store), money = n => new Intl.NumberFormat("en-US", { style: "currency", currency: SITE.currency }).format(n);
+all("[data-name]").forEach(e => e.textContent = SITE.name);
+if (SITE.address) {
+  $("copy").textContent = "Copy " + SITE.address;
+  all("[data-address]").forEach(e => e.textContent = SITE.address);
+}
+$("copy").onclick = async () => {
+  if (!SITE.address) return void ($("said").textContent = "The server address will be here when it opens. Minecraft Java Edition 1.21.1");
+  try { await navigator.clipboard.writeText(SITE.address); $("said").textContent = "Copied! In Minecraft: Multiplayer, Add Server, paste."; }
+  catch { $("said").textContent = "Type this in Minecraft: " + SITE.address; }
+};
+if (web(SITE.discord)) all("[data-discord]").forEach(e => { e.href = SITE.discord; e.hidden = false; });
+$("closed").hidden = !!store;
+
+$("more").innerHTML = [["robots", "Robots", "They farm, mine, chop and hunt while you do something else."], ["spawner", "Stacking spawners", "Merge spawners and add-ons for faster and bigger drops."], ["crate_legendary", "Crates", "Found while you play. Never sold for real money."],
+  ["pshop", "Player shops", "Sell to other players, trade safely, and watch prices move."], ["quests", "Quest trees", "69 quests that pay money and crates."], ["relic_staff", "Relics", "Dash, leap, or call wolves to your side."]]
+  .map(([i, n, t]) => `<div><img class="px" src="img/${i}.png" alt=""><h3>${n}</h3><p>${t}</p></div>`).join("");
+$("types").innerHTML = [["desert", "Desert"], ["snowy", "Snowy"], ["jungle", "Jungle"], ["cherry", "Cherry"], ["mushroom", "Mushroom"], ["nether", "Nether"], ["end", "End"]]
+  .map(([i, n]) => `<div><img class="px" src="img/type_${i}.png" alt=""><b>${n} Island</b><span>${COST[i]} gems</span></div>`).join("");
+
+const goods = [...GEMS.map(g => ({ ...g, icon: "gems" })), ...RANKS.map(r => ({ ...r, rank: true }))];
+const card = (g, i) => `<article class="card"><img class="px" src="img/${g.icon}.png" alt=""><h3>${g.name}</h3>${g.perks ? `<ul>${g.perks.map(p => `<li>${p}</li>`).join("")}</ul>` : `<p>${g.about}</p>`}<div class="price">${money(g.price)}</div><button class="btn" data-add="${i}">Add to basket</button></article>`;
+$("gems").innerHTML = goods.map((g, i) => g.rank ? "" : card(g, i)).join("");
+$("ranks").innerHTML = goods.map((g, i) => g.rank ? card(g, i) : "").join("");
+
+let bag = [];
+try { bag = JSON.parse(localStorage.getItem("basket") || "[]").filter(n => goods.some(g => g.name === n)); } catch {}
+const draw = () => {
+  try { localStorage.setItem("basket", JSON.stringify(bag)); } catch {}
+  const items = bag.map(n => goods.find(g => g.name === n));
+  $("bag").textContent = `Basket (${bag.length})`;
+  $("lines").innerHTML = items.map((g, i) => `<div class="line"><img class="px" src="img/${g.icon}.png" alt=""><b>${g.name}</b><span>${money(g.price)}</span><button class="x" data-drop="${i}" aria-label="Take out ${g.name}">&times;</button></div>`).join("") || "<p>Nothing in here yet.</p>";
+  $("total").textContent = money(items.reduce((s, g) => s + g.price, 0));
+  // Every item has its own page in the store, so each gets its own button unless there is only the front page.
+  const links = [...new Map(items.map(g => [web(g.link) || store, g])).entries()].filter(([u]) => u);
+  $("pay").replaceChildren(...(links.length ? links.map(([u, g]) => {
+    const a = document.createElement("a");
+    a.className = "btn"; a.href = u; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = web(g.link) ? "Buy " + g.name : "Go to checkout";
+    return a;
+  }) : [Object.assign(document.createElement("button"), { className: "btn", disabled: true, textContent: items.length ? "The store opens soon" : "Choose something first" })]));
+};
+document.addEventListener("click", e => {
+  const add = e.target.closest("[data-add]"), drop = e.target.closest("[data-drop]");
+  if (add) {
+    const g = goods[add.dataset.add];
+    // One rank is enough: a better one has everything the others have.
+    if (g.rank) bag = bag.filter(n => !goods.find(x => x.name === n).rank);
+    bag.push(g.name); draw(); $("basket").showModal();
+  }
+  if (drop) { bag.splice(drop.dataset.drop, 1); draw(); }
+});
+$("bag").onclick = () => $("basket").showModal();
+$("shut").onclick = () => $("basket").close();
+$("basket").onclick = e => { if (e.target === $("basket")) $("basket").close(); };
+draw();
+}
+</script>
+</body>
+</html>
