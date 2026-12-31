@@ -15,3 +15,13 @@ services:
         - mote/relaycore/**
         - mote/go.mod
         - mote/go.sum
+  # Website of the Minecraft server "Solo Skyblock" (skyblock/website on the branch claude/bold-cannon-4umoxx).
+  - type: web
+    name: solo-skyblock
+    runtime: static
+    buildCommand: 'true'
+    staticPublishPath: ./skyblock-site
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - skyblock-site/**
