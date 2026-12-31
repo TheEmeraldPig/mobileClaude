@@ -18,7 +18,8 @@ everything. Other keys: **B** shop, **J** quests, **K** stats, **G** dungeons. C
 
 `website/` is a page for the server with a store: open `index.html` and fill in the block at the top (address, store link, prices).
 It needs no build step, so any web host works. It never takes payments itself; its basket leads to your web store (such as Tebex).
-Keep prices, perks and gem costs there the same as in the store, `ranks.json` and `IslandType`.
+It is online at https://theemeraldpig.github.io/mobileClaude/skyblock-site/, from the folder `skyblock-site/` on the default branch
+(`ccr-8aa21e3a-wx714w`, GitHub Pages): copy changes there to put them online. Keep prices, perks and gem costs there the same as in the store, `ranks.json` and `IslandType`.
 
 ## On a server
 
