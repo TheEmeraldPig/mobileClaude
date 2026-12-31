@@ -16,10 +16,13 @@ everything. Other keys: **B** shop, **J** quests, **K** stats, **G** dungeons. C
 
 ## Website
 
-`website/` is a page for the server with a store: open `index.html` and fill in the block at the top (address, store link, prices).
-It needs no build step, so any web host works. It never takes payments itself; its basket leads to your web store (such as Tebex).
-It is online at https://theemeraldpig.github.io/mobileClaude/skyblock-site/, from the folder `skyblock-site/` on the default branch
-(`ccr-8aa21e3a-wx714w`, GitHub Pages): copy changes there to put them online. Keep prices, perks and gem costs there the same as in the store, `ranks.json` and `IslandType`.
+`website/` is the server's website: a home page, a guide and a store. It's online at https://solo-skyblock.onrender.com, hosted by Render
+(`render.yaml`) from the folder `skyblock-site/` on the default branch (`ccr-8aa21e3a-wx714w`). To put a change online, copy `website/`
+there. No build step.
+
+`config.js` has the address, Discord link, prices, ranks and islands; keep those in step with the mod. With the public token of a Tebex store
+in `tebexToken`, prices come from Tebex and the basket leads to its checkout. Packages there need the same names (`200 gems`, `VIP`...)
+and run `admin gems give {username} 200` or `rank give {username} vip`. The server needs Tebex's Fabric mod.
 
 ## On a server
 

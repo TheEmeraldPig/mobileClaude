@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guide - Solo Skyblock</title>
+<meta name="description" content="How to get started on the Solo Skyblock Minecraft server: the first day, making money, dungeons, robots, spawners and commands.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="img/island.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="in">
+  <a class="logo" href="index.html"><img class="px" src="img/island.png" alt=""><span data-name>Solo Skyblock</span></a>
+  <a href="index.html">Home</a>
+  <a href="guide.html" aria-current="page">Guide</a>
+  <a href="store.html">Store</a>
+  <a data-discord hidden>Discord</a>
+  <button class="btn" id="bag">Basket</button>
+</div></nav>
+
+<header class="hero low band" style="background-image:url(img/tunnel.jpg)"><div class="in">
+  <h1>Guide</h1><p>What to do first, how to make money, and what's waiting in the caves.</p>
+</div></header>
+<main>
+<section class="band"><div class="in two" style="align-items:start">
+  <div class="stack"><h2>Your first day</h2><ol>
+    <li>Look in your chest, and open the three crates: hold one and right-click.</li>
+    <li>Make a cobblestone generator with the lava and the ice, and start mining. You're paid $100 for every 64 blocks, on top of what the cobblestone sells for.</li>
+    <li>Plant the seeds, sugar cane and saplings.</li>
+    <li>Build a dark or fenced spot and put the chicken spawner in it. That's your first farm.</li>
+    <li>Open the quests with <code>/quests</code>. The early ones are quick and pay well.</li>
+    <li>Try the Forgotten Crypt. The easiest gate is open from level 1 and pays $1,500 the first time and every time after.</li></ol></div>
+  <div class="stack"><h2>Ways to make money</h2><p>You're paid for ordinary work while you do it. Selling what you collect comes on top.</p><div class="list" style="margin-top:8px;grid-template-columns:1fr;gap:18px" id="jobs"></div></div>
+</div></section>
+<section class="band dark" id="dungeons"><div class="in"><div class="stack"><h2>Dungeons</h2>
+  <p>Type <code>/dungeon</code> or talk to the Dungeon Master. In a raid you clear four dens in any order, which breaks the seal on the boss's door. From level 5 there are endless waves, and from level 20 a boss rush.</p>
+  <p>Each dungeon comes in six ranks, from E to S. Higher ranks need a higher level, and pay more. The gate opens again after ten minutes of play.</p></div>
+  <div class="list" id="dungeon-list"></div>
+</div></section>
+<section class="band"><div class="in stack"><h2>What each rank of dungeon pays</h2><div class="scroll"><table><thead><tr><th>Rank</th><th>From level</th><th>Money</th><th>XP</th><th>Crate</th></tr></thead><tbody id="gates"></tbody></table></div>
+  <p>You'll also bring home weapons and armor. They come in six qualities, from Common to Mythic. At the forge you can upgrade them, change their bonuses, or break them down for materials.</p></div></section>
+<section class="band mist"><div class="in"><div class="stack"><h2>Robots</h2><p>Robots work while you do something else. Put a chest next to one and it fills it. They go up to level 10, and from level 3 they can sell for you.</p></div><div class="list" id="robots"></div>
+  <div class="stack" style="margin-top:56px"><h2>Spawners</h2><p>Place a spawner near another of the same kind and they become one, so a big farm doesn't take a big room. The mobs join up too: one cow can stand for fifty, and each kill takes one off.</p><p>You can put chips in a spawner that make it faster, give more loot, or let it run without you standing beside it. Right-click a spawner while holding one.</p></div></div></section>
+<section class="band"><div class="in stack"><h2>Handy commands</h2><p>You never need them, because everything is in the menu too. They're just quicker.</p><div class="scroll"><table><tbody id="commands"></tbody></table></div></div></section>
+</main>
+<footer><div class="in">
+  <p><a href="index.html">Home</a><a href="guide.html">Guide</a><a href="store.html">Store</a><a data-discord hidden>Discord</a></p>
+  <p class="small">This is a fan-made server. It's not an official Minecraft product, and it's not approved by or associated with Mojang or Microsoft.</p>
+</div></footer>
+<dialog id="basket" aria-label="Basket"><form class="bag" id="form">
+  <div class="top"><h2>Your basket</h2><button type="button" class="x" id="shut" aria-label="Close">&times;</button></div>
+  <div class="stack" id="lines"></div>
+  <div class="top"><b>Total</b><span class="price" id="total"></span></div>
+  <label for="player">Your Minecraft name<input id="player" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="Exactly as it is in the game"></label>
+  <p id="oops" role="alert"></p>
+  <button class="btn" id="pay">Go to checkout</button>
+  <p class="small" id="how"></p>
+</form></dialog>
+<script src="config.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
